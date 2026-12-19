@@ -99,10 +99,11 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 - **Accept:** builds for Android and the iOS simulator, and S2's interpreter renders its Home screen.
 - **Result:** `github.com/shroud-labs/shroud-template-hello`. Android debug and release build and run; iOS Kotlin compiles (klib), but the simulator link and app build are unverified (no Xcode on the dev Mac) and move to T2's macOS CI.
 
-### T2 Template CI: TODO
+### T2 Template CI: DONE
 - **Deps:** T1.
 - **Do:** workflows for PR checks (compile Android + iOS link), Firebase App Distribution and TestFlight uploads (secrets from CI only), and documented branch-protection setup.
 - **Accept:** a PR on the template shows the required check, and merging is blocked when it's red.
+- **Result:** `ci.yml` (Android + iOS incl. unsigned `xcodebuild` simulator app build, aggregated into the required `CI passed` check), `distribute.yml` (Firebase/TestFlight, skipped until secrets exist), `scripts/protect-main.sh` + `docs/CI.md`. Branch protection is on for the template's `main`. Uploads are untested until store accounts exist.
 
 ### T3 Secrets hygiene: TODO
 - **Deps:** T1.

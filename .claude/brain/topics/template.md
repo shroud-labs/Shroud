@@ -26,3 +26,12 @@ Created by T1 (2026-12-19). Facts about the Hello World template that every gene
 - Android: `./gradlew :androidApp:assembleDebug` (launch: `adb shell am start -n com.shroudlabs.hello/.MainActivity`).
 - iOS Kotlin compile without Xcode: `./gradlew :composeApp:compileKotlinIosSimulatorArm64`. Linking needs Xcode.
 - Interpreter check: install `spikes/s2` `hand` debug, copy the file into its `files/` with `run-as`, then `am start ... --es file HomeContent.kt --es entry HomePreview`.
+
+## CI (T2)
+
+- Workflows: `.github/workflows/ci.yml` (PR check) and `distribute.yml` (tester uploads on push to `main`). Full secret list and setup: template `docs/CI.md`.
+- Required check name: **`CI passed`** (aggregator job). engine:github / B2 should require exactly this context on generated repos.
+- `scripts/protect-main.sh <owner>/<repo>` applies branch protection via `gh api` (classic protection). Applied to `shroud-labs/shroud-template-hello`. Since `enforce_admins` is on, template changes go through PRs too.
+- iOS job runs on `macos-26` (arm64). Kotlin/Native toolchain cached at `~/.konan`, keyed on `libs.versions.toml`.
+- Release signing: env vars `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`; `BUILD_NUMBER` sets `versionCode`. Without them `assembleRelease` gives `androidApp-release-unsigned.apk`.
+- GitHub Actions gotcha: `runner.*` context is not allowed in job-level `env` (workflow fails to parse, run shows only the file path as its name). Use step-level `env`.
