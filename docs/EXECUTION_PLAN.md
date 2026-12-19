@@ -39,7 +39,7 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 - **Docs:** ARCHITECTURE §1, §1b-B, §3. Skills: `jetpack-compose-performance`.
 - **Result:** hand-written subset parser chosen (see decisions). Verified on an emulator, not a physical device (user-approved); recheck on a phone when available.
 
-### S3 Git + PR on device: TODO
+### S3 Git + PR on device: DONE
 - **Goal:** clone a public repo, commit, push a branch and open a PR from an Android device.
 - **Deps:** none.
 - **Do:** JGit over HTTPS with a fine-grained PAT of a **test bot account** (entered at runtime, never committed), on a throwaway public repo. Open the PR via the GitHub REST API.

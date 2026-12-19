@@ -51,3 +51,15 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **Rejected.** tree-sitter-kotlin via JNI: the available prebuilt `.so` isn't 16 KB aligned (Play blocker). Building it ourselves needs the NDK, adds about 5 MB per ABI, and was still about 17× slower because of per-node JNI conversion. Kotlin PSI (`kotlin-compiler-embeddable`): it works on ART but adds 16 MB, relies on internal opt-in API that changes every Kotlin release, and needs a blanket R8 keep. It remains the fallback if the subset grows past what a hand parser can maintain.
 
 **Open.** S2 ran on an emulator only (user-approved). Confirm on a physical device when available.
+
+## 2026-12-19: S3 confirms JGit over HTTPS + GitHub REST for push and PRs
+
+**Decision.** `engine:git` uses JGit 8.0 over HTTPS with `UsernamePasswordCredentialsProvider("x-access-token", token)`, and `engine:github` opens PRs with the REST API (`POST /repos/{owner}/{repo}/pulls`). The bot identity comes from the token owner; commits use the bot's `<id>+<login>@users.noreply.github.com` email for author and committer. Until B2 the token is a fine-grained PAT of `shroud-bot` (member of `shroud-labs`, scoped to `shroud-s3-sandbox`), entered at runtime and never persisted in the spike. The `x-access-token` username keeps the same code path for GitHub App installation tokens later.
+
+**Why.** S3 ran clone, branch, commit, fetch, push and PR creation end to end from the emulator in debug and R8 release builds (PRs #1 and #2 by `shroud-bot`). JGit needed only core library desugaring and its resource bundles; no git binary, no SSH, no native code. The token was found nowhere in the repo, its history, either APK, or the app's data directory.
+
+**Rejected.** SSH transport (needs a private key on the device, which must never ship). Putting the token in the remote URL (it would be written to `.git/config` on disk). A GitHub client library for one REST call (platform `HttpURLConnection` + `org.json` were enough for the spike; E3 can revisit with Ktor if it already uses it).
+
+**Open.** JGit 8 is verified on API 37 only; minSdk 26 must be checked in E2. No physical device yet.
+
+**Also decided (2026-12-19, user).** The workspace repo is public at `shroud-labs/Shroud`. Commits and PRs must not list Claude as author or co-author.

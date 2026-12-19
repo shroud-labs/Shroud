@@ -22,5 +22,6 @@ Created by the task that first needs them. Add a row when you create one.
 |---|---|---|
 | `topics/play-policy.md` | Play policy quotes, interpreter constraints, draft question to Play support | S1 |
 | `topics/interpreter-subset.md` | Parser measurements and choice, resolve-then-render design, v1 subset proposal, E4 follow-ups | S2 |
+| `topics/git-on-android.md` | JGit setup on Android, PAT auth, PR via REST, packaging/R8 gotchas, bot identity, E2/E3 open points | S3 |
 
-Planned: `git-on-android.md` (S3), `compiled-preview.md` (S4), `toolchain.md` (F1), `agent-prompting.md` (E5), `github-app.md` (B2).
+Planned: `compiled-preview.md` (S4), `toolchain.md` (F1), `agent-prompting.md` (E5), `github-app.md` (B2).
