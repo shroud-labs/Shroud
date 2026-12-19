@@ -20,6 +20,6 @@ Created by the task that first needs them. Add a row when you create one.
 
 | Note | Answers | Created by |
 |---|---|---|
-| _none yet_ | | |
+| `topics/play-policy.md` | Play policy quotes, interpreter constraints, draft question to Play support | S1 |
 
-Planned: `play-policy.md` (S1), `interpreter-subset.md` (S2/E4), `git-on-android.md` (S3), `compiled-preview.md` (S4), `toolchain.md` (F1), `agent-prompting.md` (E5), `github-app.md` (B2).
+Planned: `interpreter-subset.md` (S2/E4), `git-on-android.md` (S3), `compiled-preview.md` (S4), `toolchain.md` (F1), `agent-prompting.md` (E5), `github-app.md` (B2).

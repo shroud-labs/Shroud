@@ -12,4 +12,4 @@ Owner `user` = product decision for the project owner. When resolved, move the a
 | Q6 | Application id / package name (placeholder `com.shroud`) | user | F1 | open |
 | Q7 | Visual direction for Shroud's own design system | user | F2 | open |
 | Q8 | Remote for the Shroud repo itself (private GitHub?) | user | F6 | open |
-| Q9 | Play policy answer for interpreted preview | Play support | B4 | open (S1) |
+| Q9 | Play policy answer for interpreted preview | Play support | B4 | open: question drafted in `brain/topics/play-policy.md`, user to send |

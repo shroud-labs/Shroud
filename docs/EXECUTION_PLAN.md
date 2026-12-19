@@ -10,7 +10,7 @@ Source of truth for *what to do next*. Design reasons are in `docs/ARCHITECTURE.
 
 | Phase | Status | Journal |
 |---|---|---|
-| 0 Spikes (go/no-go) | TODO | `phases/phase-0-spikes.md` |
+| 0 Spikes (go/no-go) | IN PROGRESS | `phases/phase-0-spikes.md` |
 | 1 Foundation | TODO | `phases/phase-1-foundation.md` |
 | 2 Template | TODO | `phases/phase-2-template.md` |
 | 3 Engines | TODO | `phases/phase-3-engines.md` |
@@ -24,7 +24,7 @@ Source of truth for *what to do next*. Design reasons are in `docs/ARCHITECTURE.
 
 Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record every outcome in `brain/decisions.md`.
 
-### S1 Play policy check: TODO
+### S1 Play policy check: DONE
 - **Goal:** confirm that an interpreted preview of LLM-generated Kotlin source is acceptable under Google Play's Device and Network Abuse policy, and that compiled dex loading is not.
 - **Deps:** none.
 - **Do:** read the current policy text and write findings to `brain/topics/play-policy.md`. Draft the question to Play developer support for the user to send.

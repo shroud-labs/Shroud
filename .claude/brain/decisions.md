@@ -31,3 +31,13 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **Conflicts.** User choice. The default for non-developers is an AI merge with preview + confirm; it is never pushed without confirmation.
 
 **Workflow.** Work proceeds phase by phase per `docs/EXECUTION_PLAN.md`. The brain records each task. After every phase the agent stops and the user runs `/clear`.
+
+## 2026-12-19: S1 confirms interpreted preview for Play, compiled preview dev-only
+
+**Decision.** The recommendation in ARCHITECTURE §1 stands. The `play` flavor previews only through the bundled interpreter. Compiled dex preview (kotlinc + D8 + DexClassLoader) never ships in the Play build. The interpreter gets hard policy constraints: whitelist-only call resolution, no reflection, no JNI, no direct Android API access, and no install or launch of other apps (see `brain/topics/play-policy.md`).
+
+**Why.** The Device and Network Abuse policy forbids downloading dex/JAR/.so from outside Play, but "does not apply to code that runs in a virtual machine or an interpreter where either provides indirect access to Android APIs". A whitelist interpreter fits that exception. Compiling downloaded source to dex on the device is a grey area, and the Malware policy treats arbitrary code execution as a vulnerability or backdoor.
+
+**Rejected.** Compiled preview in the Play build (account risk). An interpreter with reflection-based "call anything" fallback (it would give direct API access and break the exception).
+
+**Open.** Play support has not confirmed this yet. The user sends the drafted question (Q9). The answer is needed before B4.
