@@ -26,8 +26,11 @@ sealed interface Blocker {
 
     data object NativeCode : Blocker
 
-    /** Libraries Shroud doesn't bundle; they need a download first (C5). */
-    data class NeedsDownload(val libraries: List<String>) : Blocker
+    /** Libraries that couldn't be found, have no Android variant or couldn't be read. */
+    data class LibrariesNotFound(val libraries: List<String>) : Blocker
+
+    /** Libraries Shroud doesn't bundle couldn't be downloaded (offline, or a repository is down). */
+    data object LibrariesDownloadFailed : Blocker
 }
 
 data class CompatibilityReport(
@@ -49,25 +52,50 @@ data class CompatibilityReport(
 class CompatibilityChecker(
     private val workspace: Workspace,
     private val platform: PlatformManifestSource,
+    private val libraries: ProjectLibraries,
     private val ioDispatcher: CoroutineDispatcher,
 ) {
+    /** Downloads the libraries Shroud doesn't bundle when that is all that is left to check. */
     suspend fun check(projectId: ProjectId): CompatibilityReport = withContext(ioDispatcher) {
         val shape = workspace.inspect(projectId)
         val root = workspace.checkoutDir(projectId)
         val paths = workspace.index(projectId).files.map { it.path }
-        assess(shape, AppBuildReader.read(root, paths), EntryFinder.find(root) is EntryResult.Found, platform.load())
+        val build = AppBuildReader.read(root, paths)
+        val manifest = platform.load()
+        val needsDownload = build.libraries.any { manifest.match(it.group, it.module, it.version) == PlatformMatch.NotInPlatform }
+        val worthIt = shape.isKotlinMultiplatform && shape.usesComposeMultiplatform && shape.targetsAndroid &&
+            !build.usesKsp && !build.usesKapt
+        val setup = if (needsDownload && worthIt) libraries.prepare(projectId, build) else null
+        assess(shape, build, EntryFinder.find(root) is EntryResult.Found, manifest, setup)
     }
 
     internal companion object {
-        fun assess(shape: ProjectShape, build: AppBuild, entryFound: Boolean, manifest: PlatformManifest): CompatibilityReport {
-            val newer = mutableListOf<String>()
-            val missing = mutableListOf<String>()
+        fun assess(
+            shape: ProjectShape,
+            build: AppBuild,
+            entryFound: Boolean,
+            manifest: PlatformManifest,
+            libraries: LibrarySetup? = null,
+        ): CompatibilityReport {
+            val newer = LinkedHashSet<String>()
+            val missing = LinkedHashSet<String>()
             var provided = 0
+            var nativeLibraries = false
             build.libraries.forEach { library ->
                 when (manifest.match(library.group, library.module, library.version)) {
                     is PlatformMatch.Provided -> provided++
                     is PlatformMatch.NewerThanPlatform -> newer += library.module
-                    PlatformMatch.NotInPlatform -> missing += library.module
+                    PlatformMatch.NotInPlatform -> {}
+                }
+            }
+            if (libraries is LibrarySetup.Blocked) {
+                libraries.problems.forEach { problem ->
+                    val module = problem.library.split(':').getOrElse(1) { problem.library }
+                    when (problem) {
+                        is LibraryProblem.NeedsNewerPlatform -> newer += module
+                        is LibraryProblem.NativeCode -> nativeLibraries = true
+                        else -> missing += module
+                    }
                 }
             }
             val newerKotlin = build.kotlinVersion
@@ -77,10 +105,11 @@ class CompatibilityChecker(
                 Blocker.NoEntry.takeUnless { entryFound },
                 Blocker.KoinStartedOutsideApp.takeIf { build.startsKoinOutsideComposables },
                 newerKotlin,
-                Blocker.NewerLibraries(newer).takeIf { newer.isNotEmpty() },
+                Blocker.NewerLibraries(newer.toList()).takeIf { newer.isNotEmpty() },
                 Blocker.AnnotationProcessing.takeIf { build.usesKsp || build.usesKapt },
-                Blocker.NativeCode.takeIf { build.hasNativeCode },
-                Blocker.NeedsDownload(missing).takeIf { missing.isNotEmpty() },
+                Blocker.NativeCode.takeIf { build.hasNativeCode || nativeLibraries },
+                Blocker.LibrariesNotFound(missing.toList()).takeIf { missing.isNotEmpty() },
+                Blocker.LibrariesDownloadFailed.takeIf { libraries is LibrarySetup.DownloadFailed },
             )
             return CompatibilityReport(shape, provided, entryFound, blockers)
         }

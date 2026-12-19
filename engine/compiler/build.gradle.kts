@@ -18,6 +18,7 @@ dependencies {
     api(projects.core.domain)
     implementation(projects.core.data)
     implementation(projects.engine.workspace)
+    implementation(projects.engine.libraries)
     implementation(libs.kotlin.compiler.embeddable)
     implementation(libs.kotlin.compose.compiler.plugin.embeddable)
     implementation(libs.kotlin.serialization.compiler.plugin.embeddable)

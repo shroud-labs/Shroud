@@ -21,6 +21,7 @@ Protocol (`CompileProtocol`): Bundles; dex comes back as **file paths** (binder 
 
 - Applied by `app`; runs for every variant (flavors removed in C4). Task `copy<Variant>CompilerToolchain` → generated assets `toolchain/{android.jar, plugins/*.jar, cp/*.jar, platform.json}`, plus `packaging.resources.pickFirsts("**/*")` for that variant.
 - Since C2 the classpath is the resolved closure of the platform catalog only, stripped; details, sizes and the R8 keep guard in `topics/libraries.md`.
+- Since C5 `CompileProtocol.Request.libraries` adds downloaded jars (classpath + module cache key); each is dexed once next to the jar and returned as a `library:` module before the app modules (`topics/libraries.md`, "Downloaded libraries").
 - **Gotcha:** AGP's `android-classes-jar` transform on the runtime classpath strips `META-INF/*.kotlin_module`, so kotlinc can't resolve top-level functions (`Column`, `dp`, `viewModelOf`: "Unresolved reference") while classes still resolve. The task takes raw `aar`/`jar` artifacts (lenient views) and extracts `classes.jar` itself.
 - Engine R8 keeps live in `engine/compiler/consumer-rules.pro` (S4 set + one line per platform package; the toolchain task fails when a platform package is missing). Dev R8 release builds since C2 (static check only: platform classes present by name).
 

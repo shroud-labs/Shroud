@@ -25,6 +25,26 @@ internal object DexBuilder {
                 .setOutput(dexDir.toPath(), OutputMode.DexIndexed)
                 .build(),
         )
-        return dexDir.listFiles().orEmpty().filter { it.extension == "dex" }.sortedWith(compareBy({ it.name.length }, { it.name }))
+        return dexFiles(dexDir)
     }
+
+    /** Dexes a whole library [jar] on its own; [classpath] only resolves its supertypes. */
+    fun runJar(jar: File, classpath: List<File>, toolchain: Toolchain, dexDir: File): List<File> {
+        dexDir.deleteRecursively()
+        dexDir.mkdirs()
+        D8.run(
+            D8Command.builder()
+                .addProgramFiles(jar.toPath())
+                .apply { toolchain.androidJar?.let { addLibraryFiles(it.toPath()) } }
+                .addClasspathFiles((toolchain.libraries + classpath).map { it.toPath() })
+                .setMinApiLevel(MIN_API)
+                .setMode(CompilationMode.RELEASE)
+                .setOutput(dexDir.toPath(), OutputMode.DexIndexed)
+                .build(),
+        )
+        return dexFiles(dexDir)
+    }
+
+    fun dexFiles(dir: File): List<File> =
+        dir.listFiles().orEmpty().filter { it.extension == "dex" }.sortedWith(compareBy({ it.name.length }, { it.name }))
 }

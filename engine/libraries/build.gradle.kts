@@ -13,4 +13,10 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     api(projects.core.domain)
     api(projects.engine.workspace)
+    implementation(projects.core.data)
+    implementation(libs.ktor.client.core)
+    implementation(libs.ktor.client.okhttp)
+
+    testImplementation(libs.ktor.client.mock)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

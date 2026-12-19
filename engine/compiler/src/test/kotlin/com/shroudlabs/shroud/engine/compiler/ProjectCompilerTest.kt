@@ -73,6 +73,51 @@ class ProjectCompilerTest {
         assertTrue(report.diagnostics.any { it.range?.path == "shared/src/commonMain/kotlin/demo/shared/Platform.kt" }, report.diagnostics.toString())
     }
 
+    @Test
+    fun compilesAgainstADownloadedLibraryAndDexesItOnce() {
+        val library = libraryJar()
+        val app = ProjectFixture().apply {
+            write("settings.gradle.kts", "include(\":composeApp\")")
+            write("composeApp/build.gradle.kts", "plugins { alias(libs.plugins.kotlin.multiplatform) }")
+            write("composeApp/src/commonMain/kotlin/demo/App.kt", """
+                package demo
+
+                import demo.shared.greeting
+
+                fun title(): String = greeting().uppercase()
+            """)
+        }
+        val compiler = ProjectCompiler(toolchain, "t1")
+
+        val report = compiler.compile(app.root, out, listOf(library))
+
+        assertTrue(report.ok, report.diagnostics.toString())
+        assertEquals(listOf("library:lib/shared.jar", ":composeApp"), report.modules.map { it.name })
+        assertTrue(report.modules.all { m -> m.dexFiles.isNotEmpty() })
+        assertTrue(report.modules.first().dexFiles.all { it.startsWith(File(library.parentFile, "shared.jar.dex")) })
+
+        val other = Files.createTempDirectory("compiler-out-2").toFile()
+        assertEquals(listOf(true, false), compiler.compile(app.root, other, listOf(library)).modules.map { it.fromCache })
+        assertTrue(!compiler.compile(app.root, other).ok, "the app must not compile without the library")
+    }
+
+    /** `:shared` of [ProjectFixture.twoModules], compiled and packed as `lib/shared.jar`. */
+    private fun libraryJar(): File {
+        val fixture = ProjectFixture().twoModules()
+        val build = Files.createTempDirectory("library-build").toFile()
+        check(ProjectCompiler(toolchain, "lib").compile(fixture.root, build).ok)
+        val classes = File(build, "modules/shared").listFiles()!!.single().resolve("classes")
+        val jar = File(Files.createTempDirectory("maven").toFile(), "lib/shared.jar").apply { parentFile.mkdirs() }
+        java.util.zip.ZipOutputStream(jar.outputStream()).use { zip ->
+            classes.walkTopDown().filter { it.isFile }.forEach { file ->
+                zip.putNextEntry(java.util.zip.ZipEntry(file.relativeTo(classes).invariantSeparatorsPath))
+                file.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+        return jar
+    }
+
     private fun sdkAndroidJar(): File {
         // Unit tests run in the module directory; local.properties sits at the repository root.
         val properties = File("../../local.properties").takeIf { it.isFile }?.readLines().orEmpty()

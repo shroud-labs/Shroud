@@ -13,6 +13,7 @@ import java.io.File
 internal object CompileProtocol {
     private const val CHECKOUT = "checkout"
     private const val OUT = "out"
+    private const val LIBRARIES = "libraries"
     private const val STATUS = "status"
     private const val DETAIL = "detail"
     private const val DIAGNOSTICS = "diagnostics"
@@ -28,14 +29,20 @@ internal object CompileProtocol {
     const val STATUS_ERRORS = 1
     const val STATUS_FAILED = 2
 
-    class Request(val checkout: File, val outDir: File)
+    /** [libraries]: downloaded jars (C5) to compile against and dex next to the app. */
+    class Request(val checkout: File, val outDir: File, val libraries: List<File> = emptyList())
 
     fun request(request: Request) = Bundle().apply {
         putString(CHECKOUT, request.checkout.path)
         putString(OUT, request.outDir.path)
+        putStringArrayList(LIBRARIES, ArrayList(request.libraries.map { it.path }))
     }
 
-    fun request(bundle: Bundle) = Request(File(bundle.getString(CHECKOUT)!!), File(bundle.getString(OUT)!!))
+    fun request(bundle: Bundle) = Request(
+        File(bundle.getString(CHECKOUT)!!),
+        File(bundle.getString(OUT)!!),
+        bundle.getStringArrayList(LIBRARIES).orEmpty().map(::File),
+    )
 
     fun result(report: CompileReport, setupMillis: Long, totalMillis: Long) = Bundle().apply {
         putInt(STATUS, if (report.ok) STATUS_COMPILED else STATUS_ERRORS)

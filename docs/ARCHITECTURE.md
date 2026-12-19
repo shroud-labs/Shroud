@@ -94,7 +94,7 @@ feature/publish/         Create APK / Publish to GitHub (connect repo, PR, CI, m
 feature/settings/        account, Anthropic key, model, developer mode
 ```
 
-`engine/runtime/` (the interpreter) was removed in C4. The import compatibility check now lives in `engine/libraries/`: it reads the app's version catalog and build files as text, matches every library against the platform manifest, finds the entry composable and lists blockers (Koin started outside the composable, newer Kotlin or libraries, KSP/kapt, native code, libraries that need a download).
+`engine/runtime/` (the interpreter) was removed in C4. The import compatibility check now lives in `engine/libraries/`: it reads the app's version catalog and build files as text, matches every library against the platform manifest, finds the entry composable and lists blockers (Koin started outside the composable, newer Kotlin or libraries, KSP/kapt, native code, libraries that can't be found or downloaded). Since C5 it also resolves and downloads the libraries outside the platform, so the report reflects the real dependency tree.
 
 - **`PipelineState`** is a sealed type in `core:domain`, driven by one `StudioCoordinator`: `Idle → Listening → Understanding → Editing → Compiling → Previewing → AwaitingApproval → Committing → Synced` (plus `FixLoop`, `Conflict`, `OfflineQueued`, `Failed`). Publishing has its own state in `feature:publish` (`Building`, `Pushing`, `WaitingForCi`, `Merging`, `Published`). The Studio ViewModel just `combine`s it.
 - `CodeAgent` (direct SDK now, backend later), `PreviewEngine` and `GitRepository` are the only interfaces. `PreviewEngine` keeps a test fake as its second implementation.

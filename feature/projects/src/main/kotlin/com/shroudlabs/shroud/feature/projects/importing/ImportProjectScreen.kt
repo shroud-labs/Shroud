@@ -284,7 +284,7 @@ private fun ImportBlockedPreview() {
                 checks = sampleReport.checks.map { if (it.label == R.string.import_check_libraries) it.copy(passed = false) else it },
                 problems = listOf(
                     ReportProblem(R.string.import_problem_koin),
-                    ReportProblem(R.string.import_problem_needs_download, listOf("okio, coil-compose")),
+                    ReportProblem(R.string.import_problem_libraries_not_found, listOf("leaflet-compose")),
                 ),
             ),
             contract = previewContract,

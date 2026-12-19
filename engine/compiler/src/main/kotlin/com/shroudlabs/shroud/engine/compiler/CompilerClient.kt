@@ -10,7 +10,12 @@ import android.os.Process
 import android.os.RemoteException
 import co.touchlab.kermit.Logger
 import com.shroudlabs.shroud.core.data.ProjectStorage
+import com.shroudlabs.shroud.core.domain.Diagnostic
+import com.shroudlabs.shroud.core.domain.FailureReason
 import com.shroudlabs.shroud.core.domain.ProjectId
+import com.shroudlabs.shroud.core.domain.Severity
+import com.shroudlabs.shroud.engine.libraries.LibrarySetup
+import com.shroudlabs.shroud.engine.libraries.ProjectLibraries
 import java.io.File
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -32,6 +37,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class CompilerClient(
     private val context: Context,
     private val storage: ProjectStorage,
+    private val libraries: ProjectLibraries,
     private val ioDispatcher: CoroutineDispatcher,
     private val timeout: Duration = 3.minutes,
 ) {
@@ -60,7 +66,15 @@ class CompilerClient(
     fun outputDir(projectId: ProjectId): File = File(storage.projectDir(projectId), "build")
 
     suspend fun compile(projectId: ProjectId): CompileOutcome = withContext(ioDispatcher) {
-        val request = CompileProtocol.request(CompileProtocol.Request(storage.checkoutDir(projectId), outputDir(projectId)))
+        val jars = when (val setup = libraries.prepare(projectId)) {
+            is LibrarySetup.Ready -> setup.jars
+            is LibrarySetup.Blocked -> return@withContext CompileOutcome.Errors(
+                setup.problems.map { Diagnostic(Severity.Error, it.message, null) },
+                CompileTimings(0, 0, 0, 0, 0),
+            )
+            is LibrarySetup.DownloadFailed -> return@withContext CompileOutcome.Failed(FailureReason.Unexpected("Libraries: ${setup.detail}"))
+        }
+        val request = CompileProtocol.request(CompileProtocol.Request(storage.checkoutDir(projectId), outputDir(projectId), jars))
         val compiler = connect() ?: return@withContext CompileOutcome.Failed(compilerFailure("the compiler service did not start"))
         val result = CompletableDeferred<Bundle?>()
         val death = IBinder.DeathRecipient { result.complete(null) }

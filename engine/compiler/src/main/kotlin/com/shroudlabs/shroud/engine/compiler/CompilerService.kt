@@ -42,7 +42,7 @@ class CompilerService : Service() {
         val t0 = SystemClock.elapsedRealtime()
         return try {
             val request = CompileProtocol.request(bundle)
-            val report = compiler().compile(request.checkout, request.outDir)
+            val report = compiler().compile(request.checkout, request.outDir, request.libraries)
             val total = SystemClock.elapsedRealtime() - t0
             val setup = unreportedSetupMillis.also { unreportedSetupMillis = 0 }
             log.i { "compile ok=${report.ok} setup=${setup}ms kotlinc=${report.kotlincMillis}ms d8=${report.d8Millis}ms total=${total}ms" }

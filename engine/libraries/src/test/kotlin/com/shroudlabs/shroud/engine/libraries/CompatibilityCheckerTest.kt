@@ -135,22 +135,38 @@ class CompatibilityCheckerTest {
             """.trimIndent(),
             "composeApp/src/androidMain/kotlin/MainApplication.kt" to "class A { fun f() { startKoin { modules() } } }",
         )
-        val report = CompatibilityChecker.assess(cmpApp, read(), entryFound = false, manifest)
+        val resolution = LibrarySetup.Blocked(
+            listOf(
+                LibraryProblem.NotFound("com.squareup.okio:okio:3.9.0"),
+                LibraryProblem.NeedsNewerPlatform("androidx.core:core", "1.99.0", "1.19.0"),
+                LibraryProblem.NativeCode("com.example:native:1.0"),
+            ),
+        )
+        val report = CompatibilityChecker.assess(cmpApp, read(), entryFound = false, manifest, resolution)
 
         assertEquals(
             listOf(
                 Blocker.NoEntry,
                 Blocker.KoinStartedOutsideApp,
                 Blocker.NewerKotlin("2.9.0", "2.4.21"),
-                Blocker.NewerLibraries(listOf("ktor-client-core")),
+                Blocker.NewerLibraries(listOf("ktor-client-core", "core")),
                 Blocker.AnnotationProcessing,
                 Blocker.NativeCode,
-                Blocker.NeedsDownload(listOf("okio")),
+                Blocker.LibrariesNotFound(listOf("okio")),
             ),
             report.blockers,
         )
         assertEquals(1, report.providedLibraries)
         assertFalse(report.canRun)
+    }
+
+    @Test
+    fun downloadedLibrariesDoNotBlock() {
+        write("build.gradle.kts" to "dependencies { implementation(\"io.coil-kt.coil3:coil-compose:3.6.3\") }")
+        val ready = CompatibilityChecker.assess(cmpApp, read(), entryFound = true, manifest, LibrarySetup.Ready(emptyList()))
+        assertTrue(ready.canRun)
+        val failed = CompatibilityChecker.assess(cmpApp, read(), entryFound = true, manifest, LibrarySetup.DownloadFailed("offline"))
+        assertEquals(listOf<Blocker>(Blocker.LibrariesDownloadFailed), failed.blockers)
     }
 
     @Test

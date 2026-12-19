@@ -107,7 +107,9 @@ private fun ImportOutcome.Checked.toReport(): ImportProjectUiState.Report {
             ReportCheck(R.string.import_check_entry, report.entryFound),
             ReportCheck(
                 R.string.import_check_libraries,
-                blockers.none { it is Blocker.NewerLibraries || it is Blocker.NeedsDownload },
+                blockers.none {
+                    it is Blocker.NewerLibraries || it is Blocker.LibrariesNotFound || it is Blocker.LibrariesDownloadFailed
+                },
             ),
         ),
         problems = if (report.isSupported) blockers.map { it.toProblem() } else emptyList(),
@@ -121,7 +123,8 @@ private fun Blocker.toProblem(): ReportProblem = when (this) {
     is Blocker.NewerLibraries -> ReportProblem(R.string.import_problem_newer_libraries, listOf(libraries.joinToString()))
     Blocker.AnnotationProcessing -> ReportProblem(R.string.import_problem_annotation_processing)
     Blocker.NativeCode -> ReportProblem(R.string.import_problem_native_code)
-    is Blocker.NeedsDownload -> ReportProblem(R.string.import_problem_needs_download, listOf(libraries.joinToString()))
+    is Blocker.LibrariesNotFound -> ReportProblem(R.string.import_problem_libraries_not_found, listOf(libraries.joinToString()))
+    Blocker.LibrariesDownloadFailed -> ReportProblem(R.string.import_problem_libraries_download_failed)
 }
 
 private val ImportStep.label: Int

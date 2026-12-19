@@ -64,7 +64,8 @@
     <string name="import_problem_newer_libraries">These parts are newer than the ones Shroud has: %1$s.</string>
     <string name="import_problem_annotation_processing">This app generates code while it builds, which Shroud can\'t do on a phone.</string>
     <string name="import_problem_native_code">This app includes native code, which Shroud can\'t build on a phone.</string>
-    <string name="import_problem_needs_download">These parts need a download Shroud can\'t do yet: %1$s.</string>
+    <string name="import_problem_libraries_not_found">Shroud couldn\'t find these parts online, or they don\'t work on Android: %1$s.</string>
+    <string name="import_problem_libraries_download_failed">Shroud couldn\'t download the parts this app uses. Check your internet connection and try again.</string>
     <string name="import_report_unsupported">Shroud can\'t work on this app yet</string>
     <string name="import_report_unsupported_body">Shroud works with apps that share their screens between Android and iPhone using Compose Multiplatform and run on Android.</string>
     <string name="import_check_kmp">Shared code for Android and iPhone</string>
@@ -72,7 +73,7 @@
     <string name="import_check_android">Runs on Android</string>
     <string name="import_check_ios">Runs on iPhone</string>
     <string name="import_check_entry">First screen found</string>
-    <string name="import_check_libraries">Uses only parts Shroud has</string>
+    <string name="import_check_libraries">All the parts it uses are ready</string>
     <string name="import_check_yes">Yes</string>
     <string name="import_check_no">No</string>
     <string name="import_add">Add to my apps</string>

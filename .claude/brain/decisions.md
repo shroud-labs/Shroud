@@ -300,3 +300,16 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 - **`AppFlavor` deleted** (no consumers).
 
 **Rejected.** Keeping `PlatformManifestSource.load()` nullable (every build has the asset now). Parsing Gradle files with a real Kotlin script parser (heavy; the regex reader covers catalogs, string notation and CMP accessors).
+
+## 2026-12-19: C5 downloaded libraries
+
+**Decision.**
+- **Resolve and download in the main process, dex in `:compiler`.** Networking must never run in `:compiler`/`:preview` (same-UID isolation rule); D8 is heavy and belongs with kotlinc.
+- **Platform always wins.** A transitive request for a newer *patch* of a platform library is accepted (runs against the platform version); a newer minor/major, or any newer direct request, is a `NeedsNewerPlatform` problem shown as "newer than the ones Shroud has".
+- **Highest requested version wins** among downloaded libraries (Gradle's default), via a fixpoint; only what is reachable with the selected versions counts.
+- **Cache layout:** `noBackupFilesDir/libraries/maven/<maven path>` (files never refetched), AAR jars in `<aar>-aar/`, dex in `<jar>.dex/d8-<toolchain stamp hash>/`, all written via temp + rename. Per project `build/libraries.json` (`{key, jars}`) so a compile needs no network or metadata parsing.
+- **The import check downloads** when a supported, KSP/kapt-free app has non-platform libraries, so the report is real (not-found, newer platform, native code).
+- **Coil 3.6.3 as the acceptance library** (3.7.0 needs Kotlin 2.5).
+
+**Rejected.** Dexing in the main process (OOM/crash risk in Shroud). One merged dex for all libraries per project (no reuse across projects, re-dex on every change). Running Gradle/Maven resolver libraries on the phone (too heavy, needs JVM-only APIs). Blocking every newer transitive request (Coil's profileinstaller 1.4.1 vs platform 1.4.0 would block common libraries).
+

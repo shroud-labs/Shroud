@@ -188,10 +188,11 @@ Goal: the wrapped app, compiled on the phone, runs embedded in Shroud, and a bro
 - **Accept:** `./gradlew :app:assembleDebug :app:assembleRelease` builds with no flavors. Tests and lint pass. The import report for the template says "Shroud can run this app".
 - **Result:** `engine:runtime`, flavors and `AppFlavor` gone; debug-only parts in `app/src/debug`; minSdk 30. New import check in `engine:libraries` (catalog + build files as text, platform match, entry, blockers incl. Koin outside the composable). Debug + release (R8) build, unit tests and lint pass. On the emulator the template report says "Shroud can run this app" after template PR #8 (re-landed #7 on `main`). Not verified: device test suites after the move, physical device.
 
-### C5 Downloaded libraries: TODO
+### C5 Downloaded libraries: DONE
 - **Deps:** C2, C4.
 - **Do:** read dependencies from `libs.versions.toml` + `build.gradle.kts` (text). Resolve from Maven Central + Google Maven (POM + Gradle module metadata, KMP `-android` variants, transitive deps; the platform wins on conflicts). Download, D8 once, cache per coordinate (`noBackupFilesDir`), per-project classpath manifest fed to C1 and C3. Offline uses the cache. Unsupported cases (KSP, kapt, native `.so`, newer platform) go to the report.
 - **Accept:** an imported app using a non-platform library (e.g. Coil) compiles and runs embedded. A second compile is offline-capable. A KSP-based app is reported, not crashed.
+- **Result:** `engine:libraries` resolves (Gradle module metadata + POM with parents/properties/BOMs, KMP `-android` redirects, highest version wins, platform wins), downloads into `noBackupFilesDir/libraries/maven`, extracts AARs and writes `<project>/build/libraries.json`; `:compiler` dexes each jar once next to it. Template + Coil 3.6.3 (6 jars) compiles and shows its image embedded on the emulator; offline re-resolve and recompile reuse the cache; KSP and unknown libraries are reported. Not verified: physical device, a library that needs its Android resources (`R`).
 
 ### C6 Compose resources: TODO
 - **Deps:** C3.
