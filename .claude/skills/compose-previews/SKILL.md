@@ -56,9 +56,9 @@ annotation class ThemePreviews
 annotation class FontScalePreview
 ```
 
-`Preview` here is `androidx.compose.ui.tooling.preview.Preview`, available in `commonMain` since Compose Multiplatform 1.10. Do not use the deprecated `org.jetbrains.compose.ui.tooling.preview.Preview`. `ShroudPreview` picks dark/light from `isSystemInDarkTheme()`, which follows the preview's `uiMode`.
+`Preview` here is `androidx.compose.ui.tooling.preview.Preview`. `ShroudPreview` picks dark/light from `isSystemInDarkTheme()`, which follows the preview's `uiMode`.
 
 ## Tooling setup
 
-- Library modules use `com.android.kotlin.multiplatform.library`, which has no debug build type. The `shroud.android.feature` convention plugin adds Compose `ui-tooling` to the Android runtime classpath and `ui-tooling-preview` to `commonMain`; without the former, Android Studio shows "preview failed to render".
-- Previews render in Android Studio only (not from the CLI). After a change, check that the project still compiles; the user reviews rendering in the IDE.
+- Shroud is Android-only. Compose modules use the `shroud.android.compose` or `shroud.android.feature` convention, which adds `ui-tooling-preview` and `debugImplementation(ui-tooling)`; without the latter, Android Studio shows "preview failed to render".
+- Previews render in Android Studio only (not from the CLI). After a change, check that the project still compiles; the user reviews rendering in the IDE. For on-device checks, `ComponentGallery` in `core:designsystem` shows every component.

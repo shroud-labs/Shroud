@@ -20,3 +20,4 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 rootProject.name = "Shroud"
 
 include(":app")
+include(":core:designsystem")

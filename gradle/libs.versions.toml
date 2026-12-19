@@ -59,4 +59,5 @@ kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", versi
 
 shroud-android-application = { id = "shroud.android.application" }
 shroud-android-library = { id = "shroud.android.library" }
+shroud-android-compose = { id = "shroud.android.compose" }
 shroud-android-feature = { id = "shroud.android.feature" }

@@ -64,7 +64,7 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 - **Do:** pin versions in the catalog. Add `build-logic` convention plugins `shroud.android.library` and `shroud.android.feature` (Compose, Koin, lifecycle). Create the `app` module with `play`/`dev` product flavors. Set minSdk 26.
 - **Accept:** `./gradlew :app:assemblePlayDebug :app:assembleDevDebug` passes. Toolchain facts go in `brain/topics/toolchain.md`.
 
-### F2 core:designsystem: TODO
+### F2 core:designsystem: DONE
 - **Deps:** F1.
 - **Do:** theme, tokens, base components, `ObserveAsEvents`, `ShroudPreview` helper. Ask the user about the visual direction first.
 - **Accept:** a component gallery preview renders in light and dark. Skills: `compose-previews`, `compose-accessibility`.

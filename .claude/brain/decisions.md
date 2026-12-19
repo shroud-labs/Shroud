@@ -81,3 +81,11 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **Why.** A Play application id can't change after the first upload, and `shroud-labs` is the GitHub org. An application convention keeps compileSdk, minSdk, Java target and Compose in one place for `app` too, instead of duplicating them in its build file.
 
 **Rejected.** `com.shroud` (a domain nobody on the team owns). Flavors in every library module (they multiply variants and aren't needed when `app` picks implementations through flavor source sets and DI).
+
+## 2026-12-19: F2 visual direction (Q7): Material 3 with a fixed brand palette from the logo
+
+**Decision.** Shroud's UI uses Material 3 components with a fixed light/dark color scheme and no dynamic color. Hues come from the Shroud Labs org avatar: primary = cyan (`#00687A` light / `#7FD3E6` dark), secondary = steel blue, tertiary = violet, surfaces are blue-tinted neutrals, and the dark background is the logo's near-black ink `#0B0E14`. Success and warning roles plus the cyan→steel→violet brand gradient live in `ExtendedColors`. The gradient is reserved for Shroud's own signature control (the mic), so it reads as Shroud, not as part of the wrapped app. Default M3 typography (Roboto), with slightly rounder shapes. Icons are hand-built vectors, not `material-icons-extended`.
+
+**Why.** The user picked "M3 + brand palette" and asked for colors derived from the logo. A fixed scheme keeps overlay contrast predictable over any wrapped app. Every text pair is at least 4.5:1 (checked; values in `topics/design-system.md`).
+
+**Rejected.** Dynamic color (contrast varies by wallpaper). A custom glass overlay (more custom work for v1). A custom font and the icons-extended artifact (new dependencies with no need yet).

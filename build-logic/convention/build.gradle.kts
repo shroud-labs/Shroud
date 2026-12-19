@@ -33,6 +33,10 @@ gradlePlugin {
             id = "shroud.android.library"
             implementationClass = "AndroidLibraryConventionPlugin"
         }
+        register("androidCompose") {
+            id = "shroud.android.compose"
+            implementationClass = "AndroidComposeConventionPlugin"
+        }
         register("androidFeature") {
             id = "shroud.android.feature"
             implementationClass = "AndroidFeatureConventionPlugin"
