@@ -13,7 +13,7 @@ Source of truth for *what to do next*. Design reasons are in `docs/ARCHITECTURE.
 | 0 Spikes (go/no-go) | DONE | `phases/phase-0-spikes.md` |
 | 1 Foundation | DONE | `phases/phase-1-foundation.md` |
 | 2 Template | DONE | `phases/phase-2-template.md` |
-| 3 Engines | IN PROGRESS | `phases/phase-3-engines.md` |
+| 3 Engines | DONE | `phases/phase-3-engines.md` |
 | 4 Features | TODO | `phases/phase-4-features.md` |
 | 5 Robustness | TODO | `phases/phase-5-robustness.md` |
 | 6 Backend + release | TODO | `phases/phase-6-backend-release.md` |
@@ -140,10 +140,11 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 - **Do:** `AnthropicCodeAgent` on the Anthropic Java SDK. Model `claude-opus-5-5`, adaptive thinking, explicit effort, streaming, `fallbacks: "default"`. Text editor tool `text_editor_20250728` plus `list_files`, `get_selected_node`, `validate`, `read_api_spec`. Fix loop of at most 3. Prompt caching (stable prefix first). API key from the debug settings only. Load the `claude-api` skill before writing code.
 - **Accept:** "add a button under the title" on the template produces a validated edit and a plain-language summary. Prompting notes go in `brain/topics/agent-prompting.md`.
 
-### E6 engine:voice: TODO
+### E6 engine:voice: DONE
 - **Deps:** F3.
 - **Do:** `SpeechRecognizer` wrapper exposing a Flow of partial and final transcripts, with permission handling. Skills: `android-permissions-security`.
 - **Accept:** live Czech and English transcripts on device.
+- **Result:** cs/en transcripts verified on the emulator from recorded speech; live-mic check by a person is still pending (`topics/voice.md`).
 
 ---
 

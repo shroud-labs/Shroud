@@ -3,9 +3,9 @@
 Overwrite this file at the end of every task. It must be enough to resume from a cold context.
 
 - **Updated:** 2026-12-19
-- **Current phase:** 3 Engines (IN PROGRESS). Journal: `phases/phase-3-engines.md`. Phases 1 and 2 are DONE (read only their "Phase summary" blocks).
-- **Last finished task:** E5 engine:agent. `AnthropicCodeAgent` (`anthropic-java` 3.17.0, Opus 5.5, streaming, cached prefix, manual tool loop, `finish` tool, 3-attempt fix loop). 13 unit + 4 scripted device tests; 7 real-API scenarios pass on the emulator (3 of them need template PR #5). Details: journal E5 entry, `topics/agent-prompting.md`, `decisions.md`.
-- **Next task:** E6 engine:voice (`SpeechRecognizer` wrapper, Flow of partial/final transcripts, permission handling; skill `android-permissions-security`; accept: live Czech and English transcripts on device). Last task of phase 3: after it, write the phase summary and ask the user to `/clear`.
+- **Current phase:** 4 Features (TODO, not started). Journal: `phases/phase-4-features.md`. Phases 1–3 are DONE (read only their "Phase summary" blocks).
+- **Last finished task:** E6 engine:voice, the last task of phase 3. `VoiceRecognizer` Flow of partial/final transcripts; cs + en verified on the emulator from recorded speech. **A live-mic check by a person is still pending**: see `topics/voice.md` "Tests" (LiveMicrophoneTest, `-e live cs-CZ`).
+- **Next task:** P1 Projects (list projects, create from template, import repo, compatibility report). Docs: plan P1, ARCHITECTURE §3 and §5. Q3 (repo ownership) must be answered by the user before the create flow. Ask about it first.
 - **Blockers:** Q9: the user still has to send the Play support question (before B4). Q3 (repo ownership) blocks P1/B2. Q4 (who merges). Template PRs #1 (CI), #3 (secret scan) and #5 (preview subset 1, needed so the agent styles text and uses text fields in previewed files) are open. GitHub secret scanning + push protection on the template wait for the user's OK.
 - **Uncommitted work:** `gradle.properties` has an unrelated user change (`org.gradle.tooling.parallel=true`); never stage it.
 - **Notes for the next session:**

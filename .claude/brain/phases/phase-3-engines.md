@@ -2,7 +2,7 @@
 
 **Goal:** Non-UI engines: workspace, git, GitHub, interpreter runtime, agent, voice.
 
-**Status:** IN PROGRESS
+**Status:** DONE
 
 ## Tasks
 - [x] E1 engine:workspace
@@ -10,7 +10,7 @@
 - [x] E3 engine:github
 - [x] E4 engine:runtime (interpreter v0)
 - [x] E5 engine:agent
-- [ ] E6 engine:voice
+- [x] E6 engine:voice
 
 ## Journal
 
@@ -66,10 +66,18 @@ Append one entry per finished task:
 - Gotchas: the first real runs hit "credit balance is too low" (400) until the user topped up the right account. JUnit4 test methods must return Unit: use `runBlocking<Unit>` when the last expression is `assertIs`. SDK JSON mapper is the top-level `com.anthropic.core.jsonMapper()` in Kotlin. Forced `tool_choice` is a 400 on Opus 5.5, hence `finish` + nudge instead.
 - Follow-ups: merge template PR #5 (user). P-phase import: inject Shroud's own subset text into the agent context for repos without subset docs. P2/StudioCoordinator: on `Failed`, decide discard vs keep edits (agent leaves them for "Fix it"). P4/settings: dev-only key entry screen writing `Secret.AnthropicApiKey`. R5: turn `AgentScenarioTest` requests into the eval set. B1: compile non-previewed files before preview. Verify an agent run from the R8 release build once a UI path exists.
 
+### E6 engine:voice (2026-12-19)
+- Done: new `engine:voice` module. `VoiceRecognizer` (Koin `voiceModule`) wraps the platform `SpeechRecognizer` in a cold `Flow<VoiceEvent>` (Ready, Level, Partial, Final, Failed) on the main thread; one collection = one session, `stop()` ends input and still yields the final transcript, cancelling the collection cancels the session.
+- Done: permission handling on the engine side: `RECORD_AUDIO` declared, grant checked fresh per session (no caching), `SecurityException` caught, `VoiceError.MissingPermission`. `<queries>` for `RecognitionService` (package visibility). The request UI (rationale, settings redirect) is P2's.
+- Files/modules: `engine/voice/**` (fixtures `src/androidTest/assets/request_{cs,en}.wav`), `settings.gradle.kts`, `app/build.gradle.kts`, `ShroudApplication.kt`. Details in `topics/voice.md`.
+- Verified: 2 JVM tests. `VoiceRecognizerDeviceTest` on Pixel_10_Pro API 37, 3 consecutive passes plus one run with the permission revoked: MissingPermission reported, then cs-CZ "přidej tlačítko pod nadpis" and en-US "add a button under the title" with streaming partials (recorded TTS speech via `EXTRA_AUDIO_SOURCE`, default Google recognizer). `assemblePlayDebug assembleDevDebug assemblePlayRelease` pass (release 3.1 MB; manifest has RECORD_AUDIO + queries), `:engine:voice:lintDebug` no issues, dev app launches with `voiceModule`. **Not verified: live microphone speech** (emulator runs `-no-audio`, nobody speaking); `LiveMicrophoneTest` (`-e live cs-CZ`) is ready for the user on a phone or an emulator with audio. Not verified below API 37.
+- Gotchas: the on-device recognizer rejects Czech (error 12), so the default (network) recognizer is used. Google's service returned an empty final bundle after full partials: `Final` falls back to the last partial. `cancel()` on an already finished session leaks into the next session (immediate network error), so it is only sent for unfinished sessions. AGP installs the test APK with runtime permissions granted.
+- Follow-ups: P2 permission request UI + mic overlay using `Level`/`Partial`, map `VoiceError` to strings, disable voice offline. P4: language setting (cs/en). R5: the WAV fixtures + `EXTRA_AUDIO_SOURCE` path can seed the recorded-voice eval set. B4: Play Data safety must declare audio (speech goes to Google's recognition service). User: live-mic check on a phone.
+
 ## Phase summary
 
 _Written when the phase ends. The next phase reads only this block._
 
-- Outcome:
-- What the next phase inherits:
-- Open risks:
+- Outcome: six engines, each its own module with a Koin module wired into the app: `engine:workspace` (template bootstrap, `shroud.yaml`, file index), `engine:git` (JGit, session branches, secret-scanned commits/reverts, safe push, merge detection), `engine:github` (Ktor; device-flow sign-in, repo create + protection, PRs, Actions polling + logs), `engine:runtime` (guarded subset interpreter, `InterpretedPreview` as `PreviewEngine`, node→source hit test, subset v1), `engine:agent` (`AnthropicCodeAgent`, Opus 5.5, tool loop with validate + `finish`, fix loop ≤3), `engine:voice` (`VoiceRecognizer` Flow of partial/final transcripts). All verified on emulator Pixel_10_Pro API 37; agent and GitHub also against the real services.
+- What the next phase inherits: per-engine notes `topics/workspace.md`, `git-on-android.md`, `interpreter-subset.md`, `agent-prompting.md`, `voice.md`. P1 flow = `createFromTemplate` → `initialize` → `createInOrg` → push → `protectBranch`. Studio (P2) owns `PipelineState` through `StudioCoordinator`, the mic permission UI, `ErrorNode` copy, and the discard-vs-keep decision after a failed agent run. P4 needs the dev-only Anthropic key entry (`Secret.AnthropicApiKey`), GitHub sign-in UI, voice language. Test commands are in `HANDOFF.md`.
+- Open risks: Q3 (repo ownership) blocks P1; Q4 (who merges) open. Template PRs #1 (CI), #3 (secret scan), #5 (subset 1) are open, so bootstrapped projects lack CI and the agent sees subset 0 docs. Nothing verified on a physical device or below API 37 (JGit on API 26–33 especially). Live-mic voice not yet checked by a person. Play policy answer (Q9) still pending. Release APK 3.1 MB; R8 agent run not yet exercised.

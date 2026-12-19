@@ -30,5 +30,6 @@ Created by the task that first needs them. Add a row when you create one.
 | `topics/secret-scan.md` | Shared secret-scan rule file, scanner modes, regex portability rules, E2 contract | T3 |
 | `topics/workspace.md` | engine:workspace API, on-device layout, bootstrap steps, rename anchors, tests | E1 |
 | `topics/agent-prompting.md` | Agent request shape, cache order, loop rules, real-run results, prompting lessons, how to run the scenarios | E5 |
+| `topics/voice.md` | engine:voice API, recognizer behaviour on the emulator, test and live-mic commands, P2 notes | E6 |
 
 Planned: `github-app.md` (B2).

@@ -7,6 +7,7 @@ import com.shroudlabs.shroud.engine.agent.agentModule
 import com.shroudlabs.shroud.engine.git.gitModule
 import com.shroudlabs.shroud.engine.github.githubModule
 import com.shroudlabs.shroud.engine.runtime.runtimeModule
+import com.shroudlabs.shroud.engine.voice.voiceModule
 import com.shroudlabs.shroud.engine.workspace.workspaceModule
 import com.shroudlabs.shroud.feature.projects.projectsModule
 import org.koin.android.ext.koin.androidContext
@@ -17,7 +18,7 @@ class ShroudApplication : Application() {
         super.onCreate()
         startKoin {
             androidContext(this@ShroudApplication)
-            modules(dataModule, workspaceModule, gitModule, githubModule, runtimeModule, agentModule, flavorModule, projectsModule)
+            modules(dataModule, workspaceModule, gitModule, githubModule, runtimeModule, agentModule, voiceModule, flavorModule, projectsModule)
         }
     }
 }

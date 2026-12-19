@@ -46,6 +46,7 @@ dependencies {
     implementation(projects.engine.git)
     implementation(projects.engine.github)
     implementation(projects.engine.runtime)
+    implementation(projects.engine.voice)
     implementation(projects.engine.workspace)
     implementation(projects.feature.projects)
     implementation(libs.androidx.activity.compose)

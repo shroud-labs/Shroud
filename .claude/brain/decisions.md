@@ -194,3 +194,11 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **Why.** The loop must emit `FileChanged`/`Validated`/`FixAttempt` as they happen and enforce validation, which the runner's hooks would only approximate. `finish` gives a structured summary and commit subject without forced `tool_choice` (400 on Opus 5.5). Re-validating on `finish` guarantees only validated edits reach preview.
 
 **Rejected.** Parsing summary/commit from final text (fragile). Separate low-effort call for the commit message (one more request; `finish` already has it). `BetaToolRunner`. Raw HTTP via Ktor (skill requires the SDK). Showing the model's progress notes to users (can be technical).
+
+## 2026-12-19: E6 engine:voice on the default platform recognizer
+
+**Decision.** `VoiceRecognizer` is a concrete class (no interface) over `SpeechRecognizer.createSpeechRecognizer`, exposing a cold `Flow<VoiceEvent>` per session plus `stop()`. Errors map to a small `VoiceError` enum. An empty final result falls back to the last partial. `cancel()` is sent only for sessions the collector abandons. The engine checks the permission; the request UI lives in Studio (P2). Test speech is fed via `EXTRA_AUDIO_SOURCE` from WAV fixtures.
+
+**Why.** On the target emulator the on-device recognizer rejects Czech, and the default Google service handles cs and en with partials. A cold flow matches how the Studio ViewModel will combine it and gives cancellation for free. Requesting a permission needs an Activity, which engines must not own.
+
+**Rejected.** `createOnDeviceSpeechRecognizer` (no Czech). A cloud speech API (new dependency, key handling, cost). A `VoiceInput` interface in core:domain (only one implementation; add it if P2 tests need a fake). Driving live-mic tests through host audio playback (fragile, needs mic access on the Mac).
