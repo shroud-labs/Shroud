@@ -63,3 +63,13 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **Open.** JGit 8 is verified on API 37 only; minSdk 26 must be checked in E2. No physical device yet.
 
 **Also decided (2026-12-19, user).** The workspace repo is public at `shroud-labs/Shroud`. Commits and PRs must not list Claude as author or co-author.
+
+## 2026-12-19: S4 makes the dev-flavor compiled preview a go, in a non-isolated `:preview` process
+
+**Decision.** B3 stays in the plan. The `dev` flavor may embed `kotlin-compiler-embeddable` + the Compose compiler plugin + D8 (`com.android.tools:r8`), compile the wrapped app's sources on device, and run the result in a separate `:preview` process (`android:process=":preview"`, **not** `isolatedProcess`). Dex bytes go over binder into `InMemoryDexClassLoader`; no dex file is ever written. The UI is shown in Shroud through `SurfaceControlViewHost` / `SurfacePackage` in a `SurfaceView` (dev minSdk 30). The play flavor is unchanged: interpreter only.
+
+**Why.** S4 ran the whole path on the emulator in debug and R8 release builds: cold compile 0.9–2.0 s, D8 0.1–0.4 s, render ~15 ms, working input, and a crash in compiled code that killed only `:preview` while Shroud showed the stack trace and recovered. An `isolatedProcess` can load the dex but can't create any View, because it gets no window manager service, so it can't render Compose.
+
+**Rejected.** `isolatedProcess` (no UI possible). Writing dex to disk + `DexClassLoader` (Android 14+ needs read-only files, and in-memory loading is simpler). Running compiled code in Shroud's own process (a crash would take Shroud down). Dropping B3 (the spike worked).
+
+**Open.** `:preview` shares Shroud's UID, so compiled code can read Shroud's files and use its Keystore keys. B3 decides whether that's acceptable for a developer-only sideload or whether the preview moves into a companion APK with its own UID. kotlinc should run in its own process too (B3).

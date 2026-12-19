@@ -10,7 +10,7 @@ Source of truth for *what to do next*. Design reasons are in `docs/ARCHITECTURE.
 
 | Phase | Status | Journal |
 |---|---|---|
-| 0 Spikes (go/no-go) | IN PROGRESS | `phases/phase-0-spikes.md` |
+| 0 Spikes (go/no-go) | DONE | `phases/phase-0-spikes.md` |
 | 1 Foundation | TODO | `phases/phase-1-foundation.md` |
 | 2 Template | TODO | `phases/phase-2-template.md` |
 | 3 Engines | TODO | `phases/phase-3-engines.md` |
@@ -46,11 +46,12 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 - **Accept:** the PR is visible on GitHub with the bot as author, and the token is not present anywhere in the repo or APK. Gotchas go in `brain/topics/git-on-android.md`.
 - **Docs:** ARCHITECTURE §5.
 
-### S4 Compiled preview feasibility (dev flavor): TODO
+### S4 Compiled preview feasibility (dev flavor): DONE
 - **Goal:** find out whether embedded `kotlinc` + Compose compiler plugin + D8 can compile one composable on device and load it in an `isolatedProcess`.
 - **Deps:** none. Timebox: 3 days.
 - **Accept:** works, or a documented no-go with reasons. If it's a no-go, drop B3 and note that the dev flavor uses the interpreter only.
 - **Docs:** ARCHITECTURE §1, §1b-B.
+- **Result:** go. Compiles and renders on device, and a crash stays in the preview process. `isolatedProcess` can't create Views, so the preview uses a plain separate `:preview` process (see decisions, `brain/topics/compiled-preview.md`). Emulator only.
 
 **Phase 0 exit:** S1–S3 are DONE (S4 DONE or DROPPED), and the decisions are logged. If S1 or S2 fails, stop and re-plan with the user before Phase 1.
 
@@ -183,5 +184,5 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 |---|---|---|---|
 | B1 | LLM proxy backend + `BackendCodeAgent` (Agent SDK or Managed Agents; decide in the task) | E5, R5 | Eval pass rate ≥ the direct-SDK baseline; no API key in APK |
 | B2 | GitHub App "Shroud" + backend token minting; fork-PR fallback | E3 | PRs show as `shroud[bot]`; no long-lived credentials on device |
-| B3 | Dev-flavor compiled preview (only if S4 was go) | S4, E4 | Isolated-process crash shows a card, Shroud survives |
+| B3 | Dev-flavor compiled preview (S4 was go; see `brain/topics/compiled-preview.md`) | S4, E4 | A crash in the `:preview` process shows a card and Shroud survives; kotlinc runs outside Shroud's main process |
 | B4 | Play release checklist: policy, data safety form, permissions review, release build checks | all | Internal testing track build accepted |

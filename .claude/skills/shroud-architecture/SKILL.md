@@ -18,7 +18,7 @@ core/data/           DataStore repositories, SecretStore (Keystore), Connectivit
 engine/workspace/    checkouts, file index, shroud.yaml, template bootstrap
 engine/agent/        AnthropicCodeAgent (now), BackendCodeAgent (later)
 engine/runtime/      Kotlin/Compose subset interpreter, error boundaries, node->source map
-engine/compiler/     dev flavor only: kotlinc + D8 + isolated preview process
+engine/compiler/     dev flavor only: kotlinc + D8 + separate :preview process
 engine/git/          JGit operations + secret scan
 engine/github/       device flow, PRs, Actions
 engine/voice/        speech recognition
@@ -57,7 +57,7 @@ Every screen `Foo` has `FooContract`, `FooUiState`, `FooUiEvent`, `FooViewModel`
 ## Isolation rules (non-negotiable)
 
 - Interpreted code never runs outside the runtime's guards: per-node try/catch in the evaluator, a guarded dispatcher + `CoroutineExceptionHandler` for lambdas and effects, and an execution budget.
-- Compiled preview code runs only in the isolated `:preview` process. Dex files are read-only.
+- Compiled preview code runs only in the separate `:preview` process (not `isolatedProcess`, which can't create Views; see S4). Dex is loaded from memory, never from a writable file.
 - Each wrapped project gets its own storage namespace.
 - No secrets in source, resources, BuildConfig or the repo. Runtime entry in dev-only settings; later backend-minted tokens.
 

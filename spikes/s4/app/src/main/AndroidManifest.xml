@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="false"
+        android:largeHeap="true"
+        android:label="S4 Compiled"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Runs compiled wrapped-app code in its own process. Not isolatedProcess: an isolated
+             process has no window manager service and can't create Views (S4 finding). -->
+        <service
+            android:name=".PreviewService"
+            android:exported="false"
+            android:isolatedProcess="false"
+            android:process=":preview" />
+    </application>
+</manifest>

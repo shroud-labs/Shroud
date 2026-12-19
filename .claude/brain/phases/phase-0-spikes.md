@@ -2,13 +2,13 @@
 
 **Goal:** Go/no-go on the riskiest assumptions before writing product code.
 
-**Status:** IN PROGRESS
+**Status:** DONE
 
 ## Tasks
 - [x] S1 Play policy check
 - [x] S2 Interpreter prototype
 - [x] S3 Git + PR on device
-- [ ] S4 Compiled preview feasibility (dev flavor)
+- [x] S4 Compiled preview feasibility (dev flavor)
 
 ## Journal
 
@@ -47,10 +47,18 @@ Append one entry per finished task:
 - Security incidents: the first PAT was pasted into the chat via a `!` command, and part of the second appeared in a screenshot after the mis-tap. Both were replaced by the user; the current token (expires 2027-12-20) never appeared in the conversation.
 - Follow-ups: E2 (JGit on API 26–33, shallow clone + progress, non-fast-forward handling without force, pre-commit secret scan, narrower R8 keep rules); E3 (Keystore-backed token storage behind the dev-only settings screen, PR body crediting the requester); B2 replaces the PAT with GitHub App installation tokens using the same `x-access-token` path. Run the S3 flow on a physical device when one is available.
 
+### S4 Compiled preview feasibility (dev flavor) (2026-12-19)
+- Done: built `spikes/s4/`, which compiles a Compose file on device with `kotlin-compiler-embeddable` 2.4.21 + the Compose plugin, dexes it with D8 (r8 9.6.3), sends the dex bytes over binder to a `:preview` process, loads them with `InMemoryDexClassLoader`, and embeds the UI through `SurfaceControlViewHost` in a host `SurfaceView`. Counter clicks work. A throwing `onClick` kills only `:preview`; the host shows a crash card with the stack trace and re-renders the last good dex after the service restarts.
+- Result: **GO with a change.** `isolatedProcess` can't create Views (no window manager service), so the preview runs in a plain separate process with Shroud's UID. Cold kotlinc 2.0 s debug / 0.88 s release, D8 0.1–0.4 s, render ~15 ms. Release APK 124 MB.
+- Files/modules: `spikes/s4/**`, `.claude/brain/topics/compiled-preview.md`, `decisions.md`, `INDEX.md`, `docs/ARCHITECTURE.md` §1/§2, `docs/EXECUTION_PLAN.md` (S4, B3), `.claude/skills/shroud-architecture/SKILL.md`.
+- Verified: emulator `Pixel_10_Pro` (API 37), debug and R8 release builds; screenshots and logcat checked for render, input, crash card, host pid unchanged, restart + reload, and a compile error with `file:line:col`. **Not verified:** a physical device, API levels below 37 (dev minSdk would be 30), multi-file/KMP source sets.
+- Gotchas: ART lacks `java.lang.management`, `javax.management`, `javax.xml.stream` (stubs + `stax-api`); ART resolves `checkcast` on `null`, so IntelliJ's optional trove probe needs a stub interface; `-kotlin-home` is required inside an APK; the embedded surface needs `setZOrderOnTop(true)` for input. Full list in `topics/compiled-preview.md`.
+- Follow-ups: B3 (compiler in its own `:compiler` process, trust boundary for same-UID `:preview` or a companion preview-host APK, hang watchdog, trimmed `android.jar`, multi-file KMP compile, kotlinc diagnostics into `validate`). Physical-device timings when a phone is connected.
+
 ## Phase summary
 
 _Written when the phase ends. The next phase reads only this block._
 
-- Outcome:
-- What the next phase inherits:
-- Open risks:
+- Outcome: all four spikes DONE, no re-plan needed. The Play build previews only through a whitelist interpreter (S1). The interpreter uses a hand-written pure-Kotlin subset parser with source ranges on every node (S2). Git and PRs work on device with JGit 8.0 over HTTPS + GitHub REST as `shroud-bot` (S3). A compiled preview is feasible for the sideloaded `dev` flavor: kotlinc + Compose plugin + D8 on device, loaded from memory in a separate non-isolated `:preview` process and embedded via `SurfaceControlViewHost` (S4).
+- What the next phase inherits: the 2026-12-19 entries in `brain/decisions.md` and the topic notes `play-policy.md`, `interpreter-subset.md`, `git-on-android.md`, `compiled-preview.md`. Toolchain: AGP 9.5.3, Kotlin 2.4.21, Compose 1.13 / material3 1.5 (needs compileSdk 37.1), JDK 17, local Gradle 9.8.1. `spikes/s2..s4` are throwaway references, not code to import. A dev flavor with the compiled preview needs minSdk 30; the play flavor keeps minSdk 26.
+- Open risks: nothing has run on a physical device. Play support hasn't confirmed the interpreter reading (Q9, needed before B4). The v1 interpreter subset awaits user confirmation (Q1, needed before E4). JGit 8 is unverified below API 37 (E2). Compiled-preview code runs with Shroud's UID (B3 decides the boundary). The dev APK is large (~124 MB release).

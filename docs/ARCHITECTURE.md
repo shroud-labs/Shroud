@@ -33,7 +33,7 @@ Play's Device and Network Abuse policy forbids apps from **downloading executabl
   - Map a whitelist of composables (`Column`, `Row`, `Box`, `Text`, `Button`, `TextField`, `LazyColumn`, `Image`, `Scaffold`, design-system components), `remember`/`mutableStateOf`, simple ViewModel state flows and navigation keys onto real Compose calls.
   - Unsupported constructs render as a labelled placeholder ("Shroud can't preview this part; build the full app to see it") instead of crashing.
   - **The template and the agent's system prompt keep generated code inside the supported subset.** This is the key design trick: you control both the generator and the interpreter.
-- **`dev` flavor (sideload): the compiled preview.** Embedded `kotlinc` + Compose plugin, then D8 to dex, loaded in an **`android:isolatedProcess`** service with read-only dex files (an Android 14 requirement). This gives full fidelity. It needs a week-1 spike, because `kotlinc` on ART hits missing JDK APIs.
+- **`dev` flavor (sideload): the compiled preview.** Embedded `kotlinc` + Compose plugin, then D8 to dex, loaded from memory (`InMemoryDexClassLoader`, no dex files on disk) in a separate **`:preview` process** and shown in Shroud through `SurfaceControlViewHost`. This gives full fidelity. S4 proved it on an emulator; `kotlinc` on ART needs a few JDK stubs. An `android:isolatedProcess` can't be used: it has no window manager access and can't create Views, so the preview process shares Shroud's UID (see `brain/topics/compiled-preview.md`).
 - **Full build, the optional path:** a push triggers CI, which produces an APK artifact. Installing it from a Play app needs `REQUEST_INSTALL_PACKAGES`, which Play restricts. **Prefer Firebase App Distribution** (CI uploads, the user installs via the tester app or link) for Android, and TestFlight for iOS. No install permission is needed in Shroud.
 
 > Verify the current policy text before committing to this. It is the riskiest assumption in the project, so send a policy question to Play support early.
@@ -70,7 +70,7 @@ core/domain/             Project, ChangeRequest, ChangeSet, PipelineState, Build
 engine/workspace/        per-project checkout dirs, file index, template bootstrap, shroud.yaml
 engine/agent/            CodeAgent interface + AnthropicCodeAgent (now) / BackendCodeAgent (later)
 engine/runtime/          interpreter: parser, Compose mapper, node->source map   (play)
-engine/compiler/         kotlinc + D8 + isolated preview host                      (dev only)
+engine/compiler/         kotlinc + D8 + :preview process host                      (dev only)
 engine/git/              JGit: clone, branch, commit, push, fetch, merge, revert
 engine/github/           OAuth device flow, repos API, Actions runs, PRs
 engine/voice/            SpeechRecognizer wrapper, transcript stream
