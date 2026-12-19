@@ -6,7 +6,7 @@ Created by F1. Facts about the Shroud workspace build. Update when versions chan
 
 - Gradle 9.8.1 (wrapper), AGP 9.5.3, Kotlin 2.4.21, JDK 17 (Homebrew openjdk 17 on the dev Mac).
 - compileSdk 37.1 (`release(37) { minorApiLevel = 1 }`; Compose 1.13 / material3 1.5 need it), targetSdk 36, minSdk 26.
-- Compose 1.13.0, material3 1.5.0, activity 1.13.0, lifecycle 2.11.0 (includes `lifecycle-viewmodel-navigation3`), navigation3 1.2.0, Koin 4.2.2, coroutines 1.11.0, serialization 1.13.0, Kermit 2.2.0, DataStore 1.1.7, JGit 8.0.0.202612020050-r (+ slf4j-nop 2.0.17).
+- Compose 1.13.0, material3 1.5.0, activity 1.13.0, lifecycle 2.11.0 (includes `lifecycle-viewmodel-navigation3`), navigation3 1.2.0, Koin 4.2.2, coroutines 1.11.0, serialization 1.13.0, Kermit 2.2.0, DataStore 1.1.7, JGit 8.0.0.202612020050-r (+ slf4j-nop 2.0.17), desugar_jdk_libs 2.1.5 (app + engine:git, for JGit).
 
 ## Layout
 

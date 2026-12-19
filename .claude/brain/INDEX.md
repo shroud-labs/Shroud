@@ -22,7 +22,7 @@ Created by the task that first needs them. Add a row when you create one.
 |---|---|---|
 | `topics/play-policy.md` | Play policy quotes, interpreter constraints, draft question to Play support | S1 |
 | `topics/interpreter-subset.md` | Parser measurements and choice, resolve-then-render design, v1 subset proposal, E4 follow-ups | S2 |
-| `topics/git-on-android.md` | JGit setup on Android, PAT auth, PR via REST, packaging/R8 gotchas, bot identity, E2/E3 open points | S3 |
+| `topics/git-on-android.md` | JGit setup on Android, PAT auth, PR via REST, packaging/R8 gotchas, bot identity, engine:git config and error mapping, open points | S3, E2 |
 | `topics/compiled-preview.md` | On-device kotlinc + Compose plugin + D8, `:preview` process + SurfaceControlViewHost, timings, ART gotchas, B3 follow-ups | S4 |
 | `topics/toolchain.md` | Pinned versions, build-logic layout, convention helpers, AGP 9 built-in Kotlin gotchas | F1 |
 | `topics/design-system.md` | Palette source, contrast table, theme/component API, design-system gotchas | F2 |

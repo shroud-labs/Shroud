@@ -23,6 +23,11 @@ Created by T3 (2026-12-19). The rule set that keeps secrets out of public wrappe
 - Scan the staged change before every JGit commit: added lines of each changed text file + forbidden paths. JGit does not run `.githooks`, so the Kotlin scanner is the only local gate. A finding blocks the commit and maps to `PipelineState.Failed` (Fix/Undo). Never log the matched value.
 - When `version` changes, update the bundled copy in Shroud too.
 
+## E2 implementation
+
+- Bundled copy: `engine/git/src/main/resources/com/shroudlabs/shroud/engine/git/secret-patterns.json` (from template commit 312954e). Loaded as a Java resource, so it works on the JVM and in the APK.
+- `SecretRules` (parse, globs, allow list) + `SecretScanner` (staged diff vs HEAD, or a commit vs its parent; histogram diff, added lines only; skips binary and > 2 MB content but still checks the path). Tests in `SecretRulesTest` build every sample at runtime.
+
 ## Open points
 
 - GitHub secret scanning + push protection are **not enabled** on the template yet (needs the user's OK). Generated repos: E1/P1/B2 should call the same API as `enable-secret-scanning.sh`.

@@ -120,7 +120,7 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 - **Do:** per-project checkout dirs, file index, `shroud.yaml` parsing, bootstrap from the template.
 - **Accept:** creating a project from the template on device produces a valid checkout.
 
-### E2 engine:git: TODO
+### E2 engine:git: DONE
 - **Deps:** E1, S3.
 - **Do:** clone, session branches `shroud/<date>-<slug>`, commit, fetch, push (never force), revert, merge detection, pre-commit secret scan.
 - **Accept:** instrumented test against a throwaway repo.

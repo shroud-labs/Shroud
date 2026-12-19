@@ -40,3 +40,13 @@ Timings on the emulator, tiny repo: clone 2.0 s, branch 8 ms, commit 7 ms, fetch
 - Pre-commit secret scan in `engine:git` (E2).
 - Token storage: runtime entry in the dev-only settings screen, held in Keystore-backed `SecretStore`; the spike held it only in memory (E3/F-phase settings).
 - Not tested on a physical device.
+
+## engine:git (E2)
+
+- API and behaviour: `JGitRepository` in `engine/git`, contract in `core:domain` `GitRepository.kt`; reasons in `decisions.md` (E2 entry).
+- `.git/config` holds `shroud.defaultBranch`, `shroud.owner`, `shroud.repo`, `user.name/email` (bot; revert commits read it), `core.autocrlf=false`. No token.
+- `remoteUrl` is injectable: production `https://github.com/<owner>/<repo>.git`, tests a `file:` bare repo.
+- Error mapping (`RemoteFailures.kt`): Unknown host/connect/timeout → Offline; `NoRemoteRepositoryException` or "not found" → NotFound; "not authorized", "authentication is required", "not permitted", 401/403 → Unauthorized. Unauthenticated GitHub answers 401 for missing repos, so an unknown public repo shows as Unauthorized.
+- Push: fetch, refuse locally if `origin/<branch>` is not an ancestor, then `setForce(false)`; JGit itself also rejects non-fast-forward before sending. `REJECTED_OTHER_REASON` (e.g. branch protection) throws `GitPushException`.
+- Tests: `./gradlew :engine:git:testDebugUnitTest` and `:engine:git:connectedDebugAndroidTest` (no network needed). Scenario in `src/sharedTest`.
+- Still open: API 26–33, shallow clone, rebase after rejection, narrower keep rules.

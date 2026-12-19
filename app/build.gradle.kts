@@ -25,6 +25,11 @@ android {
         }
     }
 
+    // engine:git enables desugaring for JGit, which requires it in the app too.
+    compileOptions {
+        isCoreLibraryDesugaringEnabled = true
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -37,6 +42,7 @@ android {
 dependencies {
     implementation(projects.core.designsystem)
     implementation(projects.core.data)
+    implementation(projects.engine.git)
     implementation(projects.engine.workspace)
     implementation(projects.feature.projects)
     implementation(libs.androidx.activity.compose)
@@ -46,4 +52,5 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.navigation3)
     implementation(libs.koin.android)
     implementation(libs.kotlinx.serialization.json)
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
 }
