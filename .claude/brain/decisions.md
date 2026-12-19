@@ -177,3 +177,12 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **Why.** Typed results let the coordinator show offline/permission/CI states without parsing. Least privilege for the user token. Squash-only matches the linear-history protection.
 
 **Rejected.** HttpURLConnection + org.json (user preferred Ktor). Following redirects with auth. A `repo` scope on the user token. Client ID as a Gradle property (no secret involved).
+
+## 2026-12-19: E4 engine:runtime shape and subset v1
+
+**Decision.** Q1 resolved: the user confirmed the proposed v1 subset. The implementation adds small, guard-safe extras: `while`, Int ranges, `throw`/`error`/`require`/`check`, simple list/string helpers, plain (non-composable) helper functions, visibility modifiers and default parameter values, `forEach { }` rendering in composition, `Unit`. Deferred: template design-system components (none exist yet), vector images, `null`. `engine:runtime` depends on `engine:workspace` (reads `shroud.yaml` and files). One `Program` + one `RuntimeHost` per load; the previous host is disposed, so interpreted state resets on reload. `InterpretedPreview` is bound as `PreviewEngine` in both flavors until B3. `LaunchedEffect` is re-implemented on `DisposableEffect` + a guarded scope. Budgets: composition 50k steps / 150 ms, lambdas and effect segments 200k / 500 ms, call depth 64, composable nesting 32, lazy items 10k. ErrorNode text is technical until P2.
+
+**Why.** Every extra is cheap to guard and something the agent writes naturally, so fewer edits fall outside the preview. A fresh host per load avoids stale state bound to shifted spans. The real `LaunchedEffect` runs user code in Compose's scope, where an exception kills the process.
+
+**Rejected.** Caching state across reloads by span (spans shift on every edit). Using Compose's `LaunchedEffect` with a try/catch inside (a hang still blocks the main thread without budgets). Catching measure-time crashes (impossible from composition; rejected statically instead).
+

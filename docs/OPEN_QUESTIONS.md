@@ -4,7 +4,7 @@ Owner `user` = product decision for the project owner. When resolved, move the a
 
 | # | Question | Owner | Blocks | Status |
 |---|---|---|---|---|
-| Q1 | How big is the interpreter subset in v1? | user + agent proposal after S2 | E4 | open: proposal in `brain/topics/interpreter-subset.md`, user to confirm |
+| Q1 | How big is the interpreter subset in v1? | user + agent proposal after S2 | E4 | resolved 2026-12-19: proposal confirmed as is; implemented spec in `brain/topics/interpreter-subset.md` (see `decisions.md`) |
 | Q2 | When a change can't be previewed: block it, or allow it with "build to see"? | user | P2 | open |
 | Q3 | Generated repos: in the user's GitHub account (the App opens PRs) or in a Shroud org (the user is a collaborator)? | user | P1, B2 | open |
 | Q4 | Who merges the PR: Shroud's "Publish" button via the API, or the user on GitHub? | user | P2 | open |

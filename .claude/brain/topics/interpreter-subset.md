@@ -31,7 +31,7 @@ tree-sitter and hand-written produced **identical ASTs including every source ra
 - **Tap → source:** each rendered node gets `Modifier.onGloballyPositioned` recording `boundsInRoot` per range. The select overlay picks the smallest containing rect, with ties (`Row { Text }`) broken by the shorter source range (the inner node).
 - **Whitelist only:** calls resolve by name against fixed tables (`Text`, `Button`, `Column`, `Row`, user `@Composable` funs, `mutableStateOf`, `Modifier.padding/fillMaxWidth/fillMaxSize`, `Int.dp`). Unknown names give "Shroud can't preview 'X' yet".
 
-## Proposed v1 subset (answers Q1, agent proposal; the user confirms)
+## Proposed v1 subset (answers Q1; confirmed by the user 2026-12-19)
 
 Declarations: top-level `@Composable fun` with typed params (String, Int, Boolean, lambdas); `val`/`var` locals; `var x by remember { mutableStateOf(..) }`; `data class` for UI models.
 Expressions: Int/String/Boolean literals, string templates, `+ - * / %`, comparisons, `&& || !`, `if`/`when` as expression and statement, `for` over lists, list literals (`listOf`), member access on data classes, lambdas.
@@ -40,11 +40,26 @@ Modifiers: `padding`, `fillMaxWidth/Size`, `size`, `background`, `clickable`, `w
 Effects: `LaunchedEffect` with `delay` only (guarded dispatcher).
 Out of v1: classes with behaviour, generics, coroutines beyond `LaunchedEffect`, ViewModels (v1.1: a simple `StateFlow` ViewModel), navigation (v1.1: Nav3 keys).
 
-## Follow-ups for E4
+## S2 follow-ups (status after E4)
 
-- Error recovery in the hand parser: on a syntax error, skip to the next top-level `fun` so one broken function doesn't blank the whole file.
-- State keys: `remember(stmt)` keys on the AST node, whose ranges shift on every edit, so state resets on hot reload. Use stable node IDs (`Modifier.shroudId`, ARCHITECTURE §3) or name-based keys.
-- `NodeTracker` keeps stale bounds after nodes disappear; clear per render or remove via `DisposableEffect`.
-- Exceptions thrown *inside* a whitelisted composable during composition can't be caught. Keep passing only validated arguments; add a fixture for it.
-- Time-based budget for lambdas (the S2 budget is step count only) and a guarded dispatcher for `LaunchedEffect`.
+- Error recovery in the hand parser: still open. A syntax error fails the whole file.
+- State keys: E4 uses one host per load, so state resets on reload by design. Stable keys are a later improvement.
+- `NodeTracker` stale bounds: done (per-instance tokens, removed on dispose).
+- Exceptions inside a whitelisted composable: done for arguments (modifiers/arrangements built under the guard). Measure-time crashes (nested same-direction lazy lists) are rejected statically.
+- Time budgets and guarded `LaunchedEffect`: done.
 - B4: check every bundled `.so` for 16 KB alignment (S2 found an unaligned AndroidX `libandroidx.graphics.path.so` warning too, on the debug build).
+
+## Subset v1 as implemented (E4, `shroud.yaml` `subset: 1`)
+
+Source of truth: `engine/runtime/.../check/Builtins.kt` (whitelist) and `SubsetChecker.kt`. `Program.SUBSET_VERSION = 1`; a project asking for more gets `Invalid`.
+
+- Declarations: top-level `@Composable fun` and plain `fun` (visibility modifiers ignored, default values allowed), `data class`, `val`/`var`, `var x by remember(keys) { mutableStateOf(..) }`. `package`/`import` are skipped.
+- Expressions: Int/Long/Double/String/Boolean literals, templates, arithmetic, comparisons, `&& || !`, `if`/`when` (expression and statement), `for` over lists and Int ranges (`..`, `until`, `downTo`, `step`), `while`, `listOf`/`emptyList`, list/string helpers (`size`, `isEmpty`, `map`, `filter`, `joinToString`, `uppercase`, ...), `throw`/`error`/`require`/`check`, `maxOf`/`minOf`, `Unit`. Not supported: `null`, `try`, `return`, `object`, classes with bodies, generics.
+- Composables: `Text`, `Button`, `OutlinedButton`, `TextButton`, `Column`, `Row`, `Box`, `Spacer`, `Card`, `TextField`, `OutlinedTextField`, `LazyColumn`/`LazyRow` (`items(list|count) {}`, `item {}`), `Image(painterResource(Res.drawable.x))` (raster only), `Scaffold`, `TopAppBar`, `MaterialTheme`, `LaunchedEffect(keys) { }` with `delay`.
+- Styling: `MaterialTheme.colorScheme.*`, `MaterialTheme.typography.*`, `Color(0x..)`, named `Color.*`, `FontWeight`, `TextAlign`, `Arrangement`, `Alignment`, `RoundedCornerShape`, `CircleShape`, `PaddingValues`.
+- Modifiers: `padding`, `fillMaxWidth/Height/Size`, `size`, `width`, `height`, `background`, `clickable`, `weight`, `shroudId`.
+- Budgets: composition 50k steps / 150 ms, lambda and effect segment 200k / 500 ms, call depth 64, composable nesting 32, lazy items 10k. Files > 512 KB are skipped.
+- Static rejects: unknown names, nested same-direction lazy lists, state writes during composition (runtime).
+
+Open after E4: `null`, vector images, off-main image preload, design-system components, parser error recovery, friendly ErrorNode copy (P2), `Parser.kt` size (≈440 lines).
+

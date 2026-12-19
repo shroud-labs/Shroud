@@ -130,7 +130,7 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 - **Do:** OAuth device-flow sign-in (user identity), PR create/update/merge, Actions run polling, logs fetch. Token source is an interface: debug PAT now, backend-minted GitHub App token later (B2).
 - **Accept:** opens a PR and reports CI status on device.
 
-### E4 engine:runtime (interpreter v0): TODO
+### E4 engine:runtime (interpreter v0): DONE
 - **Deps:** S2, T1, F3.
 - **Do:** production version of S2. Add a versioned subset spec (`brain/topics/interpreter-subset.md`), per-node error boundaries, a guarded dispatcher with `CoroutineExceptionHandler` for lambdas and effects, execution budgets (instruction count + timeout), and a node-ID → source map. `validate()` returns diagnostics for the agent.
 - **Accept:** renders the template, and each crash fixture (throw in composition, in onClick, in a coroutine, infinite loop) leaves Shroud alive with an error placeholder.
