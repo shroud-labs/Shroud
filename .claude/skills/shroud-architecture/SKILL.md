@@ -20,6 +20,7 @@ engine/agent/        AnthropicCodeAgent (now), BackendCodeAgent (later)
 engine/runtime/      Kotlin/Compose subset interpreter, error boundaries, node->source map
 engine/compiler/     dev flavor only (until C4): kotlinc + D8 in the :compiler process, CodeValidator
 engine/libraries/    platform manifest (gradle/platform.versions.toml closure), later Maven downloads (C5)
+engine/preview/      dev flavor only (until C4): runs the compiled entry composable in :preview, embedded via SurfaceControlViewHost
 engine/git/          JGit operations + secret scan
 engine/github/       device flow, PRs, Actions
 engine/voice/        speech recognition
@@ -59,6 +60,8 @@ Every screen `Foo` has `FooContract`, `FooUiState`, `FooUiEvent`, `FooViewModel`
 
 - Interpreted code never runs outside the runtime's guards: per-node try/catch in the evaluator, a guarded dispatcher + `CoroutineExceptionHandler` for lambdas and effects, and an execution budget.
 - Compiled preview code runs only in the separate `:preview` process (not `isolatedProcess`, which can't create Views; see S4). Dex is loaded from memory, never from a writable file.
+- Every new build gets a fresh `:preview` process (static state of the old class loader leaks otherwise), and `:preview`'s crash handler kills its own process. Rules and gotchas: `brain/topics/preview.md`.
+- Regexes that run on the device: escape `}` (ART's ICU regex rejects it where the JVM accepts it).
 - Each wrapped project gets its own storage namespace.
 - No secrets in source, resources, BuildConfig or the repo. Runtime entry in dev-only settings; later backend-minted tokens.
 

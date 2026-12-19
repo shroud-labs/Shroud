@@ -14,4 +14,7 @@ sealed interface PreviewLoadResult {
     data object Ready : PreviewLoadResult
 
     data class Invalid(val diagnostics: List<Diagnostic>) : PreviewLoadResult
+
+    /** The code compiles but couldn't be run: compiler broke, no entry found, crashed or hung on start. */
+    data class Failed(val reason: FailureReason) : PreviewLoadResult
 }

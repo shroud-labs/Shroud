@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Runs the wrapped app's compiled code, so a crash or hang kills only this process.
+             Not isolatedProcess: an isolated process can't create Views (S4). Same UID as Shroud,
+             so this process never starts Koin, reads secrets or opens the network itself. -->
+        <service
+            android:name=".PreviewService"
+            android:exported="false"
+            android:process=":preview" />
+    </application>
+
+</manifest>

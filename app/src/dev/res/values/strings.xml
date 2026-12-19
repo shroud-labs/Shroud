@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dev-only Preview lab (C3); replaced by Studio in P2. Not translated. -->
+    <string name="lab_loading" translatable="false">Loading</string>
+    <string name="lab_run" translatable="false">Run</string>
+    <string name="lab_restart" translatable="false">Restart</string>
+    <string name="lab_select" translatable="false">Select</string>
+    <string name="lab_selected" translatable="false">Selected: %1$s</string>
+    <string name="lab_status_idle" translatable="false">Idle</string>
+    <string name="lab_status_starting" translatable="false">Starting</string>
+    <string name="lab_status_running" translatable="false">Running in pid %1$d</string>
+    <string name="lab_status_stopped" translatable="false">Stopped</string>
+</resources>

@@ -28,7 +28,8 @@ class JokeViewModel(private val api: JokeApi) : ViewModel() {
                 JokeUiState.Loaded(api.random(), Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()))
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                println("JokeViewModel: request failed: $e")
                 JokeUiState.Error
             }
         }

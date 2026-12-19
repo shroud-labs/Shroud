@@ -272,3 +272,19 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 - **R8 keeps stay hand-written** with a build-time coverage check, because AGP 9's variant API can't add generated ProGuard files.
 
 **Rejected.** Group-prefix filter (leaks Shroud-only libraries, missed Ktor). Duplicating versions in `libs.versions.toml` with AndroidX coordinates only (template and Shroud could drift silently). Generated keep rules via `buildTypes.proguardFiles` on a task output (no task wiring). Pinning kotlinx-datetime 0.6.2 to match Ktor (Ktor doesn't use its `Instant`). ABI-stripping jars (bigger job; noted in `topics/libraries.md`).
+
+
+## 2026-12-19: C3 embedded preview
+
+**Decision.**
+- **Template starts Koin in `App()`** (`KoinApplication(configuration = koinConfiguration { … })`) and drops its `Application` class (user). Shroud runs only the entry composable, so everything the app needs must start inside it.
+- **`shroudId` is a semantics property named `ShroudId`** in the template (user), matched by key name in `:preview`'s hit test.
+- **Verification host = dev-only Preview lab activity** (user) until Studio (P2); the template stays minimal and the counter lives in a test fixture (user).
+- **A fresh `:preview` process per build.** Static state of the previous class loader (Koin global context, library singletons) otherwise breaks the next build.
+- **Last good build = first frame drawn + 2 s still running.** Simple and needs no user action; a build that only fails on a tap counts as good.
+- **`:preview` crash handler kills the process itself** and doesn't chain to Android's default handler (it blocked the main thread, so crashes looked like hangs, and it can show the system crash dialog).
+- **Rebind after each death** instead of Android's automatic service restart (backs off for crash loops).
+- **Dev flavor minSdk 30** now (SurfaceControlViewHost); C4 makes it app-wide.
+- **`PreviewLoadResult.Failed(reason)`** added for compiled code that can't run (compiler broke, no entry, crash/hang on start).
+
+**Rejected.** Running `Application.onCreate` of the app in `:preview` (needs the app module's `R`/`BuildConfig`/manifest). `testTag("shroud:…")` for IDs (collides with apps' own test tags). Reusing one process with a new class loader per build (static state leaks). Removing the SurfaceView while the crash card shows (the re-added view never got a surface on API 37).

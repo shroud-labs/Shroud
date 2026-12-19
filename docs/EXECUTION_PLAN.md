@@ -175,11 +175,12 @@ Goal: the wrapped app, compiled on the phone, runs embedded in Shroud, and a bro
 - **Docs:** ARCHITECTURE §1. **Ask the user** before adding the new runtime dependencies to Shroud.
 - **Result:** `gradle/platform.versions.toml` (catalog `shroudPlatform`) is the platform; the dev flavor depends on it and the toolchain ships only its resolved closure (`brain/topics/libraries.md`). Sample app (Ktor + Koin + ViewModel + Nav3 + `@Serializable`) compiles on the emulator in 4.6 s. Dev debug APK 128.6 → 111.8 MB, toolchain assets 74 → 44 MB, dev release 76.9 MB. Template PR #6. Nav Compose 2.x left to C5 (user decision). Not verified: the R8 release build running on a device.
 
-### C3 engine:preview (embedded run): TODO
+### C3 engine:preview (embedded run): DONE
 - **Deps:** C1, C2.
 - **Do:** `CompiledPreview` as the `PreviewEngine`. `:preview` process + `SurfaceControlViewHost` + Studio-side `SurfaceView` (Z order on top). Entry composable from `shroud.yaml` or detected from `MainActivity`'s `setContent`. Crash report via uncaught handler + `linkToDeath`, heartbeat watchdog for hangs, last-good dex fallback, per-project `Context` wrapper (own `filesDir`). `:preview` never touches `SecretStore` or the Koin graph. `Modifier.shroudId` as a semantics tag + tap hit test returning the ID.
 - **Accept:** the template runs embedded and its counter works. Crash fixtures (throw in composition, in `onClick`, in a coroutine, infinite loop) each show the crash card and Shroud's pid is unchanged. A tap in select mode returns the right `shroudId`.
 - **Docs:** ARCHITECTURE §1b-B, §3. Skills: `edge-to-edge`, `jetpack-compose-performance`.
+- **Result:** `engine:preview` (`CompiledPreview`, `:preview` `PreviewService`, `EntryFinder`, last-good dex snapshots, per-project `Context`, semantics hit test) plus a dev-only Preview lab (`brain/topics/preview.md`). Emulator `PreviewDeviceTest` 4/4: the template plus a counter (test fixture; the template has no counter) runs embedded and counts. Composition, `onClick` and coroutine throws give `PreviewCrashed` with the stack trace, the infinite loop gives `PreviewHung`, Shroud's pid is unchanged and restart runs the last good build in a fresh process. Select mode returns `home/title`, `home/add` and the nearest ancestor `home/root`. The C2 sample (Koin, Nav3, Ktor, ViewModel) runs too. Template PR #7: Koin starts in `App()`, `shroudId` sets a semantics property. Each build runs in a fresh process. Not verified: physical device, R8 release build.
 
 ### C4 Remove interpreter and flavors: TODO
 - **Deps:** C1, C3.

@@ -1,0 +1,15 @@
+# Read by the Shroud app. Keep this file at the repository root.
+version: 1
+
+# Interpreter subset the previewed files must stay inside (see CLAUDE.md, "Preview subset").
+subset: 1
+
+# What Shroud's live preview renders: a file and a parameterless @Composable in it.
+preview:
+  file: composeApp/src/commonMain/kotlin/com/shroudlabs/hello/home/HomeContent.kt
+  entry: HomePreview
+
+# OpenAPI specs for any backend this app talks to. Shroud generates preview fakes from them.
+api:
+  specs:
+    - api/*.yaml

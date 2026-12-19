@@ -24,6 +24,8 @@ android {
             dimension = "preview"
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
+            // SurfaceControlViewHost (engine:preview). C4 makes 30 the minSdk of the whole app.
+            minSdk = 30
         }
     }
 
@@ -53,6 +55,7 @@ dependencies {
     implementation(projects.feature.projects)
     "devImplementation"(projects.engine.compiler)
     "devImplementation"(projects.engine.libraries)
+    "devImplementation"(projects.engine.preview)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.navigation3.runtime)

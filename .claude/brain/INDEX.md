@@ -35,5 +35,6 @@ Created by the task that first needs them. Add a row when you create one.
 | `topics/voice.md` | engine:voice API, recognizer behaviour on the emulator, test and live-mic commands, P2 notes | E6 |
 | `topics/compiler.md` | engine:compiler pieces, process + protocol, cache, toolchain assets plugin, kotlin_module gotcha, timings, device test recipe | C1 |
 | `topics/libraries.md` | Platform catalog (`shroudPlatform`), CMP ↔ AndroidX map, closure + jar stripping, manifest, R8 keep guard, sizes, sample app test | C2 |
+| `topics/preview.md` | engine:preview pieces, process-per-build and crash/hang rules, SurfaceView gotcha, entry detection, template contract, timings, device test | C3 |
 
-Planned: `preview.md` (C3), `publish.md` (P5), `bot-backend.md` (B2).
+Planned: `publish.md` (P5), `bot-backend.md` (B2).

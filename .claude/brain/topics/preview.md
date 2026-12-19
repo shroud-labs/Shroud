@@ -1,0 +1,64 @@
+# Embedded preview (engine:preview)
+
+Created by C3 (2026-12-19). Runs the wrapped app's entry composable, compiled in `:compiler`, in the `:preview` process and embeds it in Shroud. Background and ART gotchas from the spike: `topics/compiled-preview.md`. Compiler side: `topics/compiler.md`.
+
+## Pieces (`com.shroudlabs.shroud.engine.preview`)
+
+| Class | Process | Job |
+|---|---|---|
+| `CompiledPreview` | main | Dev `PreviewEngine`. `load(id)`: compile → `EntryFinder` → stage dex → render. `restart()`, `attach/detach(SurfaceView)`, `setSelectMode`, `hitTest(x, y)`, `describe()`, `status: StateFlow<PreviewStatus>`, `selections`, `runtimeFailures`. All state on the main thread. |
+| `PreviewService` | `:preview` | Bound service (AIDL `IPreviewService` / oneway `IPreviewCallback`). Reads dex bytes → `InMemoryDexClassLoader` (parent = Shroud's loader) → `ComposeView` in a `SelectFrame` → `SurfaceControlViewHost`. Own uncaught handler. Never Koin, secrets or Shroud networking. |
+| `EntryFinder` | any (pure) | `entry:` (top level, fully qualified) in `shroud.yaml`, else the `setContent { X() }` call in any `.kt` file (MainActivity may live in `androidMain`). `X` must be a parameterless top-level `fun` in `commonMain`/`androidMain`; class = file facade (`App.kt` → `AppKt`, `@file:JvmName` honoured). The indented `preview: entry:` (interpreter) is ignored. |
+| `DexSnapshots` | main | `<projectDir>/preview/{staged,good}/NNN.dex + entry.txt`. Copies so a later compile can't delete what runs. |
+| `ProjectContext` | `:preview` | Per-project `Context`: files/cache/no_backup/databases under `<projectDir>/appdata`, SharedPreferences prefixed `project_<id>_`, `applicationContext` = itself. Not a security boundary. |
+| `PreviewOwner` | `:preview` | Lifecycle (RESUMED), SavedState, ViewModelStore, OnBackPressedDispatcher and NavigationEventDispatcher owners (Nav3 needs the last one). |
+| `SemanticsProbe` | `:preview` | Walks the unmerged semantics tree (`RootForTest.semanticsOwner`). shroudId = config entry whose key **name** is `ShroudId` (the key object lives in the app's code). Hit test: deepest node under the point, later children first, nearest ancestor with an ID wins. |
+
+Koin: `previewModule` (dev `flavorModule`) rebinds `PreviewEngine` over the interpreter until C4. Dev-only host: `app/src/dev/.../lab/PreviewLabActivity` (not exported) until Studio (P2).
+
+## Lifecycle rules (learned the hard way)
+
+- **One `:preview` process per build.** Rendering a new build in the same process leaks static state from the old class loader: the app's Koin global context kept the old module, and `HomeViewModel cannot be cast to HomeViewModel`. Before each render after the first, `CompiledPreview` kills the process, waits for its binder death, and binds again. Cost is about 0.35–0.65 s from bind to connected on the emulator.
+- **Rebind after every death** (unbind + `bindService`) instead of relying on Android to restart the service: Android backs off restarts of a service that keeps crashing.
+- **Crash handler doesn't chain to Android's default.** `KillApplicationHandler` reports to the system and blocked `:preview`'s main thread for seconds, so the heartbeat saw a hang instead of a crash. Now: log, oneway `onCrash`, `killProcess`, `exit(10)`. Shroud treats `onCrash` as the crash right away (stops, reports, kills the process if it lingers 0.9 s); binder death without a report = "The app stopped".
+- **Compose swallows nothing:** a throw in composition arrives as `ComposeInternal: Error was captured in composition` followed by FATAL on main, so the uncaught handler covers composition, `onClick` and `LaunchedEffect` throws alike.
+- **Hang:** Shroud pings every 1 s (oneway; `:preview` answers from its main thread). No pong for 5 s → `PreviewHung`, `killProcess`. Render with no answer in 15 s → hung too.
+- **Last good build** = drew its first frame and stayed `Running` 2 s. A build that only crashes on a tap therefore does become "good" (it starts fine); `restart()` runs it again. A build that crashes while starting never does, so restart falls back to the previous one.
+- **SurfaceView:** keep one view for the screen's lifetime and hide it with `INVISIBLE` (e.g. under the crash card; `setZOrderOnTop(true)` draws it above the host). A SurfaceView that Compose removed and re-added after a crash was attached, laid out and visible but **never got `surfaceCreated`** on API 37 (cause not found). Toggling visibility on the same view works.
+- `setSelectMode` is oneway; the engine re-applies it after each render. In select mode `SelectFrame` swallows touches and reports `ACTION_UP` via `onSelected`.
+- **ART regex:** ICU needs `\}`; `}` unescaped compiles on the JVM and throws `PatternSyntaxException` on the device (crashed `EntryFinder.<clinit>` in Shroud's process). Escape braces in every regex that runs on Android.
+
+## Template contract (template PR #7, stacked on #6)
+
+- `App()` starts Koin itself: `KoinApplication(configuration = koinConfiguration { modules(appModule) })`. No `Application` class. Imported apps that start Koin in `Application.onCreate` will crash embedded with "KoinApplication has not been started" (C4 report: detect `startKoin` outside composables).
+- `Modifier.shroudId(id) = semantics { this[ShroudIdKey] = id }`, key name `"ShroudId"`.
+
+## Measurements (emulator Pixel_10_Pro API 37, dev debug)
+
+| | |
+|---|---|
+| Template + counter, Lab opened → Running (cold compiler process) | 8.2 s |
+| Same, warm compiler | 3.0–3.2 s (compile ~2.3 s) |
+| Bind → `:preview` connected (fresh process) | 0.35–0.65 s |
+| Crash → reported in Shroud | ~0.25 s |
+| Hang → reported | 5 s (timeout) |
+| Platform sample (Koin + Nav3 + Ktor + VM) compile, cold | 8.7 s |
+
+## Tests
+
+- Host: `:engine:preview:testDebugUnitTest` (EntryFinder, DexSnapshots).
+- Device: `app/src/androidTestDev/.../PreviewDeviceTest` (fixture `assets/preview-template` = template PR #7 + counter; `platform-sample` now has `androidMain/MainActivity.kt`). Screenshots go to `/sdcard/Download/c3-*.png`.
+  ```
+  ./gradlew :app:installDevDebug :app:installDevDebugAndroidTest
+  adb shell am instrument -w -e class com.shroudlabs.shroud.PreviewDeviceTest com.shroudlabs.shroud.dev.test/androidx.test.runner.AndroidJUnitRunner
+  ```
+- The platform sample's joke API returned HTTP 503 HTML on 2026-12-19; the sample then shows "Something went wrong" (not a preview bug; the fixture prints the exception).
+
+## Follow-ups
+
+- P2 Studio: host the SurfaceView (visibility rule above), map `PreviewStatus.Stopped` to the crash card with Fix/Undo, forward the system back gesture to `:preview` (`PreviewOwner` dispatchers exist, nothing sends to them yet), highlight `PreviewSelection.bounds`, unbind on close, cancel stale loads.
+- P2/agent: `describe()` (texts, shroudIds, bounds) can give the agent a description of the screen.
+- Window insets inside the embedded view are zero (no `safeDrawing` padding reaches the app); decide in P2 whether to pass Studio's insets.
+- C4: delete the `PreviewEngine : CodeValidator` link, make minSdk 30 app-wide, compatibility report checks the entry (`EntryFinder`) and Koin started outside composables.
+- C6: Compose resources in `:preview` (`ProjectContext` is where asset/resource access would go).
+- Not verified: physical device, R8 release build running the preview, multi-window / rotation (relayout via `surfaceChanged` → `resize`).

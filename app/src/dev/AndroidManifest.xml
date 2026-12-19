@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- C3 dev tool: hosts the compiled preview until Studio (P2). -->
+        <activity
+            android:name=".lab.PreviewLabActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Shroud" />
+    </application>
+
+</manifest>
