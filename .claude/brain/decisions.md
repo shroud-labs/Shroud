@@ -41,3 +41,13 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **Rejected.** Compiled preview in the Play build (account risk). An interpreter with reflection-based "call anything" fallback (it would give direct API access and break the exception).
 
 **Open.** Play support has not confirmed this yet. The user sends the drafted question (Q9). The answer is needed before B4.
+
+## 2026-12-19: S2 picks a hand-written subset parser for the interpreter
+
+**Decision.** `engine:runtime` parses wrapped-app Kotlin with its own pure-Kotlin lexer + recursive-descent parser that accepts only the supported subset, producing a Shroud AST with a source range on every node. Rendering resolves each node in plain Kotlin under a guard, then calls Shroud-owned composables with validated arguments ("resolve, then render").
+
+**Why.** Measured in S2 (release, emulator): it adds no APK size and parses 1,000 lines in about 0.8 ms. Its rejection of out-of-subset code doubles as the agent's `validate` check, with our own messages. It has no JNI or reflection, which fits the Play interpreter constraints. Its AST was identical to tree-sitter's, ranges included. Kotlin CI stays the source of truth for "does it compile", so the parser doesn't need full Kotlin coverage.
+
+**Rejected.** tree-sitter-kotlin via JNI: the available prebuilt `.so` isn't 16 KB aligned (Play blocker). Building it ourselves needs the NDK, adds about 5 MB per ABI, and was still about 17× slower because of per-node JNI conversion. Kotlin PSI (`kotlin-compiler-embeddable`): it works on ART but adds 16 MB, relies on internal opt-in API that changes every Kotlin release, and needs a blanket R8 keep. It remains the fallback if the subset grows past what a hand parser can maintain.
+
+**Open.** S2 ran on an emulator only (user-approved). Confirm on a physical device when available.

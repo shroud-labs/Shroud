@@ -1,0 +1,2 @@
+-keep class com.itsaky.androidide.treesitter.** { *; }
+-dontwarn **

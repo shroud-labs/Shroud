@@ -29,7 +29,7 @@ Play's Device and Network Abuse policy forbids apps from **downloading executabl
 **Recommendation: interpreted preview for the Play build, compiled preview only for a sideload/dev flavor.**
 
 - **`play` flavor: the Shroud Runtime (interpreter).** It renders the wrapped app by interpreting a **restricted Kotlin/Compose subset** straight from the source files, so git stays the single source of truth with no second IR to drift:
-  - Parse with a Kotlin grammar (tree-sitter-kotlin via JNI, or the Kotlin PSI parser if it runs on ART).
+  - Parse with Shroud's own pure-Kotlin parser for the subset (decided in S2: tree-sitter's prebuilt JNI isn't 16 KB aligned and adds ~5 MB/ABI; Kotlin PSI works on ART but adds 16 MB of internal API). Every AST node carries its source range.
   - Map a whitelist of composables (`Column`, `Row`, `Box`, `Text`, `Button`, `TextField`, `LazyColumn`, `Image`, `Scaffold`, design-system components), `remember`/`mutableStateOf`, simple ViewModel state flows and navigation keys onto real Compose calls.
   - Unsupported constructs render as a labelled placeholder ("Shroud can't preview this part; build the full app to see it") instead of crashing.
   - **The template and the agent's system prompt keep generated code inside the supported subset.** This is the key design trick: you control both the generator and the interpreter.

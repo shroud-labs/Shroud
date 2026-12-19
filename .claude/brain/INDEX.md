@@ -21,5 +21,6 @@ Created by the task that first needs them. Add a row when you create one.
 | Note | Answers | Created by |
 |---|---|---|
 | `topics/play-policy.md` | Play policy quotes, interpreter constraints, draft question to Play support | S1 |
+| `topics/interpreter-subset.md` | Parser measurements and choice, resolve-then-render design, v1 subset proposal, E4 follow-ups | S2 |
 
-Planned: `interpreter-subset.md` (S2/E4), `git-on-android.md` (S3), `compiled-preview.md` (S4), `toolchain.md` (F1), `agent-prompting.md` (E5), `github-app.md` (B2).
+Planned: `git-on-android.md` (S3), `compiled-preview.md` (S4), `toolchain.md` (F1), `agent-prompting.md` (E5), `github-app.md` (B2).

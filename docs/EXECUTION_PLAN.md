@@ -31,12 +31,13 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 - **Accept:** the note exists with quotes + links, the recommendation is confirmed or changed, and the decision is logged.
 - **Docs:** ARCHITECTURE §1.
 
-### S2 Interpreter prototype: TODO
+### S2 Interpreter prototype: DONE
 - **Goal:** prove that a Kotlin/Compose subset can be parsed and rendered on device, with tap → source range mapping.
 - **Deps:** none.
 - **Do:** pick the parser (tree-sitter-kotlin JNI vs Kotlin PSI on ART; measure APK size, parse speed, ART compatibility). Render a hardcoded Hello World (`Column`, `Text`, `Button`, `remember { mutableStateOf }`, `onClick` incrementing a counter). Add a node error boundary: one deliberately broken node shows a placeholder and the rest renders. Tapping a node returns file + line range.
 - **Accept:** the demo runs on a physical device, a counter click works, the broken node doesn't crash, and taps report correct ranges. The parser choice is logged in decisions.
 - **Docs:** ARCHITECTURE §1, §1b-B, §3. Skills: `jetpack-compose-performance`.
+- **Result:** hand-written subset parser chosen (see decisions). Verified on an emulator, not a physical device (user-approved); recheck on a phone when available.
 
 ### S3 Git + PR on device: TODO
 - **Goal:** clone a public repo, commit, push a branch and open a PR from an Android device.

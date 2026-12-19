@@ -1,0 +1,2 @@
+-keep class org.jetbrains.kotlin.** { *; }
+-keepattributes *
