@@ -105,3 +105,11 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **Why.** Keys never leave secure hardware and nothing readable lands on disk. Library-free (no new dependency). A per-project root gives storage isolation and trivial cleanup.
 
 **Rejected.** `androidx.security:security-crypto` / `EncryptedSharedPreferences` (deprecated, extra dependency). Proto DataStore (needs a serializer or protobuf for two strings). One shared preferences file keyed by project id (no isolation, hard cleanup). Seeding connectivity from `activeNetwork` (null right after process start on API 37).
+
+## 2026-12-19: F5 app shell shape
+
+**Decision.** The empty Projects start screen lives in a new `feature:projects` module (P1 extends it), not in `app`. It has no Contract yet because it has no user actions; P1 adds `ProjectsContract` with the first action. Flavor DI is a `flavorModule` per flavor source set that binds `AppFlavor` (enum in `core:domain`); `PreviewEngine` bindings join it in E4/B3. Navigation uses plain Nav3 (`rememberNavBackStack` + `entryProvider`), with keys in `app/navigation`. The cold-start window uses a DayNight platform theme whose background matches `ShroudTheme`, not the `core-splashscreen` library.
+
+**Why.** Matches the module map (feature screens outside `app`), keeps flavor differences in DI, and avoids new dependencies. An empty contract interface would be ceremony.
+
+**Rejected.** Screen inside `app` (would have to move in P1). `BuildConfig.FLAVOR` checks in features (features can't see app's BuildConfig, and DI keeps it testable). `koin-compose-navigation3` (not in the catalog, not needed for one screen). `androidx.core:core-splashscreen` (new dependency; window background is enough).

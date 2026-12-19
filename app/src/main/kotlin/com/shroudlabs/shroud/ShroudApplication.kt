@@ -1,0 +1,18 @@
+package com.shroudlabs.shroud
+
+import android.app.Application
+import com.shroudlabs.shroud.core.data.dataModule
+import com.shroudlabs.shroud.di.flavorModule
+import com.shroudlabs.shroud.feature.projects.projectsModule
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.context.startKoin
+
+class ShroudApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        startKoin {
+            androidContext(this@ShroudApplication)
+            modules(dataModule, flavorModule, projectsModule)
+        }
+    }
+}

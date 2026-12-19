@@ -9,7 +9,7 @@
 - [x] F2 core:designsystem
 - [x] F3 core:domain
 - [x] F4 core:data
-- [ ] F5 App shell
+- [x] F5 App shell
 - [ ] F6 CI for Shroud
 
 ## Journal
@@ -55,6 +55,13 @@ Append one entry per finished task:
 - Verified on `Pixel_10_Pro` (API 37), dev flavor, with temporary check code in `app` (reverted, app data cleared): secret stored as ciphertext (no plaintext in the DataStore), read back, still readable after a force-stop and relaunch; two projects keep separate preferences, deleting one removes its dir only; `../x` id rejected; connectivity logs `true` on an online start, `false` on an offline start (wifi + data off), `true` when the network returns, `false` when it drops. No crashes. Both app flavors assemble, `:core:data:lintDebug` has no issues. Not verified: Keystore behaviour on a physical device (StrongBox/TEE), minSdk 26 devices.
 - Gotchas: on API 37 `ConnectivityManager.activeNetwork` is null for a moment right after process start even when online, so seeding the flow from it produced a false "offline" blip. Fixed with a 1 s grace: emit offline only if the callback stays silent (it never fires with no default network).
 - Follow-ups: F5 loads `dataModule` in `ShroudApplication` and adds `dataExtractionRules` excluding `datastore/secrets.preferences_pb` from device-to-device transfer (`allowBackup=false` doesn't cover D2D on API 31+; a transferred secret just reads as null, but excluding it is cleaner). P4 (settings) adds the dev-only screen that writes `Secret.AnthropicApiKey`/`GitHubToken`. E1 uses `ProjectStorage.checkoutDir`. B3 revisits that the `:preview` process shares the UID and so the Keystore key.
+
+### F5 App shell (2026-12-19)
+- Done: `ShroudApplication` starts Koin once (`dataModule`, `flavorModule`, `projectsModule`). `MainActivity` (edge-to-edge, `adjustResize`) hosts `ShroudNavDisplay`: `rememberNavBackStack(Projects)` with the saveable-state and ViewModel-store decorators; `@Serializable data object Projects : NavKey` in `app/navigation`. New module `feature:projects` with `ProjectsUiState` (`Loading`, `Empty`), `ProjectsViewModel` (constant `Empty` source via `stateIn`), `ProjectsRoute`/`ProjectsScreen` (Scaffold + `ShroudTopBar` "Your apps" + `EmptyState`), previews, Koin `projectsModule`. Flavor DI: `src/play|dev/.../di/FlavorModule.kt` bind `AppFlavor.Play`/`Dev` (new enum in `core:domain`). Window theme `Theme.Shroud` with DayNight `windowBackground`/`windowSplashScreenBackground` (`#F8FAFD` / ink `#0B0E14`). `dataExtractionRules` excludes `datastore/secrets.preferences_pb` from cloud backup and device transfer. The F2 gallery is no longer shown by the app (still in `core:designsystem`).
+- Files/modules: `app/` (build file, manifest, `ShroudApplication`, `MainActivity`, `navigation/`, `src/play`, `src/dev`, `res/values*/themes.xml|colors.xml`, `res/xml/data_extraction_rules.xml`), `feature/projects/`, `core/domain/.../AppFlavor.kt`, `settings.gradle.kts`.
+- Verified on `Pixel_10_Pro` (API 37) with temporary logging (reverted): both flavors install and launch, Koin resolves `AppFlavor.Play` / `Dev`; rotating to landscape and back created no new `ProjectsViewModel` and no crash; landscape respects the camera cutout; dark-mode cold start shows the ink splash (no white flash) and the dark screen; uiautomator shows the three texts. `:feature:projects:lintDebug` clean; `:app:lintPlayDebug` only version-bump notices, `MissingApplicationIcon`, and a `fullBackupContent` hint (`allowBackup=false` already covers API < 31). Not verified: process-death restore of the back stack (only one key exists), IDE preview rendering, physical device.
+- Gotchas: none beyond the above.
+- Follow-ups: P1 adds `ProjectsContract`, a real project-list source, Loaded/Error states and the create/import actions (the empty state has no button until then). B3: `ShroudApplication.onCreate` also runs in the `:preview` process; skip or slim the Koin graph there. B4: app icon (`MissingApplicationIcon`). E4/B3 bind `PreviewEngine` in the flavor modules. P4 can read `AppFlavor` for dev-only settings.
 
 ## Phase summary
 

@@ -79,7 +79,7 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 - **Do:** DataStore, Keystore-backed `SecretStore`, `ConnectivityMonitor` (Flow), and per-project storage namespaces.
 - **Accept:** a debug screen or log shows the connectivity flow and a stored and read secret on device.
 
-### F5 App shell: TODO
+### F5 App shell: DONE
 - **Deps:** F2, F4.
 - **Do:** `ShroudApplication` starts Koin once per process, Navigation 3 back stack, empty Projects start screen, `play`/`dev` flavor DI bindings.
 - **Accept:** installs and launches; rotation keeps state.
