@@ -74,7 +74,7 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 - **Do:** pure Kotlin `Project`, `ChangeRequest`, `ChangeSet`, `PipelineState` (sealed, including `Failed`, `FixLoop`, `Conflict`, `OfflineQueued`), `BuildRun`, and `CodeAgent`, `PreviewEngine`, `GitRepository` interfaces.
 - **Accept:** compiles, with no Android dependency.
 
-### F4 core:data: TODO
+### F4 core:data: DONE
 - **Deps:** F1, F3.
 - **Do:** DataStore, Keystore-backed `SecretStore`, `ConnectivityMonitor` (Flow), and per-project storage namespaces.
 - **Accept:** a debug screen or log shows the connectivity flow and a stored and read secret on device.

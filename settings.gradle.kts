@@ -21,4 +21,5 @@ rootProject.name = "Shroud"
 
 include(":app")
 include(":core:designsystem")
+include(":core:data")
 include(":core:domain")

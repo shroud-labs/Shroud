@@ -8,7 +8,7 @@
 - [x] F1 Gradle + build-logic
 - [x] F2 core:designsystem
 - [x] F3 core:domain
-- [ ] F4 core:data
+- [x] F4 core:data
 - [ ] F5 App shell
 - [ ] F6 CI for Shroud
 
@@ -48,6 +48,13 @@ Append one entry per finished task:
 - Verified: `./gradlew :core:domain:build` passes with no compiler warnings; runtime classpath is only kotlin-stdlib + coroutines (no Android). A temporary `implementation(projects.core.domain)` in `app` assembled both flavors, then was reverted. No device check needed (no runtime code).
 - Gotchas: none.
 - Follow-ups: F5/P2 decide how Studio gets the engine-owned preview surface (domain `PreviewEngine` has no UI; likely a flavor-bound composable host provided by `app` DI). E2 implements `GitRepository` and maps JGit failures to `CommitResult`/`PushResult`/`FailureReason.GitFailed`. E5 implements `CodeAgent` and emits `AgentEvent.Failed` for expected failures. P2 maps every `FailureReason` subtype to string resources. No unit tests yet (no logic beyond trivial getters, and no test dependency in the catalog); add a test convention when the first engine has logic.
+
+### F4 core:data (2026-12-19)
+- Done: Android library `core:data` (`com.shroudlabs.shroud.core.data`, `api` on `core:domain` + DataStore preferences). `SecretStore`: AES-256-GCM key `shroud_secrets_v1` in the Android Keystore, only base64 `iv+ciphertext` stored in the `secrets` preferences DataStore; `put`/`get`/`remove`/`isSet(Flow)` over a `Secret` enum (`AnthropicApiKey`, `GitHubToken`); an undecryptable entry (key lost) is dropped and read as null. `ConnectivityMonitor.isOnline: Flow<Boolean>` (default network callback, INTERNET + VALIDATED, distinct, logs via Kermit). `ProjectStorage`: `files/projects/<id>/{checkout,work,settings.preferences_pb}`, one cached DataStore per project with its own job, `delete(id)` cancels it and removes the directory, ids must match `[A-Za-z0-9_-]{1,64}`. Koin `dataModule` (not yet loaded; F5 starts Koin). Library manifest adds `ACCESS_NETWORK_STATE`.
+- Files/modules: `core/data/`, `settings.gradle.kts`.
+- Verified on `Pixel_10_Pro` (API 37), dev flavor, with temporary check code in `app` (reverted, app data cleared): secret stored as ciphertext (no plaintext in the DataStore), read back, still readable after a force-stop and relaunch; two projects keep separate preferences, deleting one removes its dir only; `../x` id rejected; connectivity logs `true` on an online start, `false` on an offline start (wifi + data off), `true` when the network returns, `false` when it drops. No crashes. Both app flavors assemble, `:core:data:lintDebug` has no issues. Not verified: Keystore behaviour on a physical device (StrongBox/TEE), minSdk 26 devices.
+- Gotchas: on API 37 `ConnectivityManager.activeNetwork` is null for a moment right after process start even when online, so seeding the flow from it produced a false "offline" blip. Fixed with a 1 s grace: emit offline only if the callback stays silent (it never fires with no default network).
+- Follow-ups: F5 loads `dataModule` in `ShroudApplication` and adds `dataExtractionRules` excluding `datastore/secrets.preferences_pb` from device-to-device transfer (`allowBackup=false` doesn't cover D2D on API 31+; a transferred secret just reads as null, but excluding it is cleaner). P4 (settings) adds the dev-only screen that writes `Secret.AnthropicApiKey`/`GitHubToken`. E1 uses `ProjectStorage.checkoutDir`. B3 revisits that the `:preview` process shares the UID and so the Keystore key.
 
 ## Phase summary
 

@@ -97,3 +97,11 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **Why.** Keeps domain free of Android and Compose (acceptance criterion and module rule), gives the coordinator one exhaustive `when` per type, and keeps user copy in string resources (rule 7).
 
 **Rejected.** An Android library for domain (pulls in AGP for no reason). `Result<T>`/exceptions for expected git outcomes (untyped, easy to miss a case). A Compose type in `PreviewEngine` (domain must stay UI-free). `kotlinx-datetime` (stdlib `kotlin.time` covers it, no extra dependency).
+
+## 2026-12-19: F4 secret storage and project namespaces
+
+**Decision.** Secrets are encrypted with an AES-256-GCM key generated inside the Android Keystore (no user-auth requirement) and only the ciphertext is stored, in a dedicated preferences DataStore. Secret names are a closed `Secret` enum. A secret that can no longer be decrypted is deleted and treated as unset, so the user is asked again. Each wrapped project owns `files/projects/<id>/`, including its own preferences DataStore, so deleting the directory deletes the project. `SecretStore`, `ConnectivityMonitor` and `ProjectStorage` are concrete classes (no second implementation).
+
+**Why.** Keys never leave secure hardware and nothing readable lands on disk. Library-free (no new dependency). A per-project root gives storage isolation and trivial cleanup.
+
+**Rejected.** `androidx.security:security-crypto` / `EncryptedSharedPreferences` (deprecated, extra dependency). Proto DataStore (needs a serializer or protobuf for two strings). One shared preferences file keyed by project id (no isolation, hard cleanup). Seeding connectivity from `activeNetwork` (null right after process start on API 37).
