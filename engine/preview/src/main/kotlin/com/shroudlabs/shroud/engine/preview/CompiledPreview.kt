@@ -133,7 +133,7 @@ class CompiledPreview(
     }
 
     /** Runs the last build that drew and stayed up (or the newest one if none did) in a fresh process. */
-    suspend fun restart(): PreviewLoadResult = withContext(mainDispatcher) {
+    override suspend fun restart(): PreviewLoadResult = withContext(mainDispatcher) {
         val current = session ?: return@withContext PreviewLoadResult.Failed(FailureReason.Unexpected("Nothing to run"))
         val snapshots = snapshots(current.projectId)
         val good = withContext(ioDispatcher) { snapshots.good() }
@@ -145,9 +145,23 @@ class CompiledPreview(
         start(next)
     }
 
+    override suspend fun snapshot(): ByteArray? = query { snapshot(SNAPSHOT_WIDTH) }
+
+    /** Stops the app and lets its process go; the next [load] starts a fresh one. Main thread. */
     fun close() {
         session = null
         stopHeartbeat()
+        pending = null
+        val binder = linked
+        // Cleared first so the death notice of the killed process isn't reported as a crash.
+        linked = null
+        service.value = null
+        if (bound) {
+            runCatching { context.unbindService(connection) }
+            bound = false
+        }
+        if (binder != null && servicePid != 0) Process.killProcess(servicePid)
+        processUsed = false
         _status.value = PreviewStatus.Idle
     }
 
@@ -394,10 +408,8 @@ class CompiledPreview(
                 val (gen, deferred) = pending ?: return@launch
                 if (gen != rendered.generation) return@launch
                 when (rendered) {
-                    is PreviewProtocol.Rendered.Shown -> {
-                        surface?.setChildSurfacePackage(rendered.surface)
-                        deferred.complete(RenderOutcome.Shown)
-                    }
+                    // Not done yet: the first composition runs after this and can take seconds.
+                    is PreviewProtocol.Rendered.Shown -> surface?.setChildSurfacePackage(rendered.surface)
                     is PreviewProtocol.Rendered.Error ->
                         deferred.complete(RenderOutcome.Failed(FailureReason.PreviewCrashed(rendered.detail)))
                 }
@@ -405,7 +417,10 @@ class CompiledPreview(
         }
 
         override fun onFirstFrame(generation: Int) {
-            scope.launch { this@CompiledPreview.onFirstFrame(generation) }
+            scope.launch {
+                pending?.let { (gen, deferred) -> if (gen == generation) deferred.complete(RenderOutcome.Shown) }
+                this@CompiledPreview.onFirstFrame(generation)
+            }
         }
 
         override fun onCrash(stackTrace: String) {
@@ -455,10 +470,12 @@ class CompiledPreview(
 
     private companion object {
         val BIND_TIMEOUT = 30.seconds
-        val RENDER_TIMEOUT = 15.seconds
+        /** Process start to first frame; a cold first composition on a slow device takes several seconds. */
+        val RENDER_TIMEOUT = 30.seconds
         val HEARTBEAT_INTERVAL = 1.seconds
         val STABLE_AFTER_FIRST_FRAME = 2.seconds
         val CRASH_REPORT_GRACE = 300.milliseconds
+        const val SNAPSHOT_WIDTH = 360
     }
 }
 

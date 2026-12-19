@@ -22,7 +22,7 @@ Koin: `previewModule` binds `PreviewEngine`. Debug-only host: `app/src/debug/...
 - **Rebind after every death** (unbind + `bindService`) instead of relying on Android to restart the service: Android backs off restarts of a service that keeps crashing.
 - **Crash handler doesn't chain to Android's default.** `KillApplicationHandler` reports to the system and blocked `:preview`'s main thread for seconds, so the heartbeat saw a hang instead of a crash. Now: log, oneway `onCrash`, `killProcess`, `exit(10)`. Shroud treats `onCrash` as the crash right away (stops, reports, kills the process if it lingers 0.9 s); binder death without a report = "The app stopped".
 - **Compose swallows nothing:** a throw in composition arrives as `ComposeInternal: Error was captured in composition` followed by FATAL on main, so the uncaught handler covers composition, `onClick` and `LaunchedEffect` throws alike.
-- **Hang:** Shroud pings every 1 s (oneway; `:preview` answers from its main thread). No pong for 5 s → `PreviewHung`, `killProcess`. Render with no answer in 15 s → hung too.
+- **Hang:** Shroud pings every 1 s (oneway; `:preview` answers from its main thread). No pong for 5 s → `PreviewHung`, `killProcess`. No first frame within 30 s of the render call → hung too (since P2 the render completes on the first frame, and the heartbeat starts only then).
 - **Last good build** = drew its first frame and stayed `Running` 2 s. A build that only crashes on a tap therefore does become "good" (it starts fine); `restart()` runs it again. A build that crashes while starting never does, so restart falls back to the previous one.
 - **SurfaceView:** keep one view for the screen's lifetime and hide it with `INVISIBLE` (e.g. under the crash card; `setZOrderOnTop(true)` draws it above the host). A SurfaceView that Compose removed and re-added after a crash was attached, laid out and visible but **never got `surfaceCreated`** on API 37 (cause not found). Toggling visibility on the same view works.
 - `setSelectMode` is oneway; the engine re-applies it after each render. In select mode `SelectFrame` swallows touches and reports `ACTION_UP` via `onSelected`.
@@ -56,7 +56,7 @@ Koin: `previewModule` binds `PreviewEngine`. Debug-only host: `app/src/debug/...
 
 ## Follow-ups
 
-- P2 Studio: host the SurfaceView (visibility rule above), map `PreviewStatus.Stopped` to the crash card with Fix/Undo, forward the system back gesture to `:preview` (`PreviewOwner` dispatchers exist, nothing sends to them yet), highlight `PreviewSelection.bounds`, unbind on close, cancel stale loads.
+- Done in P2: Studio hosts the SurfaceView, crash card with Fix/Go back, selection outline drawn in `SelectFrame`, `close()` kills and unbinds `:preview`, `snapshot(maxWidth)` JPEG for before/after, and **`load()` completes on the first frame** (heartbeat starts there; render timeout 30 s). Still open: forward the system back gesture to `:preview` (`PreviewOwner` dispatchers exist, nothing sends to them), pass Studio's insets.
 - P2/agent: `describe()` (texts, shroudIds, bounds) can give the agent a description of the screen.
 - Window insets inside the embedded view are zero (no `safeDrawing` padding reaches the app); decide in P2 whether to pass Studio's insets.
 - Done in C4: `PreviewEngine` no longer extends `CodeValidator`, minSdk 30 app-wide, compatibility report checks the entry and Koin started outside composables.

@@ -324,3 +324,18 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 - **Old templates:** versions from `gradle.properties` and inline plugin versions; `kotlin-stdlib-jdk7/jdk8/common` treated as the stdlib; Material 2 and appcompat etc. are just downloads.
 
 **Rejected.** Adding components-resources to the platform (user chose download). Setting its context by reflection on a known field (works only for one library). Building an APK/zip of the assets to add via `ResourcesProvider.loadFromApk` (needs packing on every run). Hidden `AssetManager.addAssetPath` (non-SDK API). Changing the acceptance to a modern-only fixture (user wants old apps embedded too).
+
+## 2026-12-19: P2 Studio
+
+**Decision.**
+- **Studio's "overlay" is a panel below the app, not drawn over it.** The embedded surface is Z-ordered above Shroud's window (needed for touches, S4), so anything Compose draws over it is hidden. The app gets the area between the top bar and a bottom panel (input, progress, review card); the crash/problem card replaces the app (surface set INVISIBLE). The selection outline is drawn inside `:preview` (`SelectFrame`).
+- **`StudioCoordinator` lives in `feature:studio`**, one per open project (Koin factory), with its own scope on the main thread; it is the only writer of `PipelineState`. It takes voice as a `Flow<VoiceEvent>` argument (`listen(events)`), so it needs no voice abstraction and stays JVM-testable.
+- **`PreviewEngine` gained `restart()` and `snapshot()`** so the coordinator depends on the interface (fake in tests); surface hosting and select mode stay on `CompiledPreview` (Android types, ViewModel only).
+- **`load()` is Ready only after the first frame.** Before, "Shown" (SurfacePackage created) counted as started and the heartbeat began while the first composition was still running; on a loaded emulator that took >5 s and was reported as a hang. Render timeout 15 → 30 s, covering process start to first frame.
+- **Before/after = two small JPEGs from `:preview`** (`snapshot(maxWidth=360)`, software draw of the app's view, hardware bitmaps → null). Taken before the agent runs and 1 s after the new build drew.
+- **Opening Studio discards uncommitted edits** (an unaccepted change left when Shroud closed mid-change) and starts a `shroud/<date>-changes` session branch when on the default branch; an existing session branch is reused.
+- **Go back = discard + `load()`**, not `restart()`: a rejected build that ran 2 s is already the "last good" dex snapshot, so restart would show the rejected change. Recompiling the unchanged sources is a cache hit.
+- **Voice fills the text field; the user sends.** Speech recognition gets words wrong and ARCHITECTURE §3 asks for edit-before-send; `InputMode.Voice` is kept when the text came from voice.
+- **Try again re-runs the same words** after discarding; Fix it re-runs the pending request with the failure (or a fixed "the app stopped working" instruction when the crash is in saved code).
+
+**Rejected.** Compose `Popup` windows for a floating mic over the app (separate window above the surface would work, but IME focus and touch pass-through need more work; can revisit). Moving `SurfaceView` to Z-below (embedded app gets no touches, S4). Screenshots via `PixelCopy` in Shroud (not tried: unclear whether it captures the embedded SurfaceControl child; drawing in `:preview` is certain). Auto-sending the voice transcript.

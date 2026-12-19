@@ -3,10 +3,10 @@
 Overwrite this file at the end of every task. It must be enough to resume from a cold context.
 
 - **Updated:** 2026-12-19
-- **Current phase:** 5 Features (TODO, not started). Journal: `phases/phase-5-features.md`. Phases 1–4 are DONE (read only their "Phase summary" blocks; phase 4's is in `phases/phase-4-runtime.md`).
-- **Last finished task:** C6 Compose resources (end of phase 4). `:compiler` generates CMP `Res` + `.cvr` strings and merges Java resources/assets into `<project>/build/resources/assets`; `:preview` serves it (`ResourcesLoader`/`AssetsProvider` + parent class loader) and starts downloaded libraries' `ContentProvider`s. Both the archived JetBrains template (CMP 1.5, old `painterResource(String)`) and a `composeResources` app run embedded (`ResourcesDeviceTest`). Details: `topics/resources.md`.
-- **Next task: P2 Studio** (first task of phase 5). Read the P2 section of `docs/EXECUTION_PLAN.md`, phase 4's summary, `topics/preview.md` (P2 follow-ups: SurfaceView visibility rule, crash card, back gesture, unbind, insets), `topics/agent-prompting.md`, `topics/voice.md`. Skills: `shroud-architecture`, `compose-previews`, `compose-accessibility`, `edge-to-edge`, `navigation-3`.
-- **Plan in one line:** P2 Studio → P3 Changes → P4 Settings → P5 Publish → P6 on-phone APK.
+- **Current phase:** 5 Features (IN PROGRESS). Journal: `phases/phase-5-features.md`. Phases 1–4 are DONE (read only their "Phase summary" blocks; phase 4's is in `phases/phase-4-runtime.md`).
+- **Last finished task:** P2 Studio. `feature:studio` with `StudioCoordinator` (only writer of `PipelineState`): session branch on open, agent → compile → preview → review card (summary + before/after) → Keep it (local commit) / Try again / Go back, crash card, voice into the text field, select mode with outline. `CompiledPreview.load` now completes on the first frame. Details: `topics/studio.md`, decisions "P2 Studio".
+- **Next task: P3 Changes** (change history, Undo as revert "go back", conflict screen). Read the P3 section of `docs/EXECUTION_PLAN.md`, the P2 journal entry, `topics/studio.md`, `topics/git-on-android.md` (revert, fetch/merge), ARCHITECTURE §3 (conflicts) and §5. Skills: `shroud-architecture`, `compose-previews`, `compose-accessibility`, `navigation-3`.
+- **Plan in one line:** P3 Changes → P4 Settings → P5 Publish → P6 on-phone APK.
 - **Blockers:**
   - B2 (bot credential backend) is required before Shroud goes to other users.
   - Host disk is tight (~3 GB free after deleting stale `dev`/`play` outputs in `app/build`). If `adb devices` shows `offline`, `adb kill-server` and cold-boot (`emulator -avd Pixel_10_Pro -no-snapshot-load`).
@@ -18,7 +18,8 @@ Overwrite this file at the end of every task. It must be enough to resume from a
   - **Gradle JDK:** `J=$(/usr/libexec/java_home -v 21); JAVA_HOME=$J ./gradlew -Dorg.gradle.java.home=$J ...`. **But `:engine:git:testDebugUnitTest` needs the default JDK 25.**
   - Tests: `:engine:preview:testDebugUnitTest :engine:compiler:testDebugUnitTest :engine:libraries:testDebugUnitTest :engine:agent:testDebugUnitTest :engine:workspace:testDebugUnitTest :engine:github:testDebugUnitTest :feature:projects:testDebugUnitTest :core:domain:test` (JDK 21), `:engine:git:testDebugUnitTest` (default JDK). Lint: `:app:lintDebug`.
   - **Emulator:** `emulator-5554` (Pixel_10_Pro API 37) has the debug build; the bot token must be re-injected after `pm clear` (see `topics/projects.md`). `adb shell input text` drops characters in Compose fields: type one char per call.
-  - Follow-up: `shroud.yaml` v2 (top-level `entry:`, drop `subset`/`preview`) + `ShroudConfig` + template `CLAUDE.md` subset text (`topics/workspace.md`).
+  - Follow-up (now urgent): `shroud.yaml` v2 (top-level `entry:`, drop `subset`/`preview`) + `ShroudConfig` + template `CLAUDE.md` without interpreter text (`topics/workspace.md`). In P2 the agent claimed a crash button "does nothing in this preview" because of it.
+  - Emulator state: `shroud-labs/shroud-template-hello` is imported (one commit `Make home title text pink` on `shroud/20261219-changes`, local only). Secrets were imported via `dev_secrets`. Studio test recipe in `topics/studio.md`.
   - Template repo pushes need SSH (`git@github.com:shroud-labs/...`). Never merge a stacked template PR into its base after the base was squash-merged.
   - Test repo `shroud-labs/shroud-p1-demo` was created by P1 verification; ask the user before deleting it.
   - Agent real-API scenarios: key in `~/.config/shroud/anthropic_key` (never print); see `topics/agent-prompting.md`.

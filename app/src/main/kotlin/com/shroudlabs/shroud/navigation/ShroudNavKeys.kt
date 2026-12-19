@@ -12,3 +12,6 @@ data class CreateProject(val resumeProjectId: String? = null) : NavKey
 
 @Serializable
 data object ImportProject : NavKey
+
+@Serializable
+data class Studio(val projectId: String) : NavKey

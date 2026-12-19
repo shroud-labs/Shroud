@@ -1,0 +1,306 @@
+package com.shroudlabs.shroud.feature.studio
+
+import co.touchlab.kermit.Logger
+import com.shroudlabs.shroud.core.data.ProjectRepository
+import com.shroudlabs.shroud.core.domain.AgentEvent
+import com.shroudlabs.shroud.core.domain.ChangeRequest
+import com.shroudlabs.shroud.core.domain.ChangeRequestId
+import com.shroudlabs.shroud.core.domain.ChangeSet
+import com.shroudlabs.shroud.core.domain.CodeAgent
+import com.shroudlabs.shroud.core.domain.CommitId
+import com.shroudlabs.shroud.core.domain.CommitResult
+import com.shroudlabs.shroud.core.domain.Diagnostic
+import com.shroudlabs.shroud.core.domain.FailureReason
+import com.shroudlabs.shroud.core.domain.GitRepository
+import com.shroudlabs.shroud.core.domain.InputMode
+import com.shroudlabs.shroud.core.domain.NodeSelection
+import com.shroudlabs.shroud.core.domain.PipelineState
+import com.shroudlabs.shroud.core.domain.PreviewEngine
+import com.shroudlabs.shroud.core.domain.PreviewLoadResult
+import com.shroudlabs.shroud.core.domain.ProjectId
+import com.shroudlabs.shroud.core.domain.hasErrors
+import com.shroudlabs.shroud.engine.voice.VoiceEvent
+import java.util.UUID
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.transformWhile
+import kotlinx.coroutines.launch
+
+/** What the app looked like before and after the change under review (small JPEGs). */
+class ChangeReview(val before: ByteArray?, val after: ByteArray?)
+
+/**
+ * Drives one project's [PipelineState]: agent, compile, preview, approval, local commit on the
+ * session branch. The only writer of that state. Each action is ignored unless the pipeline is in
+ * a state that allows it, so double taps are harmless. Runs on the main thread.
+ */
+class StudioCoordinator(
+    private val projectId: ProjectId,
+    private val agent: CodeAgent,
+    private val preview: PreviewEngine,
+    private val git: GitRepository,
+    private val projects: ProjectRepository,
+    private val clock: Clock,
+    dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+) {
+    private val log = Logger.withTag("StudioCoordinator")
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+
+    private val _state = MutableStateFlow<PipelineState>(PipelineState.Idle)
+    val state: StateFlow<PipelineState> = _state.asStateFlow()
+
+    private val _progress = MutableStateFlow<String?>(null)
+    /** The agent's latest plain-language step ("Working on HomeContent.kt"). */
+    val progress: StateFlow<String?> = _progress.asStateFlow()
+
+    private val _review = MutableStateFlow<ChangeReview?>(null)
+    val review: StateFlow<ChangeReview?> = _review.asStateFlow()
+
+    private var job: Job? = null
+    private var opened = false
+    private var lastGood: CommitId? = null
+
+    /** The request whose edits are in the working tree but not committed yet. */
+    private var pending: ChangeRequest? = null
+    private var before: ByteArray? = null
+
+    private val isReady: Boolean
+        get() = job?.isActive != true && (_state.value is PipelineState.Idle || _state.value is PipelineState.Synced)
+
+    /** Puts the checkout on a session branch and starts the app. */
+    fun open() {
+        if (opened) return
+        opened = true
+        scope.launch { preview.runtimeFailures.collect(::onRuntimeFailure) }
+        job = scope.launch {
+            if (startSession()) loadApp()
+        }
+    }
+
+    /** One voice session: [PipelineState.Listening] while it runs. Returns the final or failed event. */
+    suspend fun listen(events: Flow<VoiceEvent>): VoiceEvent? {
+        if (!isReady) return null
+        val previous = _state.value
+        _state.value = PipelineState.Listening("")
+        var last: VoiceEvent? = null
+        try {
+            events
+                .transformWhile { event ->
+                    emit(event)
+                    event !is VoiceEvent.Final && event !is VoiceEvent.Failed
+                }
+                .collect { event ->
+                    last = event
+                    if (event is VoiceEvent.Partial) _state.value = PipelineState.Listening(event.text)
+                }
+        } finally {
+            if (_state.value is PipelineState.Listening) _state.value = previous
+        }
+        return last
+    }
+
+    fun submit(instruction: String, inputMode: InputMode, selection: NodeSelection?) {
+        if (!isReady || instruction.isBlank()) return
+        val request = ChangeRequest(
+            id = ChangeRequestId(UUID.randomUUID().toString()),
+            projectId = projectId,
+            instruction = instruction.trim(),
+            inputMode = inputMode,
+            selection = selection,
+            requestedAt = clock.now(),
+        )
+        job = scope.launch {
+            before = preview.snapshot()
+            runChange(request, previousFailure = null)
+        }
+    }
+
+    fun accept() {
+        val changeSet = (_state.value as? PipelineState.AwaitingApproval)?.changeSet ?: return
+        job = scope.launch { commit(changeSet) }
+    }
+
+    /** Throws the proposed change away and asks the agent again with the same words. */
+    fun tryAgain() {
+        val request = pending ?: return
+        if (_state.value !is PipelineState.AwaitingApproval && _state.value !is PipelineState.Failed) return
+        job = scope.launch {
+            if (!discard()) return@launch
+            runChange(request.copy(id = ChangeRequestId(UUID.randomUUID().toString()), requestedAt = clock.now()), null)
+        }
+    }
+
+    /** "Go back": drops uncommitted edits and runs the last saved version again. */
+    fun undo() {
+        if (_state.value !is PipelineState.AwaitingApproval && _state.value !is PipelineState.Failed) return
+        job?.cancel()
+        job = scope.launch {
+            if (!opened || !discard()) return@launch
+            loadApp()
+        }
+    }
+
+    /** Lets the agent repair what failed: the pending change if there is one, else the running app. */
+    fun fix() {
+        val failed = _state.value as? PipelineState.Failed ?: return
+        val request = pending ?: ChangeRequest(
+            id = ChangeRequestId(UUID.randomUUID().toString()),
+            projectId = projectId,
+            instruction = FIX_INSTRUCTION,
+            inputMode = InputMode.Typed,
+            selection = null,
+            requestedAt = clock.now(),
+        )
+        job = scope.launch {
+            if (before == null) before = preview.snapshot()
+            runChange(request, previousFailure = failed.reason)
+        }
+    }
+
+    fun close() {
+        scope.cancel()
+    }
+
+    private suspend fun startSession(): Boolean = guarded {
+        val project = projects.get(projectId) ?: error("Project ${projectId.value} not found")
+        // Edits that were never accepted (Shroud closed mid-change) are dropped; only commits are kept.
+        git.discardChanges(projectId)
+        val branch = git.currentBranch(projectId)
+        if (branch == null || branch == project.defaultBranch) git.startSession(projectId, SESSION_SLUG)
+        lastGood = git.head(projectId)
+    }
+
+    private suspend fun loadApp() {
+        _progress.value = null
+        _review.value = null
+        before = null
+        _state.value = when (val result = preview.load(projectId)) {
+            PreviewLoadResult.Ready -> PipelineState.Idle
+            is PreviewLoadResult.Invalid -> failed(FailureReason.ValidationFailed(result.diagnostics))
+            is PreviewLoadResult.Failed -> failed(result.reason)
+        }
+    }
+
+    private suspend fun runChange(request: ChangeRequest, previousFailure: FailureReason?) {
+        pending = request
+        _review.value = null
+        _progress.value = null
+        _state.value = PipelineState.Understanding(request)
+        var lastDiagnostics = emptyList<Diagnostic>()
+        var outcome: AgentEvent? = null
+        agent.run(request, previousFailure).collect { event ->
+            when (event) {
+                is AgentEvent.Progress -> {
+                    _progress.value = event.message
+                    if (_state.value is PipelineState.Understanding) _state.value = PipelineState.Editing(request)
+                }
+                is AgentEvent.FileChanged -> if (_state.value !is PipelineState.FixLoop) _state.value = PipelineState.Editing(request)
+                is AgentEvent.Validated -> {
+                    lastDiagnostics = event.diagnostics
+                    if (!event.diagnostics.hasErrors) _state.value = PipelineState.Validating(request)
+                }
+                is AgentEvent.FixAttempt -> _state.value = PipelineState.FixLoop(request, event.attempt, lastDiagnostics)
+                is AgentEvent.Completed, is AgentEvent.Failed -> outcome = event
+            }
+        }
+        when (val done = outcome) {
+            is AgentEvent.Completed -> showChange(done.changeSet)
+            is AgentEvent.Failed -> _state.value = failed(done.reason)
+            else -> _state.value = failed(FailureReason.AgentFailed("The agent stopped without a result"))
+        }
+    }
+
+    private suspend fun showChange(changeSet: ChangeSet) {
+        _state.value = PipelineState.Previewing(changeSet)
+        when (val result = preview.load(projectId)) {
+            PreviewLoadResult.Ready -> {
+                // Let the new build draw before taking the "after" picture.
+                delay(AFTER_SNAPSHOT_DELAY)
+                _review.value = ChangeReview(before, preview.snapshot())
+                if (_state.value is PipelineState.Previewing) _state.value = PipelineState.AwaitingApproval(changeSet)
+            }
+            is PreviewLoadResult.Invalid -> _state.value = failed(FailureReason.ValidationFailed(result.diagnostics))
+            is PreviewLoadResult.Failed -> _state.value = failed(result.reason)
+        }
+    }
+
+    private suspend fun commit(changeSet: ChangeSet) {
+        _state.value = PipelineState.Committing(changeSet)
+        val result = try {
+            git.commit(projectId, changeSet.commitMessage)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.w(e) { "commit failed" }
+            _state.value = failed(FailureReason.GitFailed(e.toString()))
+            return
+        }
+        val commit = when (result) {
+            is CommitResult.Committed -> result.commit
+            // The agent's edits matched what was already saved.
+            CommitResult.NothingToCommit -> lastGood ?: git.head(projectId)
+            is CommitResult.BlockedBySecrets -> {
+                _state.value = failed(FailureReason.SecretsDetected(result.paths))
+                return
+            }
+        } ?: run {
+            _state.value = failed(FailureReason.GitFailed("Nothing was committed and the branch has no commit"))
+            return
+        }
+        lastGood = commit
+        projects.get(projectId)?.let { projects.save(it.copy(lastGoodCommit = commit)) }
+        pending = null
+        before = null
+        _review.value = null
+        _progress.value = null
+        _state.value = PipelineState.Synced(commit, build = null)
+    }
+
+    private suspend fun discard(): Boolean = guarded {
+        git.discardChanges(projectId)
+        pending = null
+    }
+
+    private fun onRuntimeFailure(reason: FailureReason) {
+        // While the agent works the old build may still crash; the next load replaces it anyway.
+        val state = _state.value
+        val showsApp = state is PipelineState.Idle || state is PipelineState.Synced ||
+            state is PipelineState.Previewing || state is PipelineState.AwaitingApproval
+        if (showsApp) {
+            job?.cancel()
+            _state.value = failed(reason)
+        }
+    }
+
+    /** Runs a git step; a failure becomes [PipelineState.Failed] and false. */
+    private suspend fun guarded(block: suspend () -> Unit): Boolean = try {
+        block()
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        log.w(e) { "git step failed" }
+        _state.value = failed(FailureReason.GitFailed(e.toString()))
+        false
+    }
+
+    private fun failed(reason: FailureReason) = PipelineState.Failed(reason, lastGood)
+
+    internal companion object {
+        const val SESSION_SLUG = "changes"
+        const val FIX_INSTRUCTION = "The app stopped working. Find the cause and fix it, keeping everything else as it is."
+        val AFTER_SNAPSHOT_DELAY = 1.seconds
+    }
+}

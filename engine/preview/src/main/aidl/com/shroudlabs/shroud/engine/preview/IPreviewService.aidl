@@ -22,4 +22,7 @@ interface IPreviewService {
 
     /** Visible semantics nodes (text, shroudId, bounds), for tests and the agent. */
     Bundle describe();
+
+    /** A JPEG of the app scaled to at most [maxWidth] pixels wide, or null if it can't be drawn. */
+    byte[] snapshot(int maxWidth);
 }

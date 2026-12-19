@@ -11,6 +11,7 @@ import com.shroudlabs.shroud.core.domain.ProjectId
 import com.shroudlabs.shroud.feature.projects.ProjectsRoute
 import com.shroudlabs.shroud.feature.projects.create.CreateProjectRoute
 import com.shroudlabs.shroud.feature.projects.importing.ImportProjectRoute
+import com.shroudlabs.shroud.feature.studio.StudioRoute
 
 @Composable
 fun ShroudNavDisplay(modifier: Modifier = Modifier) {
@@ -28,8 +29,7 @@ fun ShroudNavDisplay(modifier: Modifier = Modifier) {
                 ProjectsRoute(
                     onCreateApp = { backStack.add(CreateProject()) },
                     onImportApp = { backStack.add(ImportProject) },
-                    // P2 adds the Studio key and opens it here.
-                    onOpenProject = {},
+                    onOpenProject = { backStack.add(Studio(it.value)) },
                     onResumeSetup = { backStack.add(CreateProject(it.value)) },
                 )
             }
@@ -37,6 +37,12 @@ fun ShroudNavDisplay(modifier: Modifier = Modifier) {
                 CreateProjectRoute(
                     resumeId = key.resumeProjectId?.let(::ProjectId),
                     onCreated = { backStack.removeLastOrNull() },
+                    onClose = { backStack.removeLastOrNull() },
+                )
+            }
+            entry<Studio> { key ->
+                StudioRoute(
+                    projectId = ProjectId(key.projectId),
                     onClose = { backStack.removeLastOrNull() },
                 )
             }

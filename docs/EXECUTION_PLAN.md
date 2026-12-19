@@ -15,7 +15,7 @@ Source of truth for *what to do next*. Design reasons are in `docs/ARCHITECTURE.
 | 2 Template | DONE | `phases/phase-2-template.md` |
 | 3 Engines | DONE | `phases/phase-3-engines.md` |
 | 4 Compiled runtime | DONE | `phases/phase-4-runtime.md` |
-| 5 Features | TODO | `phases/phase-5-features.md` |
+| 5 Features | IN PROGRESS | `phases/phase-5-features.md` |
 | 6 Robustness | TODO | `phases/phase-6-robustness.md` |
 | 7 Backend + release | TODO | `phases/phase-7-backend-release.md` |
 
@@ -206,10 +206,11 @@ Goal: the wrapped app, compiled on the phone, runs embedded in Shroud, and a bro
 
 ## Phase 5: Features
 
-### P2 Studio: TODO
+### P2 Studio: DONE
 - **Deps:** C3, E5, E6, P1.
 - **Do:** full-screen embedded app, overlay with mic and text input, select mode, `StudioCoordinator` driving `PipelineState` (agent → compile → preview → approval → local commit), change cards (summary, before/after, Accept / Try again / Undo), crash card with Fix it / Go back. No publishing here.
 - **Accept:** say a change, see the recompiled app with it, accept, and find a local commit on the session branch.
+- **Result:** `feature:studio` + `StudioCoordinator` (`brain/topics/studio.md`). On the emulator, a typed change on the selected title ran through agent, compiler and preview to a review card with before/after pictures; Keep it made a local commit on `shroud/20261219-changes`; a crash card and Go back worked with Shroud's pid unchanged. The overlay is a bottom panel because the embedded surface draws above Shroud (decisions.md). `load()` now completes on the first frame. Not verified: a spoken request end to end (no emulator mic input; the mic flow up to listening was), Fix it / Try again on device (unit tests), physical device, R8 release.
 
 ### P3 Changes: TODO
 - **Deps:** P2.

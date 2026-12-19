@@ -4,6 +4,11 @@ import android.annotation.SuppressLint
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.os.Handler
@@ -22,6 +27,7 @@ import androidx.compose.runtime.Composer
 import androidx.compose.runtime.currentComposer
 import androidx.compose.ui.platform.ComposeView
 import dalvik.system.InMemoryDexClassLoader
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
@@ -92,6 +98,8 @@ class PreviewService : Service() {
 
         override fun describe(): Bundle =
             onMain(Bundle()) { PreviewProtocol.nodes(current?.frame?.let(SemanticsProbe::describe).orEmpty()) }
+
+        override fun snapshot(maxWidth: Int): ByteArray? = onMain(null) { current?.frame?.let { snapshot(it, maxWidth) } }
     }
 
     private fun render(r: PreviewProtocol.RenderRequest) {
@@ -134,8 +142,32 @@ class PreviewService : Service() {
     }
 
     private fun select(x: Float, y: Float) {
-        val hit = current?.frame?.let { SemanticsProbe.hitTest(it, x, y) }
+        val frame = current?.frame ?: return
+        val hit = SemanticsProbe.hitTest(frame, x, y)
+        frame.highlight = hit?.bounds
         send { onSelected(PreviewProtocol.selection(hit)) }
+    }
+
+    /** Draws the app in software, scaled down; the result stays far below the 1 MB binder limit. */
+    private fun snapshot(frame: SelectFrame, maxWidth: Int): ByteArray? {
+        if (frame.width == 0 || frame.height == 0) return null
+        val scale = minOf(1f, maxWidth.toFloat() / frame.width)
+        val bitmap = Bitmap.createBitmap((frame.width * scale).toInt(), (frame.height * scale).toInt(), Bitmap.Config.ARGB_8888)
+        return try {
+            val canvas = Canvas(bitmap)
+            canvas.scale(scale, scale)
+            frame.drawApp(canvas)
+            ByteArrayOutputStream().use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, SNAPSHOT_QUALITY, out)
+                out.toByteArray()
+            }
+        } catch (e: RuntimeException) {
+            // Hardware bitmaps (e.g. images loaded by Coil) can't be drawn on a software canvas.
+            Log.w(TAG, "snapshot failed", e)
+            null
+        } finally {
+            bitmap.recycle()
+        }
     }
 
     private fun release() {
@@ -170,6 +202,7 @@ class PreviewService : Service() {
         const val TAG = "PreviewService"
         const val QUERY_TIMEOUT_MS = 2_000L
         const val CRASH_EXIT_CODE = 10
+        const val SNAPSHOT_QUALITY = 80
     }
 }
 
@@ -190,10 +223,49 @@ private fun invoke(entry: Method, composer: Composer) {
 
 private fun Throwable.unwrapped(): Throwable = (this as? InvocationTargetException)?.targetException ?: this
 
-/** Hosts the app; in select mode it swallows touches and reports where the user tapped. */
+/** Hosts the app; in select mode it swallows touches, reports where the user tapped and outlines the hit. */
 @SuppressLint("ViewConstructor")
 private class SelectFrame(context: Context, private val onSelect: (Float, Float) -> Unit) : FrameLayout(context) {
     var selecting = false
+        set(value) {
+            field = value
+            if (!value) highlight = null
+        }
+
+    var highlight: Rect? = null
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    private var drawingSnapshot = false
+
+    private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 3 * resources.displayMetrics.density
+        // Shroud's brand violet, so the outline reads as Shroud, not as part of the app.
+        color = Color.rgb(0x76, 0x6A, 0xB5)
+    }
+
+    init {
+        setWillNotDraw(false)
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        val bounds = highlight ?: return
+        if (!drawingSnapshot) canvas.drawRect(bounds, outline)
+    }
+
+    /** Draws the app without the selection outline. */
+    fun drawApp(canvas: Canvas) {
+        drawingSnapshot = true
+        try {
+            draw(canvas)
+        } finally {
+            drawingSnapshot = false
+        }
+    }
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean = selecting
 
