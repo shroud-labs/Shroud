@@ -7,7 +7,7 @@
 ## Tasks
 - [x] F1 Gradle + build-logic
 - [x] F2 core:designsystem
-- [ ] F3 core:domain
+- [x] F3 core:domain
 - [ ] F4 core:data
 - [ ] F5 App shell
 - [ ] F6 CI for Shroud
@@ -40,6 +40,14 @@ Append one entry per finished task:
 - Verified: both flavors assemble with no Kotlin warnings. The dev flavor on the `Pixel_10_Pro` emulator shows the gallery in light and dark (night mode toggled), and at font scale 2.0 everything wraps. uiautomator: buttons are 48dp high, the mic is 64dp, labelled "Speak a change" and clickable. No crashes. Contrast ratios were checked with a script (topic note). IDE preview rendering was not checked from the CLI; the user can open `ComponentGallery.kt` in Android Studio.
 - Gotchas: material3 1.5 doesn't pull in material-icons, so icons are hand-built `ImageVector`s from Material Symbols paths (no new dependency). The window theme is still `Theme.Material.Light.NoActionBar`, so dark mode can flash white on cold start.
 - Follow-ups: F5 replaces the gallery in `MainActivity` with the Nav3 shell, and sets a DayNight window theme or splash with the ink background (`#0B0E14`). The Studio overlay (P2) should reuse `MicButton` and `StatusPill` for the `PipelineState` copy. Add more icons to `ShroudIcons` only when a screen needs them.
+
+### F3 core:domain (2026-12-19)
+- Done: new convention `shroud.kotlin.library` (kotlin-jvm, Java/JVM target 17 from the catalog). Pure Kotlin module `core:domain` (package `com.shroudlabs.shroud.core.domain`): value-class ids (`ProjectId`, `ChangeRequestId`, `CommitId`, `NodeId`), `Project`/`RepoRef`/`ProjectOrigin`, `ChangeRequest` with `NodeSelection` + `SourceRange`, `ChangeSet`/`FileChange`, `Diagnostic`, `BuildRun`/`BuildStatus`, sealed `PipelineState` (all 14 states) and sealed `FailureReason`, and interfaces `CodeAgent` (Flow of `AgentEvent`), `PreviewEngine` (`validate`, `load`, `runtimeFailures`), `GitRepository` (clone, session branch, commit/fetch/push/revert with typed `CommitResult`/`RemoteStatus`/`PushResult`).
+- Only dependency: `api(kotlinx-coroutines-core)` for `Flow`. Timestamps use `kotlin.time.Instant` (no opt-in needed on Kotlin 2.4).
+- Files/modules: `core/domain/`, `build-logic/convention/` (`KotlinLibraryConventionPlugin`), `gradle/libs.versions.toml`, `settings.gradle.kts`.
+- Verified: `./gradlew :core:domain:build` passes with no compiler warnings; runtime classpath is only kotlin-stdlib + coroutines (no Android). A temporary `implementation(projects.core.domain)` in `app` assembled both flavors, then was reverted. No device check needed (no runtime code).
+- Gotchas: none.
+- Follow-ups: F5/P2 decide how Studio gets the engine-owned preview surface (domain `PreviewEngine` has no UI; likely a flavor-bound composable host provided by `app` DI). E2 implements `GitRepository` and maps JGit failures to `CommitResult`/`PushResult`/`FailureReason.GitFailed`. E5 implements `CodeAgent` and emits `AgentEvent.Failed` for expected failures. P2 maps every `FailureReason` subtype to string resources. No unit tests yet (no logic beyond trivial getters, and no test dependency in the catalog); add a test convention when the first engine has logic.
 
 ## Phase summary
 

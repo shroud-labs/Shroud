@@ -4,11 +4,12 @@ Overwrite this file at the end of every task. It must be enough to resume from a
 
 - **Updated:** 2026-12-19
 - **Current phase:** 1 Foundation (IN PROGRESS). Journal: `phases/phase-1-foundation.md`.
-- **Last finished task:** F2 core:designsystem. Q7 resolved: M3 with a fixed brand palette from the Shroud Labs logo (cyan/steel/violet on ink `#0B0E14`), with dynamic color off. Theme, extended colors, base components, `ObserveAsEvents`, `ShroudPreview`, and `ComponentGallery`. New convention `shroud.android.compose`; `shroud.android.feature` now adds `:core:designsystem`. `MainActivity` temporarily shows the gallery. API and contrast table: `topics/design-system.md`.
-- **Next task:** F3 core:domain (deps F1 DONE). Pure Kotlin: needs a JVM convention (`shroud.kotlin.library`; the `kotlin-jvm` plugin is already in the catalog). No user input needed.
+- **Last finished task:** F3 core:domain. Pure Kotlin module (convention `shroud.kotlin.library`) with ids, `Project`, `ChangeRequest`, `ChangeSet`, `Diagnostic`, `BuildRun`, sealed `PipelineState` + `FailureReason`, and interfaces `CodeAgent`, `PreviewEngine`, `GitRepository` with typed results. Only dependency: coroutines-core. Nothing depends on it yet (F5 wires it into `app`).
+- **Next task:** F4 core:data (deps F1, F3 DONE). DataStore, Keystore-backed `SecretStore`, `ConnectivityMonitor` (Flow), per-project storage namespaces; accept = a debug screen or log shows connectivity and a stored+read secret on device. Uses `shroud.android.library`; DataStore + Koin + Kermit are already in the catalog. ConnectivityMonitor needs the `ACCESS_NETWORK_STATE` permission (normal, no runtime prompt). No user input expected.
 - **Blockers:** Q9: the user still has to send the Play support question (needed before B4). Q1: the user should confirm the v1 subset proposal (needed before E4). Q8 (remote for F6): the repo is public at `shroud-labs/Shroud`; confirm CI goes there.
 - **Uncommitted work:** none.
 - **Notes for the next session:**
+  - Domain types live in `core/domain/src/main/kotlin/com/shroudlabs/shroud/core/domain/`. Domain decisions: `decisions.md` "F3 domain shape".
   - **Commits and PRs must not list Claude as author or co-author** (user rule). No `Co-Authored-By: Claude` trailer, no "Generated with Claude Code" line.
   - Remote `origin` = `github.com/shroud-labs/Shroud` (SSH). Push only when the user asks. Local `main` is ahead of `origin/main`.
   - Build: `./gradlew :app:assemblePlayDebug :app:assembleDevDebug`. Launch: `adb shell am start -n com.shroudlabs.shroud/.MainActivity` (dev: `com.shroudlabs.shroud.dev/com.shroudlabs.shroud.MainActivity`).

@@ -89,3 +89,11 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **Why.** The user picked "M3 + brand palette" and asked for colors derived from the logo. A fixed scheme keeps overlay contrast predictable over any wrapped app. Every text pair is at least 4.5:1 (checked; values in `topics/design-system.md`).
 
 **Rejected.** Dynamic color (contrast varies by wallpaper). A custom glass overlay (more custom work for v1). A custom font and the icons-extended artifact (new dependencies with no need yet).
+
+## 2026-12-19: F3 domain shape
+
+**Decision.** `core:domain` is a plain `kotlin-jvm` module (convention `shroud.kotlin.library`) whose only dependency is `kotlinx-coroutines-core` (as `api`, for `Flow`). `PipelineState` carries the data each state needs (request, change set, commit, diagnostics). Failures are a sealed `FailureReason` with technical `detail` strings that are never shown to users: features map the subtype to copy. Expected outcomes of git operations are typed results (`CommitResult`, `RemoteStatus`, `PushResult`), so "offline", "remote moved" and "secrets found" become `OfflineQueued`, `Conflict` and `Failed(SecretsDetected)` without parsing exceptions. `PreviewEngine` has no UI type; the render surface stays engine-owned. Timestamps are `kotlin.time.Instant`.
+
+**Why.** Keeps domain free of Android and Compose (acceptance criterion and module rule), gives the coordinator one exhaustive `when` per type, and keeps user copy in string resources (rule 7).
+
+**Rejected.** An Android library for domain (pulls in AGP for no reason). `Result<T>`/exceptions for expected git outcomes (untyped, easy to miss a case). A Compose type in `PreviewEngine` (domain must stay UI-free). `kotlinx-datetime` (stdlib `kotlin.time` covers it, no extra dependency).

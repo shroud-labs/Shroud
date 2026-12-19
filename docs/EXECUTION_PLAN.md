@@ -69,7 +69,7 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 - **Do:** theme, tokens, base components, `ObserveAsEvents`, `ShroudPreview` helper. Ask the user about the visual direction first.
 - **Accept:** a component gallery preview renders in light and dark. Skills: `compose-previews`, `compose-accessibility`.
 
-### F3 core:domain: TODO
+### F3 core:domain: DONE
 - **Deps:** F1.
 - **Do:** pure Kotlin `Project`, `ChangeRequest`, `ChangeSet`, `PipelineState` (sealed, including `Failed`, `FixLoop`, `Conflict`, `OfflineQueued`), `BuildRun`, and `CodeAgent`, `PreviewEngine`, `GitRepository` interfaces.
 - **Accept:** compiles, with no Android dependency.

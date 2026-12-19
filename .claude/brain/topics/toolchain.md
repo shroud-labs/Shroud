@@ -12,7 +12,7 @@ Created by F1. Facts about the Shroud workspace build. Update when versions chan
 
 - `build-logic` is an included build (`pluginManagement { includeBuild("build-logic") }`). It reads the root catalog via `versionCatalogs { create("libs") { from(files("../gradle/libs.versions.toml")) } }`.
 - Plugin ids are also in the catalog (`libs.plugins.shroud.android.feature`), so modules use `alias(...)`.
-- Conventions: `shroud.android.application`, `shroud.android.library`, `shroud.android.compose` (library + Compose, used by `core:designsystem`), `shroud.android.feature` (compose + `:core:designsystem` + lifecycle + Koin + coroutines).
+- Conventions: `shroud.android.application`, `shroud.android.library`, `shroud.android.compose` (library + Compose, used by `core:designsystem`), `shroud.android.feature` (compose + `:core:designsystem` + lifecycle + Koin + coroutines), `shroud.kotlin.library` (pure JVM: `kotlin-jvm`, Java and JVM target from `jvmTarget`; used by `core:domain`).
 - Convention helpers: `configureKotlinAndroid(CommonExtension)` and `configureCompose(CommonExtension)` in `build-logic/convention/src/main/kotlin/com/shroudlabs/shroud/buildlogic/`. Catalog lookups go through `libs.version("x")` / `libs.library("x")`.
 - Root `build.gradle.kts` declares AGP, compose, jvm and serialization plugins with `apply false`, which puts them on the classpath the convention plugins apply them from (build-logic has them only as `compileOnly`).
 - `gradle.properties`: configuration cache, build cache, and parallel are on. Typesafe project accessors are enabled (`projects.core.domain`).
