@@ -1,0 +1,35 @@
+# Workspace (engine:workspace)
+
+Created by E1 (2026-12-19). Per-project checkouts, template bootstrap, `shroud.yaml`, file index.
+
+## API (`com.shroudlabs.shroud.engine.workspace`)
+
+- `Workspace` (Koin `workspaceModule`, single, `TemplateSpec.HelloWorld`): `createFromTemplate(id, NewProjectSpec)`, `config(id)`, `validate(id): List<Diagnostic>` (empty = usable), `index(id): FileIndex`, `checkoutDir(id)`.
+- `NewProjectSpec(appName, packageName, repoName)`, `problems(): Set<SpecProblem>` for P1 field errors. `isValidPackageName` = `[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+`, no keywords, ≤150 chars, so it is valid as an Android applicationId and an iOS bundle ID. App name ≤30 chars, no control chars. Repo name `[A-Za-z0-9][A-Za-z0-9._-]{0,99}`.
+- `BootstrapResult`: `Created(checkout, config, templateCommit)`, `InvalidSpec`, `AlreadyExists` (non-empty checkout), `Offline` (any non-HTTP IOException during download), `TemplateUnusable(detail)` (HTTP error, bad archive, drift, invalid result). `detail` is technical, not user copy.
+- `ShroudConfig(version, subset, preview: PreviewEntry(file, entry), apiSpecs)`; `ConfigResult.Valid/Invalid(diagnostics)`. Only `version: 1` is accepted. Diagnostics carry the line number for syntax errors.
+- `FileIndex(files: List<IndexedFile(path, sizeBytes)>, truncated)`, sorted, skips `.git .gradle .idea .kotlin build xcuserdata DerivedData Pods node_modules`, cap 10 000 files. `interpreted` = `*Content.kt`.
+
+## Layout on device
+
+`files/projects/<id>/checkout/` (the app), `checkout.staging/` (only during bootstrap), `work/template.zip` (deleted afterwards). Paths come from `core:data` `ProjectStorage`.
+
+## Bootstrap steps
+
+1. Download `https://codeload.github.com/shroud-labs/shroud-template-hello/zip/<ref>` (`ref` defaults to `main`; a branch with a slash needs `refs/heads/<branch>`). Cap 64 MB.
+2. `TemplateArchive.extract`: strips the single top folder, rejects `..`, absolute paths, backslashes, symlinks, >5 000 entries, >64 MB unpacked. Sets the exec bit from the central directory modes (Android writes 0711, which git still records as 100755). The zip comment is the commit SHA.
+3. `TemplateCustomizer`: moves `kotlin/com/shroudlabs/hello` in every source set (through a temp dir, so `com.shroudlabs.hello.x` works), rewrites `com.shroudlabs.hello` and `com/shroudlabs/hello/` in text files, sets `app_name` (Android string escaping), `CFBundleDisplayName` (XML escaping), `rootProject.name`, README/CLAUDE.md titles. Then `leftovers()` must be empty.
+4. `CheckoutValidator`: `settings.gradle.kts` and `gradlew` exist, `shroud.yaml` valid, preview file inside the checkout, ends with `Content.kt`, contains `fun <entry>()`.
+5. Rename staging to `checkout/`.
+
+## Gotchas
+
+- GitHub's archive zip has no directory entries for some trees and Unix modes only in the central directory: `java.util.zip` can't see them.
+- If the template gains a new text file type that mentions the package, add its extension to `TEXT_EXTENSIONS` in `TemplateCustomizer`, otherwise bootstrap fails with "Template package still referenced".
+- Changing the template's `app_name`, `CFBundleDisplayName` line, `rootProject.name` or README/CLAUDE.md first line breaks the anchors on purpose (`TemplateUnusable`). Update `TemplateCustomizer` with it.
+- The secret scan's `--all` mode needs a git repo. A fresh checkout has none until E2 makes the first commit.
+
+## Tests
+
+- Unit (`./gradlew :engine:workspace:testDebugUnitTest`): YAML/config, package rules, archive safety (traversal, symlink, flat archive, non-zip), installer end to end on `TemplateFixture` (renames, escaping, nested package, drift leaves nothing behind), file index.
+- Device (`./gradlew :engine:workspace:connectedDebugAndroidTest`, needs network): downloads the real template. Try a template branch with `-Pandroid.testInstrumentationRunnerArguments.templateRef=refs/heads/<branch>`.

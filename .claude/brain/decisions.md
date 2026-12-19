@@ -145,3 +145,19 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **Why.** A data file lets Python (CI) and Kotlin (engine:git) share one rule set without code generation. The repo is public, so history counts, not only the tip. Python ships on GitHub runners and macOS, so it adds no dependency. Without an allow marker the agent can't silence a finding.
 
 **Rejected.** gitleaks/trufflehog action (third-party dependency in every generated repo; needs the user's OK; can't be shared with engine:git). Bash + `grep -E` (no lookaheads, BSD/GNU differences). Rules hard-coded in Kotlin only (CI couldn't use them). Reading the rules from the checkout at runtime in engine:git (the agent can edit them). Committed fake-key fixtures (would trip GitHub push protection and the scan itself; the self-test builds them at runtime).
+
+## 2026-12-19: E1 template bootstrap via source archive
+
+**Decision.** A new project is created by downloading the template's GitHub source archive (`codeload.github.com/<owner>/<repo>/zip/<ref>`, plain HTTPS, no credentials) and extracting it into a staging folder next to `checkout/`. There Shroud renames the package and display name, checks that nothing still references the old package, and validates `shroud.yaml` and the preview entry. Only then is the folder renamed into place. The zip comment gives the template commit SHA. Unix modes come from the zip central directory, which keeps exec bits and rejects symlinks. The package/bundle ID is **entered by the user** (P1 field), validated as lowercase dot segments without underscores or keywords so one value works on Android and iOS. Only user-visible names change (Android `app_name`, iOS `CFBundleDisplayName`, README/CLAUDE.md title, `rootProject.name` = repo name). Internal names (`HelloTheme`, `HelloApplication`, `Hello.app`, `PRODUCT_NAME`) stay. A missing rename anchor fails as `TemplateUnusable` (template drift). `shroud.yaml` is read by a small strict YAML-subset reader that rejects anything it doesn't understand.
+
+**Why.** E1 comes before engine:git (E2) and must not depend on it. The archive gives a fresh tree with no template history, which E2 turns into the project's first commit. Staging + rename means a failed bootstrap leaves nothing behind. Keeping internal identifiers avoids breaking the Xcode project and CI on names with spaces or diacritics. The package scheme is the customer's choice (user answer). A strict reader fails loudly when the agent breaks the file, without adding a YAML dependency.
+
+**Rejected.** JGit clone of the template (E2's job; brings template history). Bundling a template snapshot in the APK (goes stale, ships in every Play update). A fixed scheme such as `com.shroudlabs.apps.<slug>` or `io.github.<owner>.<slug>` (user wants it customer-specifiable). Renaming every `Hello` identifier (pbxproj and CI risk, nothing for the user to see). snakeyaml/kaml (new dependency for a 10-line file). Trusting `java.util.zip` alone (hides modes and symlinks).
+
+## 2026-12-19: Test setup
+
+**Decision.** `shroud.android.library` adds `kotlin-test-junit` to unit and instrumented tests plus `androidx.test:runner` 1.7.0 and `androidx.test.ext:junit` 1.3.0 with `AndroidJUnitRunner`. `shroud.kotlin.library` adds `kotlin-test-junit`. Approved by the user in E1.
+
+**Why.** kotlin-test follows the Kotlin version (no extra pin). E2's acceptance is an instrumented test anyway.
+
+**Rejected.** JUnit 5 (extra Android plugin setup), Robolectric (not needed: engine logic is plain `java.io`), kotlinx-coroutines-test (`runBlocking` is enough so far).

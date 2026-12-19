@@ -28,5 +28,6 @@ Created by the task that first needs them. Add a row when you create one.
 | `topics/design-system.md` | Palette source, contrast table, theme/component API, design-system gotchas | F2 |
 | `topics/template.md` | Template repo location, layout, contract with Shroud (`shroud.yaml`, subset, `shroudId`), build/verify commands | T1 |
 | `topics/secret-scan.md` | Shared secret-scan rule file, scanner modes, regex portability rules, E2 contract | T3 |
+| `topics/workspace.md` | engine:workspace API, on-device layout, bootstrap steps, rename anchors, tests | E1 |
 
 Planned: `agent-prompting.md` (E5), `github-app.md` (B2).

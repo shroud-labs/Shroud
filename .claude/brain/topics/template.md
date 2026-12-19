@@ -5,7 +5,7 @@ Created by T1 (2026-12-19). Facts about the Hello World template that every gene
 ## Where
 
 - GitHub: `github.com/shroud-labs/shroud-template-hello` (public). Local checkout: `~/AndroidStudioProjects/shroud-template-hello` (sibling of `Shroud/`, never inside it).
-- Package / applicationId / bundle ID: `com.shroudlabs.hello` (E1 renames per project). App name "Hello".
+- Package / applicationId / bundle ID: `com.shroudlabs.hello`, app name "Hello". engine:workspace renames both per project; the anchors it needs are listed in `topics/workspace.md`.
 
 ## Layout
 

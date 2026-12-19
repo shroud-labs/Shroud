@@ -13,7 +13,7 @@ Source of truth for *what to do next*. Design reasons are in `docs/ARCHITECTURE.
 | 0 Spikes (go/no-go) | DONE | `phases/phase-0-spikes.md` |
 | 1 Foundation | DONE | `phases/phase-1-foundation.md` |
 | 2 Template | DONE | `phases/phase-2-template.md` |
-| 3 Engines | TODO | `phases/phase-3-engines.md` |
+| 3 Engines | IN PROGRESS | `phases/phase-3-engines.md` |
 | 4 Features | TODO | `phases/phase-4-features.md` |
 | 5 Robustness | TODO | `phases/phase-5-robustness.md` |
 | 6 Backend + release | TODO | `phases/phase-6-backend-release.md` |
@@ -115,7 +115,7 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 
 ## Phase 3: Engines
 
-### E1 engine:workspace: TODO
+### E1 engine:workspace: DONE
 - **Deps:** F3, F4, T1.
 - **Do:** per-project checkout dirs, file index, `shroud.yaml` parsing, bootstrap from the template.
 - **Accept:** creating a project from the template on device produces a valid checkout.
