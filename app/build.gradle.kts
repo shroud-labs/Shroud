@@ -43,6 +43,7 @@ dependencies {
     implementation(projects.core.designsystem)
     implementation(projects.core.data)
     implementation(projects.engine.git)
+    implementation(projects.engine.github)
     implementation(projects.engine.workspace)
     implementation(projects.feature.projects)
     implementation(libs.androidx.activity.compose)

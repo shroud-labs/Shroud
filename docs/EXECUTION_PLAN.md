@@ -125,7 +125,7 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 - **Do:** clone, session branches `shroud/<date>-<slug>`, commit, fetch, push (never force), revert, merge detection, pre-commit secret scan.
 - **Accept:** instrumented test against a throwaway repo.
 
-### E3 engine:github: TODO
+### E3 engine:github: DONE
 - **Deps:** E2.
 - **Do:** OAuth device-flow sign-in (user identity), PR create/update/merge, Actions run polling, logs fetch. Token source is an interface: debug PAT now, backend-minted GitHub App token later (B2).
 - **Accept:** opens a PR and reports CI status on device.

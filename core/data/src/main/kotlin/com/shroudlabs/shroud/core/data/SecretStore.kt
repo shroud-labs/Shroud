@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 enum class Secret(val storageKey: String) {
     AnthropicApiKey("anthropic_api_key"),
     GitHubToken("github_token"),
+    GitHubUserToken("github_user_token"),
 }
 
 /**

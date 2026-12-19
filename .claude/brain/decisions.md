@@ -169,3 +169,11 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **Why.** Typed results let the coordinator show Offline/Conflict/Secrets states without parsing exceptions. Starting sessions from the published default branch keeps unmerged earlier sessions out of new ones. Content-based merge detection works whatever merge method Q4 ends up with; E3 can still use the PR's `merged` flag as the authority. A local bare repo is a throwaway remote that needs no token and no network, so the same scenario runs on the JVM and on the device.
 
 **Rejected.** Throwing for offline/rejected (forces string matching in the coordinator). Branch names with time (`yyyyMMdd-HHmmss` from S3: noisy for users; collision suffix is enough). Reading the rules from the checkout (agent-editable). Running the scenario against real GitHub with the bot PAT in instrumentation args (token would sit in the command line and logcat). Shallow clone (complicates merge detection and push; revisit for big imports).
+
+## 2026-12-19: E3 engine:github on Ktor, typed results, no-scope device flow
+
+**Decision.** engine:github uses Ktor 3.6.2 (OkHttp) + kotlinx.serialization (user's choice). Every call returns `GitHubResult` with a `GitHubError`; merge and repo creation have their own result types. Device flow asks for no scopes (identity only); repo writes use the bot token. Redirects are not followed automatically so the token never reaches the log storage host. New repos are public, squash-only, created in an org passed as `RepoRef.owner` (Q3 open). The OAuth client ID is a constant in code, since device flow has no client secret.
+
+**Why.** Typed results let the coordinator show offline/permission/CI states without parsing. Least privilege for the user token. Squash-only matches the linear-history protection.
+
+**Rejected.** HttpURLConnection + org.json (user preferred Ktor). Following redirects with auth. A `repo` scope on the user token. Client ID as a Gradle property (no secret involved).

@@ -50,3 +50,9 @@ Timings on the emulator, tiny repo: clone 2.0 s, branch 8 ms, commit 7 ms, fetch
 - Push: fetch, refuse locally if `origin/<branch>` is not an ancestor, then `setForce(false)`; JGit itself also rejects non-fast-forward before sending. `REJECTED_OTHER_REASON` (e.g. branch protection) throws `GitPushException`.
 - Tests: `./gradlew :engine:git:testDebugUnitTest` and `:engine:git:connectedDebugAndroidTest` (no network needed). Scenario in `src/sharedTest`.
 - Still open: API 26–33, shallow clone, rebase after rejection, narrower keep rules.
+
+## engine:github (E3)
+
+- Classes: `GitHubApi`, `GitHubAuth`, `GitHubRepos`, `GitHubPullRequests`, `GitHubActions`. Details in the phase-3 journal E3 entry.
+- Bot token permissions needed: Contents RW, Pull requests RW, Administration RW, Workflows RW, Actions R.
+- Sandbox: `shroud-labs/shroud-e3-sandbox` (one-job `CI passed` workflow).
