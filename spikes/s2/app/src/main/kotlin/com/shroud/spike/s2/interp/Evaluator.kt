@@ -103,6 +103,7 @@ class Evaluator(private var budget: Int = DEFAULT_BUDGET) {
         }
         "fillMaxWidth" -> m.copy(ops = m.ops + FillMaxWidthOp)
         "fillMaxSize" -> m.copy(ops = m.ops + FillMaxSizeOp)
+        "shroudId" -> m.also { eval(single(c), env) as? String ?: throw EvalException("shroudId needs a String", c.range) }
         else -> throw EvalException("Modifier.$name isn't supported yet", c.range)
     }
 

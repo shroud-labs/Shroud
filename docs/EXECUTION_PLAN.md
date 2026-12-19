@@ -12,7 +12,7 @@ Source of truth for *what to do next*. Design reasons are in `docs/ARCHITECTURE.
 |---|---|---|
 | 0 Spikes (go/no-go) | DONE | `phases/phase-0-spikes.md` |
 | 1 Foundation | DONE | `phases/phase-1-foundation.md` |
-| 2 Template | TODO | `phases/phase-2-template.md` |
+| 2 Template | IN PROGRESS | `phases/phase-2-template.md` |
 | 3 Engines | TODO | `phases/phase-3-engines.md` |
 | 4 Features | TODO | `phases/phase-4-features.md` |
 | 5 Robustness | TODO | `phases/phase-5-robustness.md` |
@@ -93,10 +93,11 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 
 ## Phase 2: Template (separate repo: `shroud-template-hello`)
 
-### T1 Hello World KMP template: TODO
+### T1 Hello World KMP template: DONE
 - **Deps:** Phase 1 (toolchain decided).
 - **Do:** KMP Android + iOS, Compose Multiplatform, Nivali architecture inside, one Home screen with a title. Add `shroud.yaml` (preview entry, subset version, API spec paths), an in-repo `CLAUDE.md` with rules and the interpreter subset, a `Modifier.shroudId()` (no-op in release), `api/` for OpenAPI specs, pinned versions.
 - **Accept:** builds for Android and the iOS simulator, and S2's interpreter renders its Home screen.
+- **Result:** `github.com/shroud-labs/shroud-template-hello`. Android debug and release build and run; iOS Kotlin compiles (klib), but the simulator link and app build are unverified (no Xcode on the dev Mac) and move to T2's macOS CI.
 
 ### T2 Template CI: TODO
 - **Deps:** T1.

@@ -121,3 +121,11 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **Why.** A public repo gets free Actions minutes, and the repo was already the remote. Unqualified task names need no module list as modules are added. Failing on warnings would block on version-bump notices that are out of task scope.
 
 **Rejected.** `./gradlew check`/`lint` for every variant (adds release lint and R8 time for no extra signal now). A lint baseline (nothing to baseline at error level). `warningsAsErrors` (version-bump noise).
+
+## 2026-12-19: T1 template shape
+
+**Decision.** The template is a flat two-module Gradle project (`:composeApp` KMP library + `:androidApp`) with a hand-written `iosApp` Xcode project, all versions pinned in one catalog and no build-logic. Shared code is organised by package, not by Gradle module. The interpreted UI lives only in `*Content.kt` files. A screen's `Content` composable is stateless and takes plain values, and `shroud.yaml` points at a parameterless preview entry. `shroudId` is a no-op in every compiled build, not just release. The subset is versioned `0` (what the S2 interpreter actually supports), not the unconfirmed v1 proposal (Q1). Navigation is left out until the subset covers it.
+
+**Why.** AGP 9 needs the separate Android app module. A flat project is easier for the agent to read and for E1 to rename. Keeping interpreted code in dedicated files keeps ViewModels, Koin and Flow outside the subset without making the preview lie. A compiled no-op has zero runtime cost, and nothing compiled needs the ID yet.
+
+**Rejected.** Shroud-style multi-module layout with build-logic (heavy for a Hello World, more for the agent to keep consistent). One module with both KMP and `com.android.application` (not allowed by AGP 9). `testTag` inside `shroudId` (changes the semantics tree of release apps for no current consumer; revisit in B3). Compose resources for strings (outside the subset). Nav3 in the template now (v1.1 subset).

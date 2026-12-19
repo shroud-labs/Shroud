@@ -58,13 +58,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val parser = FlavorParsers.primary
-        val parsed: Result<KFile> = runCatching { parser.parse(Samples.FILE, Samples.helloWorld) }
+        // Optional external source (T1 check): `--es file <name in filesDir> --es entry <fun>`.
+        val external = intent.getStringExtra("file")?.let { java.io.File(filesDir, it) }?.takeIf { it.isFile }
+        val fileName = external?.name ?: Samples.FILE
+        val source = external?.readText() ?: Samples.helloWorld
+        val entry = intent.getStringExtra("entry") ?: "App"
+        val parsed: Result<KFile> = runCatching { parser.parse(fileName, source) }
         parsed.onFailure { Log.e(TAG, "parse failed", it) }
-        runCatching { parser.dump(Samples.helloWorld) }.getOrNull()?.let { Log.i(TAG, "tree: $it") }
+        runCatching { parser.dump(source) }.getOrNull()?.let { Log.i(TAG, "tree: $it") }
         setContent {
             MaterialTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    SpikeScreen(parser.name, parsed)
+                    SpikeScreen(parser.name, parsed, source, entry)
                 }
             }
         }
@@ -76,7 +81,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SpikeScreen(parserName: String, parsed: Result<KFile>) {
+private fun SpikeScreen(parserName: String, parsed: Result<KFile>, source: String, entry: String) {
     val tracker = remember { NodeTracker() }
     var selectMode by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<SourceRange?>(null) }
@@ -120,7 +125,7 @@ private fun SpikeScreen(parserName: String, parsed: Result<KFile>) {
             if (interpreter == null) {
                 Text("Parse failed: ${parsed.exceptionOrNull()}", Modifier.padding(16.dp))
             } else {
-                RenderEntry(interpreter, "App")
+                RenderEntry(interpreter, entry)
             }
             if (selectMode) {
                 SelectOverlay(
@@ -136,7 +141,7 @@ private fun SpikeScreen(parserName: String, parsed: Result<KFile>) {
         Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
             selected?.let {
                 Text("Selected: ${it.label()}", Modifier.semantics { contentDescription = "selected-range" })
-                Text(Samples.helloWorld.substring(it.startOffset, it.endOffset).lines().first(), style = MaterialTheme.typography.bodySmall)
+                Text(source.substring(it.startOffset, it.endOffset).lines().first(), style = MaterialTheme.typography.bodySmall)
             }
             runtimeError?.let { Text("Runtime error (caught): $it", color = MaterialTheme.colorScheme.error) }
             bench?.let { Text(it, style = MaterialTheme.typography.bodySmall) }

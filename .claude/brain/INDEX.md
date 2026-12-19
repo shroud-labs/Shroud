@@ -26,5 +26,6 @@ Created by the task that first needs them. Add a row when you create one.
 | `topics/compiled-preview.md` | On-device kotlinc + Compose plugin + D8, `:preview` process + SurfaceControlViewHost, timings, ART gotchas, B3 follow-ups | S4 |
 | `topics/toolchain.md` | Pinned versions, build-logic layout, convention helpers, AGP 9 built-in Kotlin gotchas | F1 |
 | `topics/design-system.md` | Palette source, contrast table, theme/component API, design-system gotchas | F2 |
+| `topics/template.md` | Template repo location, layout, contract with Shroud (`shroud.yaml`, subset, `shroudId`), build/verify commands | T1 |
 
 Planned: `agent-prompting.md` (E5), `github-app.md` (B2).
