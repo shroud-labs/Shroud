@@ -55,6 +55,7 @@ import org.koin.core.parameter.parametersOf
 fun StudioRoute(
     projectId: ProjectId,
     onClose: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: StudioViewModel = koinViewModel { parametersOf(projectId) },
 ) {
@@ -66,6 +67,7 @@ fun StudioRoute(
         when (event) {
             StudioUiEvent.Close -> onClose()
             StudioUiEvent.RequestMicPermission -> micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            StudioUiEvent.OpenSettings -> onOpenSettings()
         }
     }
     StudioScreen(uiState = uiState, contract = viewModel, modifier = modifier)
@@ -211,6 +213,7 @@ private object PreviewStudioContract : StudioContract {
     override fun onTryAgain() {}
     override fun onUndo() {}
     override fun onFix() {}
+    override fun onOpenSettings() {}
     override fun onDismissNotice() {}
     override fun onOpenHistory() {}
     override fun onCloseHistory() {}
@@ -283,6 +286,13 @@ private fun StudioScreenReviewPreview() {
 @Composable
 private fun StudioScreenCrashPreview() {
     StudioPreview(StudioSampleData.loaded(StudioSampleData.crash).copy(app = AppStatus.Stopped))
+}
+
+@ThemePreviews
+@FontScalePreview
+@Composable
+private fun StudioScreenKeyNeededPreview() {
+    StudioPreview(StudioSampleData.loaded(StudioSampleData.keyNeeded))
 }
 
 @ThemePreviews

@@ -106,6 +106,20 @@ class SyncScenarioTest {
     }
 
     @Test
+    fun diffShowsUncommittedEditsAndNewFiles() = runBlocking<Unit> {
+        setUp()
+        assertEquals("", git.diff(project.id, maxChars = 10_000))
+        checkout.write("Title.kt", "val title = \"Hi\"\nval color = \"black\"\n")
+        checkout.write("New.kt", "val added = 1\n")
+
+        val diff = git.diff(project.id, maxChars = 10_000)
+
+        assertTrue("-val title = \"Hello\"" in diff && "+val title = \"Hi\"" in diff, diff)
+        assertTrue("+++ b/New.kt" in diff && "+val added = 1" in diff, diff)
+        assertTrue(git.diff(project.id, maxChars = 20).endsWith("(cut)"))
+    }
+
+    @Test
     fun theirChangeFastForwardsWhenTheUserHasNoCommits() = runBlocking<Unit> {
         setUp()
         publishTheirChange()

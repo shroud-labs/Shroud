@@ -3,8 +3,10 @@ package com.shroudlabs.shroud.engine.agent
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.test.platform.app.InstrumentationRegistry
+import com.shroudlabs.shroud.core.data.AppSettings
 import com.shroudlabs.shroud.core.data.ProjectStorage
 import com.shroudlabs.shroud.core.data.SecretStore
+import com.shroudlabs.shroud.core.data.UsageRepository
 import com.shroudlabs.shroud.core.domain.ChangeRequest
 import com.shroudlabs.shroud.core.domain.ChangeRequestId
 import com.shroudlabs.shroud.core.domain.CodeValidator
@@ -33,6 +35,12 @@ internal object AgentTestEnvironment {
     val secrets = SecretStore(
         PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("agent-test-secrets") },
         Dispatchers.IO,
+    )
+
+    val settings = AppSettings(PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("agent-test-settings") })
+    val usage = UsageRepository(
+        PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("agent-test-usage") },
+        Clock.System,
     )
 
     fun request(projectId: ProjectId, instruction: String) = ChangeRequest(

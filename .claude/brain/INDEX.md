@@ -37,6 +37,7 @@ Created by the task that first needs them. Add a row when you create one.
 | `topics/libraries.md` | Platform catalog (`shroudPlatform`), CMP ↔ AndroidX map, closure + jar stripping, manifest, R8 keep guard, sizes, sample app test; import check; Maven resolver, download/dex cache, per-project jar list, limits | C2, C4, C5 |
 | `topics/resources.md` | Compose resources old + new API, `Res` generation, `.cvr` format, assets/class-loader serving in `:preview`, library providers, tests | C6 |
 | `topics/studio.md` | feature:studio pieces, StudioCoordinator rules, pipeline → panel mapping, gotchas, device recipe | P2 |
+| `topics/settings.md` | feature:settings sections and sources, developer mode (BuildConfig guard, diff, tokens), key-needed flow, device recipe | P4 |
 | `topics/preview.md` | engine:preview pieces, process-per-build and crash/hang rules, SurfaceView gotcha, entry detection, template contract, timings, device test | C3 |
 
 Planned: `publish.md` (P5), `bot-backend.md` (B2).

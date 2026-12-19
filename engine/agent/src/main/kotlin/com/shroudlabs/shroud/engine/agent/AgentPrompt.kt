@@ -79,6 +79,7 @@ internal object AgentPrompt {
         is FailureReason.SecretsDetected -> "A secret was found in: ${reason.paths.joinToString()}. Remove it."
         is FailureReason.GitFailed -> "Saving the change failed: ${reason.detail.take(MAX_DETAIL)}"
         is FailureReason.Unexpected -> reason.detail.take(MAX_DETAIL)
+        is FailureReason.ApiKeyNeeded -> "The previous run could not reach the model."
     }
 
     private const val MAX_DETAIL = 8_000

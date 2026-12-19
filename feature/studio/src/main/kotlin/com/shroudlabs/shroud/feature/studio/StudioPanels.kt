@@ -173,6 +173,7 @@ internal fun ReviewPanel(panel: StudioPanel.Review, contract: StudioContract) {
         Snapshot(R.string.studio_review_before, R.string.studio_review_before_image, panel.before, Modifier.weight(1f))
         Snapshot(R.string.studio_review_after, R.string.studio_review_after_image, panel.after, Modifier.weight(1f))
     }
+    if (BuildConfig.DEBUG) panel.devDetails?.let { ReviewDevDetailsView(it) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(ShroudSpacing.sm), modifier = Modifier.fillMaxWidth()) {
         ShroudButton(
             text = stringResource(R.string.studio_accept),
@@ -236,6 +237,13 @@ internal object StudioSampleData {
         title = R.string.studio_problem_crashed_title,
         message = R.string.studio_problem_crashed_message,
         canFix = true,
+    )
+
+    val keyNeeded = StudioPanel.Problem(
+        title = R.string.studio_problem_key_title,
+        message = R.string.studio_problem_key_message,
+        canFix = true,
+        needsKey = true,
     )
 
     fun loaded(panel: StudioPanel) = StudioUiState.Loaded(

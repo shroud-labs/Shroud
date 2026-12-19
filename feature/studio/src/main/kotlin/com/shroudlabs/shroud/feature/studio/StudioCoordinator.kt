@@ -20,6 +20,7 @@ import com.shroudlabs.shroud.core.domain.NodeSelection
 import com.shroudlabs.shroud.core.domain.PipelineState
 import com.shroudlabs.shroud.core.domain.PreviewEngine
 import com.shroudlabs.shroud.core.domain.PreviewLoadResult
+import com.shroudlabs.shroud.core.domain.TokenUsage
 import com.shroudlabs.shroud.core.domain.ProjectId
 import com.shroudlabs.shroud.core.domain.RevertResult
 import com.shroudlabs.shroud.core.domain.hasErrors
@@ -46,7 +47,14 @@ import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
 
 /** What the app looked like before and after the change under review (small JPEGs). */
-class ChangeReview(val before: ByteArray?, val after: ByteArray?)
+class ChangeReview(
+    val before: ByteArray?,
+    val after: ByteArray?,
+    val details: DevDetails? = null,
+)
+
+/** Developer mode only: the raw diff and what the agent spent. */
+class DevDetails(val diff: String, val usage: TokenUsage?)
 
 /** Short messages about something the coordinator did on its own or could not do. */
 enum class StudioMessage { GotLatest, WentBack, CantGoBack }
@@ -64,6 +72,7 @@ class StudioCoordinator(
     private val projects: ProjectRepository,
     private val clock: Clock,
     dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    private val devDetails: suspend () -> Boolean = { false },
 ) {
     private val log = Logger.withTag("StudioCoordinator")
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -224,7 +233,7 @@ class StudioCoordinator(
         job = scope.launch { resolve(current, resolution) }
     }
 
-    /** Lets the agent repair what failed: the pending change if there is one, else the running app. */
+    /** Lets the agent repair what failed (the pending change if there is one, else the running app), or retries after a key problem. */
     fun fix() {
         val failed = _state.value as? PipelineState.Failed ?: return
         val request = pending ?: ChangeRequest(
@@ -235,9 +244,11 @@ class StudioCoordinator(
             selection = null,
             requestedAt = clock.now(),
         )
+        // A missing key is fixed in Settings; the retry is the same request, with nothing for the agent to repair.
+        val previousFailure = failed.reason.takeUnless { it is FailureReason.ApiKeyNeeded }
         job = scope.launch {
             if (before == null) before = preview.snapshot()
-            runChange(request, previousFailure = failed.reason)
+            runChange(request, previousFailure)
         }
     }
 
@@ -364,7 +375,7 @@ class StudioCoordinator(
             PreviewLoadResult.Ready -> {
                 // Let the new build draw before taking the "after" picture.
                 delay(AFTER_SNAPSHOT_DELAY)
-                _review.value = ChangeReview(before, preview.snapshot())
+                _review.value = ChangeReview(before, preview.snapshot(), detailsFor(changeSet))
                 if (_state.value is PipelineState.Previewing) _state.value = PipelineState.AwaitingApproval(changeSet)
             }
             is PreviewLoadResult.Invalid -> _state.value = failed(FailureReason.ValidationFailed(result.diagnostics))
@@ -410,6 +421,12 @@ class StudioCoordinator(
         _state.value = PipelineState.Synced(commit, build = null)
     }
 
+    private suspend fun detailsFor(changeSet: ChangeSet): DevDetails? {
+        if (!devDetails()) return null
+        val diff = attempt("diff") { git.diff(projectId, MAX_DIFF_CHARS) }.orEmpty()
+        return DevDetails(diff, changeSet.usage)
+    }
+
     private suspend fun discard(): Boolean = guarded {
         git.discardChanges(projectId)
         pending = null
@@ -444,5 +461,6 @@ class StudioCoordinator(
         const val SESSION_SLUG = "changes"
         const val FIX_INSTRUCTION = "The app stopped working. Find the cause and fix it, keeping everything else as it is."
         val AFTER_SNAPSHOT_DELAY = 1.seconds
+        const val MAX_DIFF_CHARS = 60_000
     }
 }

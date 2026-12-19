@@ -5,6 +5,9 @@ plugins {
 android {
     namespace = "com.shroudlabs.shroud.feature.studio"
 
+    // BuildConfig.DEBUG keeps developer-mode UI out of release builds (R8 drops the dead branches).
+    buildFeatures.buildConfig = true
+
     // The coordinator test builds a ProjectRepository on the JVM; its storage needs a Context stub.
     testOptions.unitTests.isReturnDefaultValues = true
 }

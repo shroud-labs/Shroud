@@ -52,6 +52,10 @@ class ProjectsViewModel(
         viewModelScope.launch { _events.emit(ProjectsUiEvent.ImportApp) }
     }
 
+    override fun onOpenSettings() {
+        viewModelScope.launch { _events.emit(ProjectsUiEvent.OpenSettings) }
+    }
+
     override fun onOpenProject(id: ProjectId) {
         viewModelScope.launch {
             val item = (uiState.value as? ProjectsUiState.Loaded)?.projects?.firstOrNull { it.id == id } ?: return@launch

@@ -188,6 +188,10 @@ class JGitRepository internal constructor(
         SyncOps.history(git.repository, limit)
     }
 
+    override suspend fun diff(projectId: ProjectId, maxChars: Int): String = withGit(projectId) { git ->
+        SyncOps.workingTreeDiff(git, maxChars)
+    }
+
     private fun commitAll(git: Git, message: String): CommitResult {
         val repo = git.repository
         git.add().addFilepattern(".").call()

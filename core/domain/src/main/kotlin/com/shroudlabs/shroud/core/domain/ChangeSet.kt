@@ -7,6 +7,8 @@ data class ChangeSet(
     val commitMessage: String,
     val files: List<FileChange>,
     val commit: CommitId?,
+    /** Tokens the agent spent on it, for developer mode. */
+    val usage: TokenUsage? = null,
 )
 
 data class FileChange(

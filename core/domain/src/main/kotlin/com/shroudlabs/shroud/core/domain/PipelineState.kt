@@ -74,4 +74,7 @@ sealed interface FailureReason {
     ) : FailureReason
 
     data class Unexpected(val detail: String) : FailureReason
+
+    /** The user's Anthropic API key is missing, or Anthropic [rejected] it. Settings fixes it, not the agent. */
+    data class ApiKeyNeeded(val rejected: Boolean) : FailureReason
 }

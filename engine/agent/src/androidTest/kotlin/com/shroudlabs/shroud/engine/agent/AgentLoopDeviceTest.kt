@@ -6,6 +6,7 @@ import com.anthropic.models.beta.messages.BetaMessage
 import com.anthropic.models.beta.messages.MessageCreateParams
 import com.shroudlabs.shroud.core.data.Secret
 import com.shroudlabs.shroud.core.domain.AgentEvent
+import com.shroudlabs.shroud.core.domain.AgentModel
 import com.shroudlabs.shroud.core.domain.FailureReason
 import com.shroudlabs.shroud.core.domain.FileChange
 import com.shroudlabs.shroud.core.domain.FileChangeKind
@@ -40,6 +41,7 @@ class AgentLoopDeviceTest {
         write("settings.gradle.kts", "rootProject.name = \"Demo\"\n")
         write("gradlew", "#!/bin/sh\n")
         write("CLAUDE.md", "# Demo\nKeep screens stateless.\n")
+        write("shroud.yaml", "version: 1\nsubset: 1\npreview:\n  file: $contentPath\n  entry: HomePreview\n")
         write(
             contentPath,
             """
@@ -66,7 +68,7 @@ class AgentLoopDeviceTest {
     }
 
     private fun agent(vararg turns: String) = AnthropicCodeAgent(
-        workspace, validator, secrets,
+        workspace, validator, secrets, AgentTestEnvironment.settings, AgentTestEnvironment.usage,
         gateway = ScriptedGateway(turns.toList()),
         ioDispatcher = Dispatchers.IO,
     )
@@ -85,7 +87,7 @@ class AgentLoopDeviceTest {
 
     private fun message(content: List<Map<String, Any>>, stop: String): String = jsonMapper().writeValueAsString(
         mapOf(
-            "id" to "msg_${sent.size}", "type" to "message", "role" to "assistant", "model" to AnthropicCodeAgent.MODEL,
+            "id" to "msg_${sent.size}", "type" to "message", "role" to "assistant", "model" to AgentModel.Default.apiId,
             "content" to content, "stop_reason" to stop, "stop_sequence" to null,
             "usage" to mapOf("input_tokens" to 10, "output_tokens" to 5),
         ),
@@ -148,7 +150,7 @@ class AgentLoopDeviceTest {
     fun missingApiKeyFailsWithoutCallingTheModel() = runBlocking<Unit> {
         secrets.remove(Secret.AnthropicApiKey)
         val events = agent().run(AgentTestEnvironment.request(id, "anything")).toList()
-        assertIs<FailureReason.AgentFailed>(assertIs<AgentEvent.Failed>(events.single()).reason)
+        assertEquals(FailureReason.ApiKeyNeeded(rejected = false), assertIs<AgentEvent.Failed>(events.single()).reason)
         assertTrue(sent.isEmpty())
     }
 

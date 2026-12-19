@@ -43,7 +43,7 @@ private class Pipeline(
     val resolution: MergeResolution?,
 )
 
-private class ReviewImages(val before: ImageBitmap?, val after: ImageBitmap?)
+private class ReviewImages(val before: ImageBitmap?, val after: ImageBitmap?, val details: ReviewDevDetails?)
 
 class StudioViewModel(
     private val projectId: ProjectId,
@@ -66,7 +66,15 @@ class StudioViewModel(
     val events: SharedFlow<StudioUiEvent> = _events.asSharedFlow()
 
     private val reviewImages = coordinator.review
-        .map { review -> review?.let { ReviewImages(it.before?.toImageBitmap(), it.after?.toImageBitmap()) } }
+        .map { review ->
+            review?.let {
+                ReviewImages(
+                    before = it.before?.toImageBitmap(),
+                    after = it.after?.toImageBitmap(),
+                    details = it.details?.let { details -> ReviewDevDetails(details.diff, details.usage) },
+                )
+            }
+        }
         .flowOn(Dispatchers.Default)
 
     private val pipeline = combine(coordinator.state, coordinator.progress, reviewImages, coordinator.resolution, ::Pipeline)
@@ -162,6 +170,10 @@ class StudioViewModel(
         coordinator.fix()
     }
 
+    override fun onOpenSettings() {
+        viewModelScope.launch { _events.emit(StudioUiEvent.OpenSettings) }
+    }
+
     override fun onDismissNotice() {
         input.update { it.copy(notice = null) }
     }
@@ -239,6 +251,7 @@ private fun panelFor(pipeline: Pipeline): StudioPanel {
             canTryAgain = pipeline.resolution == null || pipeline.resolution == MergeResolution.Combine,
             before = pipeline.review?.before,
             after = pipeline.review?.after,
+            devDetails = pipeline.review?.details,
         )
         is PipelineState.Committing -> StudioPanel.Working(state.changeSet.summary, R.string.studio_step_saving, null)
         is PipelineState.Conflict -> StudioPanel.Conflict
@@ -298,6 +311,11 @@ private fun problemFor(reason: FailureReason): StudioPanel.Problem = when (reaso
         StudioPanel.Problem(R.string.studio_problem_secret_title, R.string.studio_problem_secret_message, canFix = true)
     is FailureReason.GitFailed ->
         StudioPanel.Problem(R.string.studio_problem_save_title, R.string.studio_problem_save_message, canFix = false)
+    is FailureReason.ApiKeyNeeded -> if (reason.rejected) {
+        StudioPanel.Problem(R.string.studio_problem_key_rejected_title, R.string.studio_problem_key_rejected_message, canFix = true, needsKey = true)
+    } else {
+        StudioPanel.Problem(R.string.studio_problem_key_title, R.string.studio_problem_key_message, canFix = true, needsKey = true)
+    }
     is FailureReason.BuildFailed, is FailureReason.Unexpected ->
         StudioPanel.Problem(R.string.studio_problem_other_title, R.string.studio_problem_crashed_message, canFix = true)
 }

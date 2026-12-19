@@ -72,7 +72,23 @@ internal fun ProblemCard(problem: StudioPanel.Problem, contract: StudioContract)
     StudioCard(tag = "studio_problem") {
         CardTitle(stringResource(problem.title))
         Text(stringResource(problem.message), style = ShroudTheme.typography.bodyMedium)
-        if (problem.canFix) {
+        if (problem.needsKey) {
+            ShroudButton(
+                text = stringResource(R.string.studio_open_settings),
+                onClick = contract::onOpenSettings,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("studio_open_settings"),
+            )
+            ShroudButton(
+                text = stringResource(R.string.studio_try_again),
+                onClick = contract::onFix,
+                style = ShroudButtonStyle.Secondary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("studio_retry"),
+            )
+        } else if (problem.canFix) {
             ShroudButton(
                 text = stringResource(R.string.studio_fix),
                 onClick = contract::onFix,
@@ -84,7 +100,11 @@ internal fun ProblemCard(problem: StudioPanel.Problem, contract: StudioContract)
         ShroudButton(
             text = stringResource(R.string.studio_undo),
             onClick = contract::onUndo,
-            style = if (problem.canFix) ShroudButtonStyle.Secondary else ShroudButtonStyle.Primary,
+            style = when {
+                problem.needsKey -> ShroudButtonStyle.Text
+                problem.canFix -> ShroudButtonStyle.Secondary
+                else -> ShroudButtonStyle.Primary
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("studio_go_back"),

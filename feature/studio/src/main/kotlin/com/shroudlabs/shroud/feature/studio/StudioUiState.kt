@@ -4,6 +4,7 @@ import android.view.SurfaceView
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.ImageBitmap
 import com.shroudlabs.shroud.core.domain.MergeResolution
+import com.shroudlabs.shroud.core.domain.TokenUsage
 
 interface StudioContract {
     fun onBack()
@@ -27,6 +28,8 @@ interface StudioContract {
     fun onUndo()
 
     fun onFix()
+
+    fun onOpenSettings()
 
     fun onDismissNotice()
 
@@ -100,6 +103,8 @@ sealed interface StudioPanel {
         val canTryAgain: Boolean,
         val before: ImageBitmap?,
         val after: ImageBitmap?,
+        /** Developer mode only (debug builds). */
+        val devDetails: ReviewDevDetails? = null,
     ) : StudioPanel
 
     /** Someone else published changes that overlap with this phone's; replaces the app. */
@@ -109,11 +114,20 @@ sealed interface StudioPanel {
         @StringRes val title: Int,
         @StringRes val message: Int,
         val canFix: Boolean,
+        /** The Anthropic key is missing or rejected: Settings fixes it, then the same request is retried. */
+        val needsKey: Boolean = false,
     ) : StudioPanel
 }
+
+data class ReviewDevDetails(
+    val diff: String,
+    val usage: TokenUsage?,
+)
 
 sealed interface StudioUiEvent {
     data object Close : StudioUiEvent
 
     data object RequestMicPermission : StudioUiEvent
+
+    data object OpenSettings : StudioUiEvent
 }

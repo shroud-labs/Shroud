@@ -59,6 +59,9 @@ interface GitRepository {
 
     /** Commits reachable from HEAD, newest first. */
     suspend fun history(projectId: ProjectId, limit: Int): List<HistoryEntry>
+
+    /** Uncommitted edits against HEAD as a unified diff, cut at [maxChars]. For developer mode. */
+    suspend fun diff(projectId: ProjectId, maxChars: Int): String
 }
 
 /** How to combine the user's version with the one others published. */

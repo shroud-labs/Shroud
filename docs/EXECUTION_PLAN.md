@@ -218,10 +218,11 @@ Goal: the wrapped app, compiled on the phone, runs embedded in Shroud, and a bro
 - **Accept:** undo and a simulated conflict both work.
 - **Result:** history, Go back and the conflict screen live in Studio (`brain/topics/studio.md`). On the emulator Go back reverted the newest change; a simulated conflict (local `file://` remote) went through Keep theirs → Go back → Let Shroud combine them (real agent) → Keep it, ending in a merge commit. Not verified: a conflict with a real GitHub repo, physical device, R8 release.
 
-### P4 Settings + dev mode: TODO
+### P4 Settings + dev mode: DONE
 - **Deps:** F5.
 - **Do:** GitHub sign-in (device flow), **own Anthropic API key** entry (Keystore) with a usage summary, model choice, delete project. Dev mode (debug builds only): raw diffs, token usage, bot token entry.
 - **Accept:** a user with no `dev_secrets` can enter a key and run the agent. Dev-only fields are absent from the release build.
+- **Result:** `feature:settings` (`brain/topics/settings.md`). On the emulator, with the key removed, Studio showed "Add your Claude key"; the key typed in Settings was checked and saved, and Try again ran the real agent to a review card. Settings showed the estimated cost ($0.07). Models: Opus 5.5 (default), Sonnet 5.5, Fable 5.2. The release APK contains no developer strings or test tags. Not verified: completing GitHub sign-in (needs a browser approval), deleting a project on device, physical device.
 
 ### P5 Publish: TODO
 - **Deps:** P2, P4.

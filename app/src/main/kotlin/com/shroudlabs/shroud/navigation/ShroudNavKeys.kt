@@ -15,3 +15,6 @@ data object ImportProject : NavKey
 
 @Serializable
 data class Studio(val projectId: String) : NavKey
+
+@Serializable
+data object Settings : NavKey

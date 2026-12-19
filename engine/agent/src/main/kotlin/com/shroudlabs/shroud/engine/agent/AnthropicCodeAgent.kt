@@ -17,8 +17,11 @@ import com.anthropic.models.beta.messages.BetaThinkingConfigAdaptive
 import com.anthropic.models.beta.messages.BetaToolResultBlockParam
 import com.anthropic.models.beta.messages.BetaToolUseBlock
 import com.anthropic.models.beta.messages.MessageCreateParams
+import com.shroudlabs.shroud.core.data.AppSettings
 import com.shroudlabs.shroud.core.data.Secret
 import com.shroudlabs.shroud.core.data.SecretStore
+import com.shroudlabs.shroud.core.data.UsageRepository
+import com.shroudlabs.shroud.core.domain.AgentModel
 import com.shroudlabs.shroud.core.domain.AgentEvent
 import com.shroudlabs.shroud.core.domain.ChangeRequest
 import com.shroudlabs.shroud.core.domain.ChangeSet
@@ -27,6 +30,7 @@ import com.shroudlabs.shroud.core.domain.CodeValidator
 import com.shroudlabs.shroud.core.domain.Diagnostic
 import com.shroudlabs.shroud.core.domain.FailureReason
 import com.shroudlabs.shroud.core.domain.PipelineState
+import com.shroudlabs.shroud.core.domain.TokenUsage
 import com.shroudlabs.shroud.core.domain.ValidatorUnavailableException
 import com.shroudlabs.shroud.core.domain.hasErrors
 import com.shroudlabs.shroud.engine.workspace.ConfigResult
@@ -41,25 +45,33 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 
 /**
- * Direct-SDK agent (debug/testing only: the key is the user's own, from the dev settings). Runs a
+ * Direct-SDK agent with the user's own API key from Settings, on the model chosen there. Runs a
  * manual tool loop so each edit and validation surfaces as an [AgentEvent] while it happens.
  */
 class AnthropicCodeAgent internal constructor(
     private val workspace: Workspace,
     private val validator: CodeValidator,
     private val secrets: SecretStore,
+    private val settings: AppSettings,
+    private val usage: UsageRepository,
     private val gateway: ClaudeGateway,
     private val ioDispatcher: CoroutineDispatcher,
 ) : CodeAgent {
-    constructor(workspace: Workspace, validator: CodeValidator, secrets: SecretStore, ioDispatcher: CoroutineDispatcher) :
-        this(workspace, validator, secrets, StreamingClaudeGateway(ioDispatcher), ioDispatcher)
+    constructor(
+        workspace: Workspace,
+        validator: CodeValidator,
+        secrets: SecretStore,
+        settings: AppSettings,
+        usage: UsageRepository,
+        ioDispatcher: CoroutineDispatcher,
+    ) : this(workspace, validator, secrets, settings, usage, StreamingClaudeGateway(ioDispatcher), ioDispatcher)
 
     private val log = Logger.withTag("AnthropicCodeAgent")
 
     override fun run(request: ChangeRequest, previousFailure: FailureReason?): Flow<AgentEvent> = flow {
         val apiKey = secrets.get(Secret.AnthropicApiKey)
         if (apiKey.isNullOrBlank()) {
-            emit(failed("No Anthropic API key is set in the developer settings"))
+            emit(AgentEvent.Failed(FailureReason.ApiKeyNeeded(rejected = false)))
             return@flow
         }
         val root = workspace.checkoutDir(request.projectId)
@@ -78,14 +90,24 @@ class AnthropicCodeAgent internal constructor(
             files = index.files.map { it.path },
             truncated = index.truncated,
         )
-        Loop(apiKey, request, files, tools, baseParams(context, AgentPrompt.request(request, previousFailure))).run(this)
+        val model = settings.currentModel()
+        usage.recordRequest()
+        val params = baseParams(model, context, AgentPrompt.request(request, previousFailure))
+        Loop(apiKey, model, request, files, tools, params).run(this)
     }.catch { e ->
         if (e is CancellationException) throw e
-        emit(if (e is ValidatorUnavailableException) AgentEvent.Failed(e.reason) else failed(describe(e)))
+        emit(
+            when (e) {
+                is ValidatorUnavailableException -> AgentEvent.Failed(e.reason)
+                is UnauthorizedException -> AgentEvent.Failed(FailureReason.ApiKeyNeeded(rejected = true))
+                else -> failed(describe(e))
+            },
+        )
     }.flowOn(ioDispatcher)
 
     private inner class Loop(
         private val apiKey: String,
+        private val model: AgentModel,
         private val request: ChangeRequest,
         private val files: ProjectFiles,
         private val tools: ToolExecutor,
@@ -93,12 +115,13 @@ class AnthropicCodeAgent internal constructor(
     ) {
         private var failedValidations = 0
         private var nudged = false
+        private var spent = TokenUsage()
 
         suspend fun run(out: FlowCollector<AgentEvent>) {
             repeat(MAX_TURNS) {
                 val message = gateway.turn(apiKey, params.build())
                 params.addMessage(message)
-                logUsage(message)
+                recordUsage(message)
                 // Progress notes can be technical, so they go to the log; users see the tool-based Progress events.
                 message.content().forEach { block ->
                     block.thinking().map { it.thinking() }.filter { it.isNotBlank() }.ifPresent { note -> log.d { note } }
@@ -185,12 +208,28 @@ class AnthropicCodeAgent internal constructor(
             commitMessage = finish.commitMessage,
             files = files.changes(),
             commit = null,
+            usage = spent,
         )
+
+        private suspend fun recordUsage(message: BetaMessage) {
+            val turn = message.usage().let {
+                TokenUsage(
+                    inputTokens = it.inputTokens(),
+                    outputTokens = it.outputTokens(),
+                    cacheReadTokens = it.cacheReadInputTokens().orElse(0),
+                    cacheWriteTokens = it.cacheCreationInputTokens().orElse(0),
+                )
+            }
+            spent += turn
+            // A refusal fallback can answer with another model; price it as that model when Shroud knows it.
+            usage.recordTokens(AgentModel.fromApiId(message.model().asString()) ?: model, turn)
+            log.i { "turn stop=${message.stopReason().orElse(null)} model=${message.model().asString()} $turn" }
+        }
     }
 
-    private fun baseParams(projectContext: String, requestText: String): MessageCreateParams.Builder =
+    private fun baseParams(model: AgentModel, projectContext: String, requestText: String): MessageCreateParams.Builder =
         MessageCreateParams.builder()
-            .model(MODEL)
+            .model(model.apiId)
             .maxTokens(MAX_TOKENS)
             .thinking(BetaThinkingConfigAdaptive.builder().display(BetaThinkingConfigAdaptive.Display.UPDATES).build())
             .outputConfig(BetaOutputConfig.builder().effort(BetaOutputConfig.Effort.HIGH).build())
@@ -227,16 +266,7 @@ class AnthropicCodeAgent internal constructor(
         }
     }
 
-    private fun logUsage(message: BetaMessage) {
-        val usage = message.usage()
-        log.i {
-            "turn stop=${message.stopReason().orElse(null)} in=${usage.inputTokens()} out=${usage.outputTokens()} " +
-                "cacheRead=${usage.cacheReadInputTokens().orElse(0)} cacheWrite=${usage.cacheCreationInputTokens().orElse(0)}"
-        }
-    }
-
     private fun describe(e: Throwable): String = when (e) {
-        is UnauthorizedException -> "The Anthropic API key was rejected"
         is PermissionDeniedException -> "The Anthropic API key may not use this model"
         is RateLimitException -> "Anthropic rate limit reached"
         // The API's error text names the offending parameter; it never echoes the key.
@@ -249,7 +279,6 @@ class AnthropicCodeAgent internal constructor(
     private fun failed(detail: String) = AgentEvent.Failed(FailureReason.AgentFailed(detail))
 
     internal companion object {
-        const val MODEL = "claude-opus-5-5"
         const val MAX_TOKENS = 64_000L
         const val MAX_TURNS = 30
     }

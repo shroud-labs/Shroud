@@ -350,3 +350,16 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 - `commitAll` commits while `MERGE_HEAD` exists even with no file changes (Keep mine).
 
 **Rejected.** `-X ours/theirs` (per-hunk) for Keep mine/theirs: half-merged apps can fail to compile and the words promise a whole version. Auto-committing a clean textual merge (it can still break the build; ARCHITECTURE says never without a preview). Allowing Go back on published template/infra commits (seen on device: "Pin the Shroud platform library set" offered Go back). Reset-based undo of saved changes (destroys history; revert keeps it).
+
+## 2026-12-19: P4 Settings + dev mode
+
+**Decision.**
+- **Models offered: Opus 5.5 (default), Sonnet 5.5, Fable 5.2** (user's choice). All three accept the agent's request unchanged (adaptive thinking, `display: updates`, effort high, `fallbacks: "default"`). Haiku 5.5 left out: weaker at edits and no server-side refusal fallback.
+- **Usage = estimated cost this month** (user's choice), computed on the phone from token counts × list prices in `AgentModel`, labelled an estimate with a link to the Anthropic console. Tokens only in developer mode.
+- **Delete lives in Settings → Your apps** (user's choice) with a confirmation that names what is lost (unpublished changes) and what isn't (GitHub repo).
+- **Key is checked before it is stored** with `GET /v1/models/claude-opus-5-5` (free). The settings screen never shows any part of a saved key.
+- **Missing/rejected key is its own `FailureReason.ApiKeyNeeded`**, so Studio can send the user to Settings and retry the same request instead of offering "Let Shroud fix it".
+- **Developer mode is debug-only by construction:** UI behind `BuildConfig.DEBUG` (R8 strips it, resource shrinking drops its strings), plus a stored switch so debug builds can look like release. Raw diff is computed only when the switch is on.
+- **GitHub sign-in copies the code and opens the browser in one tap**; polling continues in the ViewModel until approve/deny/expire/cancel.
+
+**Rejected.** A dev section supplied by `app/src/debug` through a slot (more plumbing for the same result as the constant guard). Validating the key with a real Messages call (costs tokens). Storing per-request usage history (a monthly total per model is all the screen needs). Showing tokens to all users (meaningless to non-developers).

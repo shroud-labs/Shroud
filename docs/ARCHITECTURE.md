@@ -116,7 +116,7 @@ feature/settings/        account, Anthropic key, model, developer mode
 ## 4. Agent (LLM) design
 
 **Now:** the **Anthropic Java SDK** (`com.anthropic:anthropic-java`; Kotlin uses the Java SDK) called from `engine:agent`.
-- Model `claude-opus-5-5`, adaptive thinking, `effort` set explicitly (start at `high` for edits, `low` for intent classification and commit messages), streaming, and server-side `fallbacks: "default"` for refusals.
+- Model `claude-opus-5-5` by default; Settings offers Sonnet 5.5 and Fable 5.2 too. Adaptive thinking, `effort` set explicitly (start at `high` for edits, `low` for intent classification and commit messages), streaming, and server-side `fallbacks: "default"` for refusals.
 - Use the **Anthropic-defined text editor tool** (`text_editor_20250728`, name `str_replace_based_edit_tool`) for view/str_replace/create, plus `list_files`, `get_selected_node`, `validate` (on-device compiler diagnostics), `read_api_spec`, and a `finish` tool.
 - Don't use forced `tool_choice` (`any`/`tool` returns 400 on Opus 5.5). Use `auto` + `strict: true` tools.
 - **Prompt caching:** a stable system prompt + template rules + file index first and volatile content (transcript, selection) last. A big cost lever on repeated edits.

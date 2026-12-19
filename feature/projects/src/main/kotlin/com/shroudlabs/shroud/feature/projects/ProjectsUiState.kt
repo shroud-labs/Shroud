@@ -21,6 +21,7 @@ interface ProjectsContract {
     fun onCreateApp()
     fun onImportApp()
     fun onOpenProject(id: ProjectId)
+    fun onOpenSettings()
 }
 
 sealed interface ProjectsUiEvent {
@@ -28,4 +29,5 @@ sealed interface ProjectsUiEvent {
     data object ImportApp : ProjectsUiEvent
     data class OpenProject(val id: ProjectId) : ProjectsUiEvent
     data class ResumeSetup(val id: ProjectId) : ProjectsUiEvent
+    data object OpenSettings : ProjectsUiEvent
 }

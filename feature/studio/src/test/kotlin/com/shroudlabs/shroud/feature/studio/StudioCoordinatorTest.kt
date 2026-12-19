@@ -72,8 +72,11 @@ class StudioCoordinatorTest {
         tmp.deleteRecursively()
     }
 
-    private fun TestScope.start(): StudioCoordinator {
-        coordinator = StudioCoordinator(projectId, agent, preview, git, projects, FixedClock, StandardTestDispatcher(testScheduler))
+    private fun TestScope.start(devMode: Boolean = false): StudioCoordinator {
+        coordinator = StudioCoordinator(
+            projectId, agent, preview, git, projects, FixedClock, StandardTestDispatcher(testScheduler),
+            devDetails = { devMode },
+        )
         return coordinator
     }
 
@@ -160,6 +163,45 @@ class StudioCoordinatorTest {
         assertEquals("add a button", agent.requests.last().instruction)
         assertEquals(FailureReason.AgentFailed("network"), agent.failures.last())
         assertIs<PipelineState.AwaitingApproval>(coordinator.state.value)
+    }
+
+    @Test
+    fun retryAfterAMissingKeyResendsTheRequestWithoutAFailure() = runTest {
+        saveProject()
+        git.branch = "shroud/x"
+        start().open()
+        advanceUntilIdle()
+        agent.next = AgentEvent.Failed(FailureReason.ApiKeyNeeded(rejected = false))
+        coordinator.submit("add a button", InputMode.Typed, selection = null)
+        advanceUntilIdle()
+        assertEquals(FailureReason.ApiKeyNeeded(rejected = false), assertIs<PipelineState.Failed>(coordinator.state.value).reason)
+
+        agent.next = null
+        coordinator.fix()
+        advanceUntilIdle()
+
+        assertEquals("add a button", agent.requests.last().instruction)
+        assertEquals(null, agent.failures.last())
+        assertIs<PipelineState.AwaitingApproval>(coordinator.state.value)
+    }
+
+    @Test
+    fun reviewCarriesTheDiffOnlyInDeveloperMode() = runTest {
+        saveProject()
+        git.branch = "shroud/x"
+        start(devMode = true).open()
+        advanceUntilIdle()
+        coordinator.submit("add a button", InputMode.Typed, selection = null)
+        advanceUntilIdle()
+        assertEquals("diff --git a/App.kt b/App.kt", coordinator.review.value?.details?.diff)
+        coordinator.close()
+
+        start(devMode = false).open()
+        advanceUntilIdle()
+        coordinator.submit("add a button", InputMode.Typed, selection = null)
+        advanceUntilIdle()
+        assertIs<PipelineState.AwaitingApproval>(coordinator.state.value)
+        assertEquals(null, coordinator.review.value?.details)
     }
 
     @Test
@@ -437,6 +479,8 @@ private class FakeGit : GitRepository {
     }
 
     override suspend fun currentBranch(projectId: ProjectId): String? = branch
+
+    override suspend fun diff(projectId: ProjectId, maxChars: Int): String = "diff --git a/App.kt b/App.kt"
 
     override suspend fun head(projectId: ProjectId): CommitId = CommitId("c0")
 

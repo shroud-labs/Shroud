@@ -12,6 +12,7 @@ import com.shroudlabs.shroud.engine.preview.previewModule
 import com.shroudlabs.shroud.engine.voice.voiceModule
 import com.shroudlabs.shroud.engine.workspace.workspaceModule
 import com.shroudlabs.shroud.feature.projects.projectsModule
+import com.shroudlabs.shroud.feature.settings.settingsModule
 import com.shroudlabs.shroud.feature.studio.studioModule
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
@@ -35,6 +36,7 @@ class ShroudApplication : Application() {
                 voiceModule,
                 projectsModule,
                 studioModule,
+                settingsModule,
                 buildTypeModule,
             )
         }

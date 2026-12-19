@@ -13,18 +13,22 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shroudlabs.shroud.core.designsystem.component.EmptyState
 import com.shroudlabs.shroud.core.designsystem.component.LoadingState
 import com.shroudlabs.shroud.core.designsystem.component.ShroudButton
 import com.shroudlabs.shroud.core.designsystem.component.ShroudButtonStyle
+import com.shroudlabs.shroud.core.designsystem.component.ShroudIcons
 import com.shroudlabs.shroud.core.designsystem.component.ShroudTopBar
 import com.shroudlabs.shroud.core.designsystem.component.StatusPill
 import com.shroudlabs.shroud.core.designsystem.component.StatusTone
@@ -44,6 +48,7 @@ fun ProjectsRoute(
     onImportApp: () -> Unit,
     onOpenProject: (ProjectId) -> Unit,
     onResumeSetup: (ProjectId) -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProjectsViewModel = koinViewModel(),
 ) {
@@ -54,6 +59,7 @@ fun ProjectsRoute(
             ProjectsUiEvent.ImportApp -> onImportApp()
             is ProjectsUiEvent.OpenProject -> onOpenProject(event.id)
             is ProjectsUiEvent.ResumeSetup -> onResumeSetup(event.id)
+            ProjectsUiEvent.OpenSettings -> onOpenSettings()
         }
     }
     ProjectsScreen(uiState = uiState, contract = viewModel, modifier = modifier)
@@ -67,7 +73,16 @@ fun ProjectsScreen(
 ) {
     Scaffold(
         modifier = modifier,
-        topBar = { ShroudTopBar(title = stringResource(R.string.projects_title)) },
+        topBar = {
+            ShroudTopBar(
+                title = stringResource(R.string.projects_title),
+                actions = {
+                    IconButton(onClick = contract::onOpenSettings, modifier = Modifier.testTag("projects_settings")) {
+                        Icon(imageVector = ShroudIcons.Settings, contentDescription = stringResource(R.string.projects_settings))
+                    }
+                },
+            )
+        },
         bottomBar = {
             if (uiState is ProjectsUiState.Loaded) {
                 Column {
@@ -173,6 +188,7 @@ private val previewContract = object : ProjectsContract {
     override fun onCreateApp() = Unit
     override fun onImportApp() = Unit
     override fun onOpenProject(id: ProjectId) = Unit
+    override fun onOpenSettings() = Unit
 }
 
 private val sampleProjects = listOf(

@@ -14,7 +14,7 @@ Created by P1 (2026-12-19). Listing, creating and importing apps.
 
 ## Testing on the emulator
 
-- Bot token into a debug build: `adb shell run-as com.shroudlabs.shroud sh -c "'mkdir -p files/dev_secrets && cat > files/dev_secrets/github_token'" < ~/.config/shroud/bot_pat`, then (re)start the app; the file name is the `Secret.storageKey`.
+- Bot token into a debug build: Settings → Developer → shroud-bot token (P4), or `adb shell run-as com.shroudlabs.shroud sh -c "'mkdir -p files/dev_secrets && cat > files/dev_secrets/github_token'" < ~/.config/shroud/bot_pat`, then (re)start the app; the file name is the `Secret.storageKey`.
 - Tap by text: a uiautomator-dump helper (find node by text/content-desc, tap its center bounds) is quicker than coordinates.
 - `adb shell input text` drops characters in Compose text fields; type one character per `input text` call.
 - Test repos: `shroud-labs/shroud-template-hello` (can run), `JetBrains/compose-multiplatform-ios-android-template` (supported), `android/sunflower` (not KMP).

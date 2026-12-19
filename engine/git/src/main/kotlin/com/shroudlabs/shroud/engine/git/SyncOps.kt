@@ -6,6 +6,7 @@ import com.shroudlabs.shroud.core.domain.MergeResolution
 import com.shroudlabs.shroud.core.domain.MergeResult
 import com.shroudlabs.shroud.engine.git.JGitRepository.Companion.REMOTE
 import com.shroudlabs.shroud.engine.git.JGitRepository.Companion.defaultBranch
+import java.io.ByteArrayOutputStream
 import kotlin.time.Instant
 import org.eclipse.jgit.api.Git
 import org.eclipse.jgit.api.MergeCommand
@@ -16,8 +17,10 @@ import org.eclipse.jgit.lib.ObjectId
 import org.eclipse.jgit.lib.Repository
 import org.eclipse.jgit.merge.MergeStrategy
 import org.eclipse.jgit.revwalk.RevWalk
+import org.eclipse.jgit.treewalk.CanonicalTreeParser
+import org.eclipse.jgit.treewalk.FileTreeIterator
 
-/** History, merging the published default branch, and moving back. Callers hold the project lock. */
+/** History, merging the published default branch, moving back, and the uncommitted diff. Callers hold the project lock. */
 internal object SyncOps {
     // No braces: ART's ICU regex is stricter than the JVM's about them.
     private val revertLine = Regex("This reverts commit ([0-9a-f]+)")
@@ -90,6 +93,21 @@ internal object SyncOps {
         check(isAncestor) { "${commit.value} is not part of the current branch" }
         git.reset().setMode(ResetCommand.ResetType.HARD).setRef(target.name).call()
         git.clean().setCleanDirectories(true).call()
+    }
+
+    fun workingTreeDiff(git: Git, maxChars: Int): String {
+        val repo = git.repository
+        val headTree = repo.resolve("${Constants.HEAD}^{tree}") ?: return ""
+        val out = ByteArrayOutputStream()
+        repo.newObjectReader().use { reader ->
+            git.diff()
+                .setOldTree(CanonicalTreeParser().apply { reset(reader, headTree) })
+                .setNewTree(FileTreeIterator(repo))
+                .setOutputStream(out)
+                .call()
+        }
+        val text = out.toString(Charsets.UTF_8.name())
+        return if (text.length <= maxChars) text else text.take(maxChars) + "\n… (cut)"
     }
 
     private fun Repository.publishedHead(): ObjectId? = resolve(Constants.R_REMOTES + "$REMOTE/${defaultBranch()}")
