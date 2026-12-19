@@ -1,0 +1,25 @@
+# Brain index
+
+Engineering memory that survives `/clear`. Read `HANDOFF.md` first, then this index, then only the notes your task needs. Keep notes neutral and factual: what was done, why, gotchas. Promote a pattern into `.claude/skills/` once it has been applied twice and will repeat.
+
+| Note | Answers |
+|---|---|
+| `HANDOFF.md` | Where work stopped, the next task, blockers, uncommitted work. Overwritten after every task |
+| `decisions.md` | Dated decision log: what was decided, why, rejected alternatives |
+| `phases/phase-0-spikes.md` | Spike journal: Play policy, interpreter, git on device, compiled preview |
+| `phases/phase-1-foundation.md` | Gradle, build-logic, core modules, app shell, CI |
+| `phases/phase-2-template.md` | Hello World template repo, its CI and secrets hygiene |
+| `phases/phase-3-engines.md` | workspace, git, github, runtime, agent, voice engines |
+| `phases/phase-4-features.md` | projects, studio, changes, settings features |
+| `phases/phase-5-robustness.md` | crash isolation, offline, conflicts, CI auto-fix, evals |
+| `phases/phase-6-backend-release.md` | backend proxy, GitHub App, compiled preview, Play release |
+
+## Topic notes (`topics/`)
+
+Created by the task that first needs them. Add a row when you create one.
+
+| Note | Answers | Created by |
+|---|---|---|
+| _none yet_ | | |
+
+Planned: `play-policy.md` (S1), `interpreter-subset.md` (S2/E4), `git-on-android.md` (S3), `compiled-preview.md` (S4), `toolchain.md` (F1), `agent-prompting.md` (E5), `github-app.md` (B2).

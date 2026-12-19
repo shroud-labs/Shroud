@@ -1,0 +1,33 @@
+# Decision log
+
+Newest at the bottom. Format: date, decision, why, rejected alternatives.
+
+## 2026-12-19: Initial product and architecture decisions (planning session)
+
+**Product.** Shroud is an Android app that wraps another Compose Multiplatform app (Android + iOS only), generated from a Hello World template or imported from GitHub. Many projects per user. Primary users are non-developers: they see a plain-language summary + before/after preview; raw diffs only in developer mode. Online-first with explicit offline states.
+
+**Distribution: Google Play.** Play forbids executing code obtained outside Play (dex/jar/.so). LLM-generated code compiled to dex on device is likely to count as that. Therefore:
+- `play` flavor previews via an **interpreter** of a restricted Kotlin/Compose subset, read directly from the source files (git stays the single source of truth).
+- `dev` flavor (sideload) may use a compiled preview (kotlinc + D8 + `isolatedProcess`) if spike S4 succeeds.
+- Rejected: compiled dex preview in the Play build (policy risk); a separate JSON UI IR (drifts from the Kotlin source).
+- To be confirmed by S1.
+
+**Runtime default: live preview.** Real builds are optional: CI builds the APK and the iOS app. Android is distributed via Firebase App Distribution, iOS via TestFlight. Rejected: installing APKs from Shroud (`REQUEST_INSTALL_PACKAGES` is restricted on Play); building iOS on Android (impossible: Kotlin/Native Apple targets and signing need macOS + Xcode).
+
+**Crash isolation.** A wrapped app must never crash Shroud. `try/catch` cannot wrap `@Composable` calls, so the interpreter's evaluator guards each node (error boundary placeholder) and each interpreted lambda/coroutine (guarded dispatcher + `CoroutineExceptionHandler`), with execution budgets against loops. The compiled preview runs in a separate isolated process; a crash there becomes an error card. Every failure maps to `PipelineState.Failed` with Fix/Undo.
+
+**Compilability.** Layered gates: agent `validate` tool + fix loop (≤3), then a required CI check on every PR (the real compiler is the source of truth), then branch protection on `main`, with "Publish" disabled until green. A red CI feeds its log back to the agent.
+
+**Architecture.** Shroud is Android-only (KMP adds nothing: compiler, git and voice are JVM/Android). Nivali MVVM rules (Contract, sealed UiState/UiEvent, ViewModel, Koin, Navigation 3, build-logic convention plugins). Modules: `app`, `core:{designsystem,data,domain}`, `engine:{workspace,agent,runtime,compiler,git,github,voice}`, `feature:{projects,studio,changes,settings}`. One `StudioCoordinator` drives a sealed `PipelineState`. Interfaces only at real boundaries: `CodeAgent`, `PreviewEngine`, `GitRepository`.
+
+**LLM.** For now, the Anthropic Java SDK called directly from `engine:agent`: `claude-opus-5-5`, adaptive thinking, explicit effort, streaming, `fallbacks: "default"`, the Anthropic text editor tool + custom tools, prompt caching. The API key is for development only and never ships in a Play build. Later: own backend (`BackendCodeAgent`) using the Claude Agent SDK or Claude Managed Agents (the sandbox can run real builds). Copilot SDKs would also be backend-only.
+
+**Scope of edits: everything** (UI, logic, data). API contracts are explicit OpenAPI files in `api/` in the wrapped repo. Preview uses fakes generated from them. An optional Firebase backend uses the GitLive KMP SDK, with guided setup.
+
+**GitHub.** GitHub only. Wrapped-app repos are public. Shroud opens PRs under its own identity via a **GitHub App** (`shroud[bot]`); the backend holds the App's private key and mints 1 h installation tokens. Fallback: fork + cross-repo PR. Users sign in with OAuth device flow for identity. Session branches `shroud/<date>-<slug>`, never force-push. Rejected: a machine user with SSH keys bundled in the app (extractable from the APK, which grants push access to everything the key reaches). The owner's personal SSH keys are only for local dev git work. Before the backend exists: a test bot PAT scoped to throwaway repos, entered in a debug-only screen.
+
+**Public repo hygiene.** The template `.gitignore` covers secrets; a pre-commit secret scan runs in `engine:git`; GitHub secret scanning + push protection are on; configs come from CI secrets.
+
+**Conflicts.** User choice. The default for non-developers is an AI merge with preview + confirm; it is never pushed without confirmation.
+
+**Workflow.** Work proceeds phase by phase per `docs/EXECUTION_PLAN.md`. The brain records each task. After every phase the agent stops and the user runs `/clear`.
