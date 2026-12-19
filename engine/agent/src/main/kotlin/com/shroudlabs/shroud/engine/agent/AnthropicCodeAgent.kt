@@ -23,10 +23,11 @@ import com.shroudlabs.shroud.core.domain.AgentEvent
 import com.shroudlabs.shroud.core.domain.ChangeRequest
 import com.shroudlabs.shroud.core.domain.ChangeSet
 import com.shroudlabs.shroud.core.domain.CodeAgent
+import com.shroudlabs.shroud.core.domain.CodeValidator
 import com.shroudlabs.shroud.core.domain.Diagnostic
 import com.shroudlabs.shroud.core.domain.FailureReason
 import com.shroudlabs.shroud.core.domain.PipelineState
-import com.shroudlabs.shroud.core.domain.PreviewEngine
+import com.shroudlabs.shroud.core.domain.ValidatorUnavailableException
 import com.shroudlabs.shroud.core.domain.hasErrors
 import com.shroudlabs.shroud.engine.workspace.ConfigResult
 import com.shroudlabs.shroud.engine.workspace.Workspace
@@ -45,13 +46,13 @@ import kotlinx.coroutines.flow.flowOn
  */
 class AnthropicCodeAgent internal constructor(
     private val workspace: Workspace,
-    private val preview: PreviewEngine,
+    private val validator: CodeValidator,
     private val secrets: SecretStore,
     private val gateway: ClaudeGateway,
     private val ioDispatcher: CoroutineDispatcher,
 ) : CodeAgent {
-    constructor(workspace: Workspace, preview: PreviewEngine, secrets: SecretStore, ioDispatcher: CoroutineDispatcher) :
-        this(workspace, preview, secrets, StreamingClaudeGateway(ioDispatcher), ioDispatcher)
+    constructor(workspace: Workspace, validator: CodeValidator, secrets: SecretStore, ioDispatcher: CoroutineDispatcher) :
+        this(workspace, validator, secrets, StreamingClaudeGateway(ioDispatcher), ioDispatcher)
 
     private val log = Logger.withTag("AnthropicCodeAgent")
 
@@ -70,7 +71,7 @@ class AnthropicCodeAgent internal constructor(
         emit(AgentEvent.Progress("Reading your app"))
         val index = workspace.index(request.projectId)
         val files = ProjectFiles(root)
-        val tools = ToolExecutor(request, files, { workspace.index(request.projectId) }, config.apiSpecs, preview)
+        val tools = ToolExecutor(request, files, { workspace.index(request.projectId) }, config.apiSpecs, validator)
         val context = AgentPrompt.projectContext(
             claudeMd = File(root, "CLAUDE.md").takeIf { it.isFile }?.readText(),
             shroudYaml = File(root, "shroud.yaml").readText(),
@@ -80,7 +81,7 @@ class AnthropicCodeAgent internal constructor(
         Loop(apiKey, request, files, tools, baseParams(context, AgentPrompt.request(request, previousFailure))).run(this)
     }.catch { e ->
         if (e is CancellationException) throw e
-        emit(failed(describe(e)))
+        emit(if (e is ValidatorUnavailableException) AgentEvent.Failed(e.reason) else failed(describe(e)))
     }.flowOn(ioDispatcher)
 
     private inner class Loop(
@@ -149,7 +150,7 @@ class AnthropicCodeAgent internal constructor(
                         AgentPrompt.diagnostics(outcome.diagnostics) to false
                     }
                     is ToolExecutor.Outcome.Finish -> {
-                        val diagnostics = preview.validate(request.projectId)
+                        val diagnostics = validator.validate(request.projectId)
                         if (!recordValidation(diagnostics, out)) return true
                         if (!diagnostics.hasErrors) {
                             out.emit(AgentEvent.Completed(changeSet(outcome)))

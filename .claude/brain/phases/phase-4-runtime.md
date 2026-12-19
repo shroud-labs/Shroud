@@ -6,7 +6,7 @@
 
 ## Tasks
 - [x] P1 Projects
-- [ ] C1 engine:compiler
+- [x] C1 engine:compiler
 - [ ] C2 Platform library set
 - [ ] C3 engine:preview (embedded run)
 - [ ] C4 Remove interpreter and flavors
@@ -39,6 +39,13 @@ Append one entry per finished task:
 - Verified: docs only; no code changed.
 - Gotchas: the user's publish flow puts `shroud-bot` on user repos, so the bot token must stay off release APKs; until B2 only debug builds with `dev_secrets` can publish to GitHub.
 - Follow-ups: C4 updates the skills' build commands (`assemblePlayDebug`/`assembleDevDebug`) and the CI workflow when flavors go away. C2 asks the user before adding platform runtime dependencies. P6 asks before bundling aapt2.
+
+### C1 engine:compiler (2026-12-19)
+- Done: `engine:compiler` with the `:compiler` bound service (AIDL, Bundle protocol, dex returned as file paths), `ProjectLayout` (modules from settings, deps, topo order, app modules skipped), K2 fragments for `commonMain`/`androidMain` expect/actual, D8, per-module cache keyed by source hash, `CompilerClient` (death/timeout → `CompileOutcome.Failed`), `CompilerValidator`. New `CodeValidator` in core:domain (`PreviewEngine` extends it): the agent depends on it; dev binds the compiler, play the interpreter. Koin now starts only in the main process. Toolchain assets come from the new build-logic plugin `shroud.android.compiler.toolchain`.
+- Files/modules: `engine/compiler/**` (JDK stubs moved from `spikes/s4`), `build-logic/.../CompilerToolchainConventionPlugin.kt` + `CopyCompilerToolchain.kt`, `core/domain/CodeValidator.kt`, `PreviewEngine.kt`, `engine/agent` (`validator`, tool text, `ValidatorUnavailableException` → `Failed(reason)`), `app` (dev flavor dep + plugin, `FlavorModule`s, `ShroudApplication`, `androidTestDev/CompilerDeviceTest`), catalog (kotlin-compiler-embeddable, compose plugin embeddable, r8, stax-api).
+- Verified: 9 host tests (real kotlinc + D8 on JVM). Emulator `CompilerDeviceTest` 4/4: template compiles (cold 3.2–3.8 s, warm 1.5–1.8 s, cache hit ≤6 ms), type error → `HomeContent.kt` right line, `killProcess` of `:compiler` mid-compile → `Failed`, test process alive, restarted compiler compiles; real agent run "add a button under the title" validated by the compiler (2 compiles) and completed. Other module tests, lint (no new findings), play + dev debug assemble, dev app launches with its project list. Not verified: physical device, dev R8 release build, `engine:git` tests (untouched).
+- Gotchas: the runtime-classpath `android-classes-jar` transform drops `META-INF/*.kotlin_module` → "Unresolved reference" for top-level functions only; use raw AAR `classes.jar`. `/*` inside KDoc (`META-INF/*.kotlin_module`) opens a nested comment and breaks build-logic. On the JVM test, `-no-jdk` needs the SDK `android.jar` for `java.*`. K2 reports an initializer mismatch at the `=` column. A changed module replaces its cache entry, so earlier `Compiled` dex paths become invalid.
+- Follow-ups: C3 reads dex bytes immediately and keeps the last good bytes itself; C3 entry detection. C2 replaces the "everything in Shroud's runtime classpath" set with the pinned platform and shrinks `android.jar` (assets ~100 MB). C4 drops the flavor selector in the toolchain plugin and the `PreviewEngine : CodeValidator` link, and moves `CompilerDeviceTest` to `androidTest`. P2: unbind `CompilerClient` when Studio closes; cancel in-flight compiles. C5: intermediate source sets, Java sources in `androidMain`.
 
 ## Phase summary
 

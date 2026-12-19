@@ -33,5 +33,6 @@ Created by the task that first needs them. Add a row when you create one.
 | `topics/agent-prompting.md` | Agent request shape, cache order, loop rules, real-run results, prompting lessons, how to run the scenarios | E5 |
 | `topics/projects.md` | Create/import flows, compatibility report rules, dev token injection and emulator test recipe | P1 |
 | `topics/voice.md` | engine:voice API, recognizer behaviour on the emulator, test and live-mic commands, P2 notes | E6 |
+| `topics/compiler.md` | engine:compiler pieces, process + protocol, cache, toolchain assets plugin, kotlin_module gotcha, timings, device test recipe | C1 |
 
-Planned: `compiler.md` (C1), `libraries.md` (C2, C5), `preview.md` (C3), `publish.md` (P5), `bot-backend.md` (B2).
+Planned: `libraries.md` (C2, C5), `preview.md` (C3), `publish.md` (P5), `bot-backend.md` (B2).

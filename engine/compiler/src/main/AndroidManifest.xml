@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- largeHeap: kotlinc needs ~200 MB for a small project (S4). -->
+    <application android:largeHeap="true">
+        <!-- kotlinc + D8 in their own process, so an OOM or compiler crash can't take Shroud down. -->
+        <service
+            android:name=".CompilerService"
+            android:exported="false"
+            android:process=":compiler" />
+    </application>
+
+</manifest>

@@ -3,7 +3,7 @@ package com.shroudlabs.shroud.engine.agent
 import com.anthropic.core.JsonValue
 import com.shroudlabs.shroud.core.domain.ChangeRequest
 import com.shroudlabs.shroud.core.domain.Diagnostic
-import com.shroudlabs.shroud.core.domain.PreviewEngine
+import com.shroudlabs.shroud.core.domain.CodeValidator
 import com.shroudlabs.shroud.engine.workspace.FileIndex
 
 /** Runs one tool call against the checkout. Knows nothing about the model or the loop. */
@@ -12,7 +12,7 @@ internal class ToolExecutor(
     private val files: ProjectFiles,
     private val index: suspend () -> FileIndex,
     private val apiSpecGlobs: List<String>,
-    private val preview: PreviewEngine,
+    private val validator: CodeValidator,
 ) {
     sealed interface Outcome {
         data class Output(val text: String, val isError: Boolean = false) : Outcome
@@ -28,7 +28,7 @@ internal class ToolExecutor(
             AgentTools.EDITOR -> edit(input)
             AgentTools.LIST_FILES -> listFiles(input.string("prefix"))
             AgentTools.SELECTED_NODE -> selectedNode()
-            AgentTools.VALIDATE -> Outcome.Validated(preview.validate(request.projectId))
+            AgentTools.VALIDATE -> Outcome.Validated(validator.validate(request.projectId))
             AgentTools.API_SPEC -> apiSpec(input.string("path"))
             AgentTools.FINISH -> finish(input)
             else -> Outcome.Output("Unknown tool $name", isError = true)

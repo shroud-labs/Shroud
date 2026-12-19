@@ -31,8 +31,9 @@ internal object AgentTools {
         ),
         tool(
             VALIDATE,
-            "Check the previewed *Content.kt files with Shroud's interpreter: syntax, the preview subset, and " +
-                "the entry point from shroud.yaml. Call this after editing and fix every error it reports.",
+            "Check the project the way Shroud will run it: compile errors, the entry point from shroud.yaml and, " +
+                "where CLAUDE.md defines a preview subset, code outside it. Errors come as path:line:column. Call this " +
+                "after editing and fix every error it reports.",
         ),
         tool(
             API_SPEC,

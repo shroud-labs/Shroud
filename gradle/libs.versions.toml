@@ -8,6 +8,8 @@ targetSdk = "36"
 jvmTarget = "17"
 
 anthropic-java = "3.17.0"
+r8 = "9.6.3"
+stax-api = "1.0-2"
 androidx-activity = "1.13.0"
 androidx-core = "1.19.0"
 androidx-datastore = "1.1.7"
@@ -52,6 +54,10 @@ ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
+kotlin-compiler-embeddable = { module = "org.jetbrains.kotlin:kotlin-compiler-embeddable", version.ref = "kotlin" }
+kotlin-compose-compiler-plugin-embeddable = { module = "org.jetbrains.kotlin:kotlin-compose-compiler-plugin-embeddable", version.ref = "kotlin" }
+r8 = { module = "com.android.tools:r8", version.ref = "r8" }
+stax-api = { module = "javax.xml.stream:stax-api", version.ref = "stax-api" }
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
 koin-androidx-compose = { module = "io.insert-koin:koin-androidx-compose", version.ref = "koin" }
@@ -80,3 +86,4 @@ shroud-android-library = { id = "shroud.android.library" }
 shroud-android-compose = { id = "shroud.android.compose" }
 shroud-android-feature = { id = "shroud.android.feature" }
 shroud-kotlin-library = { id = "shroud.kotlin.library" }
+shroud-android-compiler-toolchain = { id = "shroud.android.compiler.toolchain" }

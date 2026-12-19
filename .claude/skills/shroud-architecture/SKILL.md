@@ -18,7 +18,7 @@ core/data/           DataStore repositories, SecretStore (Keystore), Connectivit
 engine/workspace/    checkouts, file index, shroud.yaml, template bootstrap
 engine/agent/        AnthropicCodeAgent (now), BackendCodeAgent (later)
 engine/runtime/      Kotlin/Compose subset interpreter, error boundaries, node->source map
-engine/compiler/     dev flavor only: kotlinc + D8 + separate :preview process
+engine/compiler/     dev flavor only (until C4): kotlinc + D8 in the :compiler process, CodeValidator
 engine/git/          JGit operations + secret scan
 engine/github/       device flow, PRs, Actions
 engine/voice/        speech recognition

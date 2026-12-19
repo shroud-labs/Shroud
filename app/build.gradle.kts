@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.shroud.android.application)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.shroud.android.compiler.toolchain)
 }
 
 android {
@@ -10,6 +11,7 @@ android {
         applicationId = "com.shroudlabs.shroud"
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     flavorDimensions += "preview"
@@ -17,7 +19,7 @@ android {
         create("play") {
             dimension = "preview"
         }
-        // Sideloaded only; will host the compiled preview (B3), which needs minSdk 30 here.
+        // Sideloaded only; carries engine:compiler and its toolchain assets until C4 removes flavors.
         create("dev") {
             dimension = "preview"
             applicationIdSuffix = ".dev"
@@ -49,6 +51,7 @@ dependencies {
     implementation(projects.engine.voice)
     implementation(projects.engine.workspace)
     implementation(projects.feature.projects)
+    "devImplementation"(projects.engine.compiler)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.navigation3.runtime)
@@ -58,4 +61,8 @@ dependencies {
     implementation(libs.kermit)
     implementation(libs.kotlinx.serialization.json)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
+
+    androidTestImplementation(libs.kotlin.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }

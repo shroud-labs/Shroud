@@ -247,3 +247,17 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **New phases.** 4 Compiled runtime (P1 done, C1 compiler, C2 platform, C3 preview, C4 remove interpreter, C5 downloaded libraries, C6 Compose resources). 5 Features (P2 Studio, P3 Changes, P4 Settings, P5 Publish, P6 on-phone APK). 6 Robustness. 7 Backend + release (B2 bot backend, B3 GitHub Releases, B1 optional LLM proxy).
 
 **Rejected.** Real APK as the only run model (reinstall + state loss per edit, overlay needs a floating window). Fixed bundled library set only (most real apps wouldn't import). Downloading everything including Compose with a child-first class loader (most complex, version clashes with Shroud's own Compose). Keeping the interpreter as an instant preview (two engines to maintain). Separate runner APK (extra install step; user accepted the same-UID risk). Repos in the `shroud-labs` org (users should own their repos).
+
+## 2026-12-19: C1 compiler shape
+
+**Decision.**
+- **K2 fragments** (`-Xfragments`, `-Xfragment-refines`, `-Xfragment-sources`) per KMP module, one kotlinc run per Gradle module in dependency order, dependency classes on the classpath. Same model as the KMP Gradle plugin, so expect/actual inside a module works (verified on the JVM).
+- **Android application modules are not compiled.** Shroud embeds the root composable; app modules need `R`/`BuildConfig`/manifest.
+- **Dex returned as file paths, not bytes**, over binder (1 MB transaction cap; both processes share the UID). C3 loads bytes into memory from those files.
+- **`CodeValidator` interface in core:domain** for the agent's gate, because play and dev bind different implementations until C4. `PreviewEngine` extends it for now.
+- **Validator returns errors only**, warnings are dropped so the agent doesn't make unrequested edits. Compiler breakage is not a code error: `ValidatorUnavailableException` → `AgentEvent.Failed(reason)` instead of a fix attempt.
+- **Compile classpath = the dev variant's runtime classpath** (androidx, kotlinx, koin, stdlib) as raw AAR `classes.jar`, so compiled code links against exactly what Shroud runs. C2 narrows it to the pinned platform.
+- **Device tests live in `app/src/androidTestDev`** and use the app's real Koin graph, because the toolchain assets and the `:compiler` service only exist in the app APK.
+
+**Rejected.** One kotlinc run over all modules (breaks `internal` and module boundaries). `-Xmulti-platform` without fragments (K2 needs the fragment structure for expect/actual in one module). `android-classes-jar` artifacts (drops `.kotlin_module`). Returning dex bytes in the Bundle (1 MB cap). Compiler self-test via a library androidTest (no assets there).
+

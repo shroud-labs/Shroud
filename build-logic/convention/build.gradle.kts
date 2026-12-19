@@ -41,6 +41,10 @@ gradlePlugin {
             id = "shroud.android.feature"
             implementationClass = "AndroidFeatureConventionPlugin"
         }
+        register("compilerToolchain") {
+            id = "shroud.android.compiler.toolchain"
+            implementationClass = "CompilerToolchainConventionPlugin"
+        }
         register("kotlinLibrary") {
             id = "shroud.kotlin.library"
             implementationClass = "KotlinLibraryConventionPlugin"

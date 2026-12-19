@@ -6,5 +6,5 @@ import org.koin.dsl.bind
 import org.koin.dsl.module
 
 val agentModule = module {
-    single { AnthropicCodeAgent(workspace = get(), preview = get(), secrets = get(), ioDispatcher = Dispatchers.IO) } bind CodeAgent::class
+    single { AnthropicCodeAgent(workspace = get(), validator = get(), secrets = get(), ioDispatcher = Dispatchers.IO) } bind CodeAgent::class
 }

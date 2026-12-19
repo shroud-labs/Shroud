@@ -161,11 +161,12 @@ Goal: the wrapped app, compiled on the phone, runs embedded in Shroud, and a bro
 - **Accept:** both flows work end to end on device.
 - **Result:** create (repo in `shroud-labs`, protected `main`) and import (report, add, cancel, errors) verified on the emulator. Collaborator invite needs sign-in UI (P4); resume after a failed GitHub step not exercised on device. The create flow becomes local-only and the report is rewritten under the revised plan (C4, P5).
 
-### C1 engine:compiler: TODO
+### C1 engine:compiler: DONE
 - **Deps:** S4, E1.
 - **Do:** production version of the S4 compiler in a `:compiler` process (bound service, binder API, request/response by project and source set). Multi-file, multi-module KMP compile: `commonMain` + `androidMain` source roots, `-Xmulti-platform`, `expect`/`actual`, module order from `settings.gradle.kts`. D8 to dex bytes. Diagnostics parsed into `file:line:col` + message. Per-module dex cache keyed by source hash. Swap the agent's `validate` tool from the interpreter to the compiler. Spike JDK stubs and packaging move from `spikes/s4` into the module.
 - **Accept:** the template app compiles on the emulator (timings logged in the topic note). A type error returns the right file and line to the agent. Killing `:compiler` mid-compile gives `Failed` and Shroud stays alive. The agent's "add a button under the title" run validates through the compiler.
 - **Docs:** ARCHITECTURE §1, §1b. Skills: `shroud-architecture`.
+- **Result:** template compiles in `:compiler` on the emulator (cold 3.2–3.8 s, warm edit 1.5–1.8 s, cache hit <10 ms; `brain/topics/compiler.md`). Type error returns file + line; killing `:compiler` mid-compile gives `Failed` and the compiler restarts; the agent's "add a button under the title" run validated through the compiler. Dev flavor only until C4. Not verified: physical device, dev R8 release rebuild.
 
 ### C2 Platform library set: TODO
 - **Deps:** C1.
