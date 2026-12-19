@@ -186,3 +186,11 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 
 **Rejected.** Caching state across reloads by span (spans shift on every edit). Using Compose's `LaunchedEffect` with a try/catch inside (a hang still blocks the main thread without budgets). Catching measure-time crashes (impossible from composition; rejected statically instead).
 
+
+## 2026-12-19: E5 engine:agent shape
+
+**Decision.** `anthropic-java` 3.17.0 (user-approved; newest release at least two weeks old). Beta Messages endpoint for typed `fallbacksDefault()` and `display: updates`. Manual tool loop, not `BetaToolRunner`. Extra `finish(summary, commit_message)` tool ends a run; Shroud validates again before accepting it. A failed validation counts as a fix attempt; more than `FixLoop.MAX_ATTEMPTS` (3) fails with `ValidationFailed`. Edits stay on disk when a run fails (the coordinator decides discard vs "Fix it"). One OkHttp client is cached per key. Effort `high` for edits.
+
+**Why.** The loop must emit `FileChanged`/`Validated`/`FixAttempt` as they happen and enforce validation, which the runner's hooks would only approximate. `finish` gives a structured summary and commit subject without forced `tool_choice` (400 on Opus 5.5). Re-validating on `finish` guarantees only validated edits reach preview.
+
+**Rejected.** Parsing summary/commit from final text (fragile). Separate low-effort call for the commit message (one more request; `finish` already has it). `BetaToolRunner`. Raw HTTP via Ktor (skill requires the SDK). Showing the model's progress notes to users (can be technical).

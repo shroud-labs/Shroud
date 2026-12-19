@@ -135,7 +135,7 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 - **Do:** production version of S2. Add a versioned subset spec (`brain/topics/interpreter-subset.md`), per-node error boundaries, a guarded dispatcher with `CoroutineExceptionHandler` for lambdas and effects, execution budgets (instruction count + timeout), and a node-ID → source map. `validate()` returns diagnostics for the agent.
 - **Accept:** renders the template, and each crash fixture (throw in composition, in onClick, in a coroutine, infinite loop) leaves Shroud alive with an error placeholder.
 
-### E5 engine:agent: TODO
+### E5 engine:agent: DONE
 - **Deps:** E1, E4.
 - **Do:** `AnthropicCodeAgent` on the Anthropic Java SDK. Model `claude-opus-5-5`, adaptive thinking, explicit effort, streaming, `fallbacks: "default"`. Text editor tool `text_editor_20250728` plus `list_files`, `get_selected_node`, `validate`, `read_api_spec`. Fix loop of at most 3. Prompt caching (stable prefix first). API key from the debug settings only. Load the `claude-api` skill before writing code.
 - **Accept:** "add a button under the title" on the template produces a validated edit and a plain-language summary. Prompting notes go in `brain/topics/agent-prompting.md`.

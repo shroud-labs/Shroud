@@ -8,8 +8,8 @@
 - [x] E1 engine:workspace
 - [x] E2 engine:git
 - [x] E3 engine:github
-- [ ] E4 engine:runtime (interpreter v0)
-- [ ] E5 engine:agent
+- [x] E4 engine:runtime (interpreter v0)
+- [x] E5 engine:agent
 - [ ] E6 engine:voice
 
 ## Journal
@@ -57,6 +57,14 @@ Append one entry per finished task:
 - Verified: `:engine:runtime:testDebugUnitTest` 16 tests (parser, checker, evaluator). `:engine:runtime:connectedDebugAndroidTest` 7/7 on emulator Pixel_10_Pro API 37: template renders and hit-test returns `home/title`; throw in composition, throw in onClick, throw in a `LaunchedEffect` coroutine, infinite loop in composition, infinite loop in onClick all leave the process alive with an ErrorNode; counter state works. `assemblePlayDebug assembleDevDebug assemblePlayRelease` pass (play release 2.5 MB). `:engine:runtime:lintDebug`: 0 errors, 5 Compose modifier-naming warnings (intentional: value→Modifier converters and a private `tracked` param). Dev app launches with `runtimeModule`, no crash. Not verified: the preview inside the Studio UI (P2 builds it), physical device.
 - Gotchas: `Unit` must be a known name (`LaunchedEffect(Unit)`). The real `LaunchedEffect` can't be guarded, hence the DisposableEffect re-implementation. Nested same-direction lazy lists crash at measure time, outside any guard, so the checker rejects them statically. Compose modifiers/arrangements must be built inside the guard so invalid values fail only that node. `StackOverflowError` must be caught explicitly (it is not an `Exception`); `CancellationException` must be rethrown.
 - Follow-ups: `null` support (`Image(contentDescription = null)` today needs the optional param). Vector drawables in `Image`. Preload raster images off the main thread (decoded lazily on main now). Template design-system components (after the template has them). Friendly `ErrorNode` copy (P2). `Parser.kt` is ≈440 lines, split if it grows. State resets on every reload (one host per load). B3 replaces the dev-flavor binding with the compiled preview. Push template `preview/subset-1` and open its PR (waiting for the user's OK). Parser error recovery per top-level function is still open.
+
+### E5 engine:agent (2026-12-19)
+- Done: new `engine:agent` module. `AnthropicCodeAgent` (Koin `agentModule`, bound as `CodeAgent`) on `anthropic-java` 3.17.0 (user-approved): beta streaming endpoint, `claude-opus-5-5`, adaptive thinking (`display: updates`, logged only), effort high, `fallbacksDefault()`, cached tools + system prefix, manual tool loop emitting `AgentEvent`s. Request shape and lessons: `topics/agent-prompting.md`.
+- Done: tools = text editor `text_editor_20250728` (`ProjectFiles`: confined to the checkout, no `.git`/`build`/IDE dirs, symlink-safe, tracks original content for `FileChange`s) + `list_files`, `get_selected_node` (range or `shroudId` lookup), `validate` (`PreviewEngine.validate`), `read_api_spec` (globs from `shroud.yaml`), `finish(summary, commit_message)`. Shroud re-validates on `finish`; fix loop stops after 3 attempts.
+- Files/modules: `engine/agent/**`, `settings.gradle.kts`, `gradle/libs.versions.toml`, `app/build.gradle.kts`, `ShroudApplication.kt`. Template: pushed `preview/subset-1`, PR shroud-labs/shroud-template-hello#5 (user OK).
+- Verified: 13 JVM tests (`:engine:agent:testDebugUnitTest`). 4 device tests with a scripted model on Pixel_10_Pro API 37 (edit/validate/finish, 3-attempt cap, finish refused while invalid, missing key). Real API, 7 scenarios on fresh template checkouts (`AgentScenarioTest`): button, counter, list, Google sign-in declined pass on template `main`; title styling, "make this red" with selection, text field + greeting pass on `preview/subset-1` (they fail on `main` because its CLAUDE.md documents subset 0 and the agent obeys it). Each ends validated, preview `Ready`, plain summary. `assemblePlayDebug assembleDevDebug assemblePlayRelease` pass (release 3.1 MB, was 2.5; SDK ships its R8 rules), `:engine:agent:lintDebug` no issues, dev app starts. Not verified: an agent call from the R8 release build (no UI path yet), physical device, compile of the non-previewed files the agent edits (CI's job).
+- Gotchas: the first real runs hit "credit balance is too low" (400) until the user topped up the right account. JUnit4 test methods must return Unit: use `runBlocking<Unit>` when the last expression is `assertIs`. SDK JSON mapper is the top-level `com.anthropic.core.jsonMapper()` in Kotlin. Forced `tool_choice` is a 400 on Opus 5.5, hence `finish` + nudge instead.
+- Follow-ups: merge template PR #5 (user). P-phase import: inject Shroud's own subset text into the agent context for repos without subset docs. P2/StudioCoordinator: on `Failed`, decide discard vs keep edits (agent leaves them for "Fix it"). P4/settings: dev-only key entry screen writing `Secret.AnthropicApiKey`. R5: turn `AgentScenarioTest` requests into the eval set. B1: compile non-previewed files before preview. Verify an agent run from the R8 release build once a UI path exists.
 
 ## Phase summary
 

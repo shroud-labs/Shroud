@@ -42,6 +42,7 @@ android {
 dependencies {
     implementation(projects.core.designsystem)
     implementation(projects.core.data)
+    implementation(projects.engine.agent)
     implementation(projects.engine.git)
     implementation(projects.engine.github)
     implementation(projects.engine.runtime)
