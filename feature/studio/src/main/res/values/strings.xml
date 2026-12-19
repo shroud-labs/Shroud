@@ -25,8 +25,12 @@
     <string name="studio_step_fixing">Fixing a problem in the change</string>
     <string name="studio_step_starting">Starting the new version</string>
     <string name="studio_step_saving">Saving</string>
+    <string name="studio_step_combining">Combining the two versions</string>
 
     <string name="studio_review_title">Here is the change</string>
+    <string name="studio_review_title_combined">Here are both versions combined</string>
+    <string name="studio_review_title_mine">Your version stays as it is</string>
+    <string name="studio_review_title_theirs">Here is the published version</string>
     <string name="studio_review_hint">Try it in your app above, then keep it or go back.</string>
     <string name="studio_review_before">Before</string>
     <string name="studio_review_after">After</string>
@@ -51,7 +55,27 @@
     <string name="studio_problem_save_message">Something went wrong with the app\'s files. Go back to try again.</string>
     <string name="studio_problem_other_title">Something went wrong</string>
 
+    <string name="studio_conflict_title">Someone else changed this app</string>
+    <string name="studio_conflict_message">The published version changed while you were making changes on this phone. Choose how to go on. You\'ll see the result before anything is saved.</string>
+    <string name="studio_conflict_combine">Let Shroud combine them</string>
+    <string name="studio_conflict_mine">Keep mine</string>
+    <string name="studio_conflict_theirs">Keep theirs</string>
+
+    <string name="studio_history_open">Your changes</string>
+    <string name="studio_history_title">Your changes</string>
+    <string name="studio_history_close">Done</string>
+    <string name="studio_history_empty">No changes yet.</string>
+    <string name="studio_history_went_back">Went back: %1$s</string>
+    <string name="studio_history_merge">Took in the published version</string>
+    <string name="studio_history_published">Published</string>
+    <string name="studio_history_saved">Saved on this phone</string>
+    <string name="studio_history_undone">Gone back</string>
+    <string name="studio_history_go_back_label">Go back: %1$s</string>
+
     <string name="studio_notice_dismiss">Dismiss</string>
+    <string name="studio_notice_got_latest">Got the latest published version.</string>
+    <string name="studio_notice_went_back">Went back. The change is gone from your app.</string>
+    <string name="studio_notice_cant_go_back">That change can\'t be undone on its own, because later changes build on it.</string>
     <string name="studio_notice_mic_denied">Shroud needs the microphone to hear you. You can type your change instead, or allow the microphone in Settings.</string>
     <string name="studio_notice_voice_no_match">Shroud didn\'t catch that. Try again or type it.</string>
     <string name="studio_notice_voice_offline">Voice needs an internet connection. You can type your change instead.</string>

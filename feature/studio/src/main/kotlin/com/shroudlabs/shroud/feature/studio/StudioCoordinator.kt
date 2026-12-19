@@ -12,12 +12,16 @@ import com.shroudlabs.shroud.core.domain.CommitResult
 import com.shroudlabs.shroud.core.domain.Diagnostic
 import com.shroudlabs.shroud.core.domain.FailureReason
 import com.shroudlabs.shroud.core.domain.GitRepository
+import com.shroudlabs.shroud.core.domain.HistoryEntry
+import com.shroudlabs.shroud.core.domain.MergeResolution
+import com.shroudlabs.shroud.core.domain.MergeResult
 import com.shroudlabs.shroud.core.domain.InputMode
 import com.shroudlabs.shroud.core.domain.NodeSelection
 import com.shroudlabs.shroud.core.domain.PipelineState
 import com.shroudlabs.shroud.core.domain.PreviewEngine
 import com.shroudlabs.shroud.core.domain.PreviewLoadResult
 import com.shroudlabs.shroud.core.domain.ProjectId
+import com.shroudlabs.shroud.core.domain.RevertResult
 import com.shroudlabs.shroud.core.domain.hasErrors
 import com.shroudlabs.shroud.engine.voice.VoiceEvent
 import java.util.UUID
@@ -32,7 +36,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.transformWhile
@@ -40,6 +47,9 @@ import kotlinx.coroutines.launch
 
 /** What the app looked like before and after the change under review (small JPEGs). */
 class ChangeReview(val before: ByteArray?, val after: ByteArray?)
+
+/** Short messages about something the coordinator did on its own or could not do. */
+enum class StudioMessage { GotLatest, WentBack, CantGoBack }
 
 /**
  * Drives one project's [PipelineState]: agent, compile, preview, approval, local commit on the
@@ -57,6 +67,7 @@ class StudioCoordinator(
 ) {
     private val log = Logger.withTag("StudioCoordinator")
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    private val sync = PublishedChanges(projectId, git, clock)
 
     private val _state = MutableStateFlow<PipelineState>(PipelineState.Idle)
     val state: StateFlow<PipelineState> = _state.asStateFlow()
@@ -68,6 +79,16 @@ class StudioCoordinator(
     private val _review = MutableStateFlow<ChangeReview?>(null)
     val review: StateFlow<ChangeReview?> = _review.asStateFlow()
 
+    private val _history = MutableStateFlow<List<HistoryEntry>>(emptyList())
+    val history: StateFlow<List<HistoryEntry>> = _history.asStateFlow()
+
+    private val _resolution = MutableStateFlow<MergeResolution?>(null)
+    /** How the conflict under review is being resolved; null outside a conflict. */
+    val resolution: StateFlow<MergeResolution?> = _resolution.asStateFlow()
+
+    private val _messages = MutableSharedFlow<StudioMessage>(extraBufferCapacity = 4)
+    val messages: SharedFlow<StudioMessage> = _messages.asSharedFlow()
+
     private var job: Job? = null
     private var opened = false
     private var lastGood: CommitId? = null
@@ -75,6 +96,9 @@ class StudioCoordinator(
     /** The request whose edits are in the working tree but not committed yet. */
     private var pending: ChangeRequest? = null
     private var before: ByteArray? = null
+
+    /** The conflict being resolved, to return to when the user goes back. */
+    private var conflict: PipelineState.Conflict? = null
 
     private val isReady: Boolean
         get() = job?.isActive != true && (_state.value is PipelineState.Idle || _state.value is PipelineState.Synced)
@@ -85,7 +109,10 @@ class StudioCoordinator(
         opened = true
         scope.launch { preview.runtimeFailures.collect(::onRuntimeFailure) }
         job = scope.launch {
-            if (startSession()) loadApp()
+            if (!startSession()) return@launch
+            if (!takeInPublishedChanges()) return@launch
+            refreshHistory()
+            loadApp()
         }
     }
 
@@ -136,20 +163,65 @@ class StudioCoordinator(
     fun tryAgain() {
         val request = pending ?: return
         if (_state.value !is PipelineState.AwaitingApproval && _state.value !is PipelineState.Failed) return
+        val resolving = conflict
+        val resolution = _resolution.value
         job = scope.launch {
             if (!discard()) return@launch
-            runChange(request.copy(id = ChangeRequestId(UUID.randomUUID().toString()), requestedAt = clock.now()), null)
+            if (resolving != null && resolution != null) {
+                resolve(resolving, resolution)
+            } else {
+                runChange(request.copy(id = ChangeRequestId(UUID.randomUUID().toString()), requestedAt = clock.now()), null)
+            }
         }
     }
 
-    /** "Go back": drops uncommitted edits and runs the last saved version again. */
+    /** "Go back": drops uncommitted edits and runs the last saved version again, or returns to the conflict. */
     fun undo() {
         if (_state.value !is PipelineState.AwaitingApproval && _state.value !is PipelineState.Failed) return
         job?.cancel()
+        val resolving = conflict
         job = scope.launch {
             if (!opened || !discard()) return@launch
-            loadApp()
+            if (resolving != null) {
+                _review.value = null
+                _resolution.value = null
+                _state.value = resolving
+            } else {
+                loadApp()
+            }
         }
+    }
+
+    /** Undoes an earlier saved change with a new commit ("go back" in the history). */
+    fun goBack(entry: HistoryEntry) {
+        if (!isReady) return
+        job = scope.launch {
+            val previous = attempt("head") { git.head(projectId) }
+            val reverted = previous?.let { attempt("revert") { git.revert(projectId, entry.commit) } }
+            if (reverted !is RevertResult.Reverted || previous == null) {
+                _messages.tryEmit(StudioMessage.CantGoBack)
+                return@launch
+            }
+            _state.value = PipelineState.Previewing(
+                ChangeSet(ChangeRequestId(UUID.randomUUID().toString()), entry.subject, "", emptyList(), reverted.commit),
+            )
+            if (preview.load(projectId) == PreviewLoadResult.Ready) {
+                saved(reverted.commit)
+                _messages.tryEmit(StudioMessage.WentBack)
+            } else {
+                // The older code no longer fits the rest of the app; keep what worked.
+                guarded { git.resetTo(projectId, previous) }
+                _messages.tryEmit(StudioMessage.CantGoBack)
+                loadApp()
+            }
+        }
+    }
+
+    /** Answers the conflict screen: combine with the agent's help, keep the user's version, or take theirs. */
+    fun resolveConflict(resolution: MergeResolution) {
+        val current = _state.value as? PipelineState.Conflict ?: return
+        if (job?.isActive == true) return
+        job = scope.launch { resolve(current, resolution) }
     }
 
     /** Lets the agent repair what failed: the pending change if there is one, else the running app. */
@@ -180,6 +252,70 @@ class StudioCoordinator(
         val branch = git.currentBranch(projectId)
         if (branch == null || branch == project.defaultBranch) git.startSession(projectId, SESSION_SLUG)
         lastGood = git.head(projectId)
+    }
+
+    /** Returns false when the user has to choose (the state is then [PipelineState.Conflict]) or a git step failed. */
+    private suspend fun takeInPublishedChanges(): Boolean {
+        var outcome: PublishedChanges.Outcome = PublishedChanges.Outcome.UpToDate
+        if (!guarded { outcome = sync.takeIn() }) return false
+        return when (val result = outcome) {
+            PublishedChanges.Outcome.UpToDate -> true
+            is PublishedChanges.Outcome.Moved -> {
+                lastGood = result.head
+                if (result.gotLatest) _messages.tryEmit(StudioMessage.GotLatest)
+                true
+            }
+            is PublishedChanges.Outcome.Conflict -> {
+                refreshHistory()
+                _state.value = result.state
+                false
+            }
+        }
+    }
+
+    private suspend fun resolve(current: PipelineState.Conflict, resolution: MergeResolution) {
+        conflict = current
+        _resolution.value = resolution
+        _state.value = PipelineState.Previewing(sync.mergeChangeSet(resolution))
+        val merged = attempt("merge") { git.mergeDefaultBranch(projectId, resolution) } ?: run {
+            endResolution()
+            _state.value = failed(FailureReason.GitFailed("Merging the published version failed"))
+            return
+        }
+        before = null
+        when (merged) {
+            MergeResult.UpToDate, is MergeResult.FastForwarded -> {
+                endResolution()
+                lastGood = git.head(projectId)
+                refreshHistory()
+                loadApp()
+            }
+            is MergeResult.Merged -> if (merged.conflicts.isEmpty()) {
+                pending = sync.combineRequest(emptyList())
+                showChange(sync.mergeChangeSet(resolution))
+            } else {
+                runChange(sync.combineRequest(merged.conflicts), previousFailure = null)
+            }
+        }
+    }
+
+    private suspend fun refreshHistory() {
+        _history.value = attempt("history") { sync.history() }.orEmpty()
+    }
+
+    private fun endResolution() {
+        conflict = null
+        _resolution.value = null
+    }
+
+    /** Runs a step whose failure is reported some other way than [PipelineState.Failed]. */
+    private suspend fun <T> attempt(step: String, block: suspend () -> T): T? = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        log.w(e) { "$step failed" }
+        null
     }
 
     private suspend fun loadApp() {
@@ -259,12 +395,18 @@ class StudioCoordinator(
             _state.value = failed(FailureReason.GitFailed("Nothing was committed and the branch has no commit"))
             return
         }
+        saved(commit)
+    }
+
+    private suspend fun saved(commit: CommitId) {
         lastGood = commit
         projects.get(projectId)?.let { projects.save(it.copy(lastGoodCommit = commit)) }
         pending = null
         before = null
+        endResolution()
         _review.value = null
         _progress.value = null
+        refreshHistory()
         _state.value = PipelineState.Synced(commit, build = null)
     }
 

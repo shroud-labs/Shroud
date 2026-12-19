@@ -40,12 +40,12 @@ import com.shroudlabs.shroud.core.designsystem.theme.ShroudSpacing
 import com.shroudlabs.shroud.core.designsystem.theme.ShroudTheme
 
 @Composable
-internal fun NoticeRow(@StringRes notice: Int, contract: StudioContract) {
+internal fun NoticeRow(notice: StudioNotice, contract: StudioContract) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = stringResource(notice),
+            text = stringResource(notice.text),
             style = ShroudTheme.typography.bodyMedium,
-            color = ShroudTheme.colors.error,
+            color = if (notice.isProblem) ShroudTheme.colors.error else ShroudTheme.colors.onSurface,
             modifier = Modifier
                 .weight(1f)
                 .semantics { liveRegion = LiveRegionMode.Polite }
@@ -149,21 +149,25 @@ internal fun WorkingPanel(panel: StudioPanel.Working) {
             panel.detail?.let { Text(it, style = ShroudTheme.typography.bodySmall) }
         }
     }
-    Text(text = panel.instruction, style = ShroudTheme.typography.bodyMedium, color = ShroudTheme.colors.onSurfaceVariant)
+    if (panel.instruction.isNotBlank()) {
+        Text(text = panel.instruction, style = ShroudTheme.typography.bodyMedium, color = ShroudTheme.colors.onSurfaceVariant)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReviewPanel(panel: StudioPanel.Review, contract: StudioContract) {
     Text(
-        text = stringResource(R.string.studio_review_title),
+        text = stringResource(panel.title),
         style = ShroudTheme.typography.titleMedium,
         modifier = Modifier.semantics {
             heading()
             liveRegion = LiveRegionMode.Polite
         },
     )
-    Text(panel.summary, style = ShroudTheme.typography.bodyLarge, modifier = Modifier.testTag("studio_summary"))
+    if (panel.summary.isNotBlank()) {
+        Text(panel.summary, style = ShroudTheme.typography.bodyLarge, modifier = Modifier.testTag("studio_summary"))
+    }
     Text(stringResource(R.string.studio_review_hint), style = ShroudTheme.typography.bodySmall)
     Row(horizontalArrangement = Arrangement.spacedBy(ShroudSpacing.md), modifier = Modifier.fillMaxWidth()) {
         Snapshot(R.string.studio_review_before, R.string.studio_review_before_image, panel.before, Modifier.weight(1f))
@@ -175,12 +179,14 @@ internal fun ReviewPanel(panel: StudioPanel.Review, contract: StudioContract) {
             onClick = contract::onAccept,
             modifier = Modifier.testTag("studio_accept"),
         )
-        ShroudButton(
-            text = stringResource(R.string.studio_try_again),
-            onClick = contract::onTryAgain,
-            style = ShroudButtonStyle.Secondary,
-            modifier = Modifier.testTag("studio_try_again"),
-        )
+        if (panel.canTryAgain) {
+            ShroudButton(
+                text = stringResource(R.string.studio_try_again),
+                onClick = contract::onTryAgain,
+                style = ShroudButtonStyle.Secondary,
+                modifier = Modifier.testTag("studio_try_again"),
+            )
+        }
         ShroudButton(
             text = stringResource(R.string.studio_undo),
             onClick = contract::onUndo,
@@ -219,6 +225,8 @@ internal object StudioSampleData {
     )
 
     val review = StudioPanel.Review(
+        title = R.string.studio_review_title,
+        canTryAgain = true,
         summary = "Added a blue \"Sign up\" button under the title. It doesn't do anything yet; tell me what it should open.",
         before = null,
         after = null,
@@ -238,5 +246,13 @@ internal object StudioSampleData {
         selecting = false,
         selection = null,
         notice = null,
+        history = null,
+    )
+
+    val history = listOf(
+        ChangeItem("c4", "Make the title red", ChangeKind.GoBack, published = false, 1_766_140_000_000, undone = false, canGoBack = false),
+        ChangeItem("c3", "Make the title red", ChangeKind.Change, published = false, 1_766_139_000_000, undone = true, canGoBack = false),
+        ChangeItem("c2", "Add a Sign up button", ChangeKind.Change, published = false, 1_766_138_000_000, undone = false, canGoBack = true),
+        ChangeItem("c1", "Create app", ChangeKind.Change, published = true, 1_766_000_000_000, undone = false, canGoBack = false),
     )
 }

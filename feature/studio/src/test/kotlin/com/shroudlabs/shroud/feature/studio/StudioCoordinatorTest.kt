@@ -13,6 +13,11 @@ import com.shroudlabs.shroud.core.domain.CodeAgent
 import com.shroudlabs.shroud.core.domain.CommitId
 import com.shroudlabs.shroud.core.domain.CommitResult
 import com.shroudlabs.shroud.core.domain.FailureReason
+import com.shroudlabs.shroud.core.domain.FetchResult
+import com.shroudlabs.shroud.core.domain.HistoryEntry
+import com.shroudlabs.shroud.core.domain.MergeResolution
+import com.shroudlabs.shroud.core.domain.MergeResult
+import com.shroudlabs.shroud.core.domain.MergeState
 import com.shroudlabs.shroud.core.domain.FileChange
 import com.shroudlabs.shroud.core.domain.FileChangeKind
 import com.shroudlabs.shroud.core.domain.GitRepository
@@ -23,7 +28,9 @@ import com.shroudlabs.shroud.core.domain.PreviewLoadResult
 import com.shroudlabs.shroud.core.domain.Project
 import com.shroudlabs.shroud.core.domain.ProjectId
 import com.shroudlabs.shroud.core.domain.ProjectOrigin
+import com.shroudlabs.shroud.core.domain.RemoteStatus
 import com.shroudlabs.shroud.core.domain.RepoRef
+import com.shroudlabs.shroud.core.domain.RevertResult
 import com.shroudlabs.shroud.core.domain.SecretFinding
 import com.shroudlabs.shroud.engine.voice.VoiceEvent
 import java.io.File
@@ -33,6 +40,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -41,8 +49,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 
@@ -206,6 +217,166 @@ class StudioCoordinatorTest {
         assertEquals(PipelineState.Idle, coordinator.state.value)
     }
 
+    @Test
+    fun theirChangesFastForwardWhenNothingIsMine() = runTest {
+        saveProject()
+        git.branch = "shroud/x"
+        git.defaultStatus = RemoteStatus.Behind(CommitId("r1"))
+        git.mergeResult = MergeResult.FastForwarded(CommitId("r1"))
+        val messages = mutableListOf<StudioMessage>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { start().messages.toList(messages) }
+        coordinator.open()
+        advanceUntilIdle()
+
+        assertEquals(listOf("discard", "merge:Combine"), git.calls)
+        assertEquals(listOf(StudioMessage.GotLatest), messages)
+        assertEquals(PipelineState.Idle, coordinator.state.value)
+    }
+
+    @Test
+    fun divergedBranchesShowTheConflictInsteadOfTheApp() = runTest {
+        saveProject()
+        git.branch = "shroud/x"
+        git.defaultStatus = RemoteStatus.Diverged(CommitId("l1"), CommitId("r1"))
+        start().open()
+        advanceUntilIdle()
+
+        assertEquals(PipelineState.Conflict(CommitId("l1"), CommitId("r1")), coordinator.state.value)
+        assertEquals(0, preview.loads)
+    }
+
+    @Test
+    fun publishedSessionStartsANewOneInsteadOfAConflict() = runTest {
+        saveProject()
+        git.branch = "shroud/old"
+        git.defaultStatus = RemoteStatus.Diverged(CommitId("l1"), CommitId("r1"))
+        git.mergeStateValue = MergeState.Merged
+        start().open()
+        advanceUntilIdle()
+
+        assertEquals(listOf("discard", "session:changes"), git.calls)
+        assertEquals(PipelineState.Idle, coordinator.state.value)
+    }
+
+    @Test
+    fun keepTheirsIsReviewedThenCommittedAsAMerge() = runTest {
+        openWithConflict()
+        git.mergeResult = MergeResult.Merged(emptyList())
+
+        coordinator.resolveConflict(MergeResolution.KeepTheirs)
+        advanceUntilIdle()
+        assertIs<PipelineState.AwaitingApproval>(coordinator.state.value)
+        assertEquals(MergeResolution.KeepTheirs, coordinator.resolution.value)
+        assertEquals(1, preview.loads)
+        assertEquals(emptyList(), agent.requests)
+
+        coordinator.accept()
+        advanceUntilIdle()
+        assertIs<PipelineState.Synced>(coordinator.state.value)
+        assertEquals("Use the published version", git.commitMessages.single())
+        assertNull(coordinator.resolution.value)
+    }
+
+    @Test
+    fun combineAsksTheAgentToResolveTheMarkers() = runTest {
+        openWithConflict()
+        git.mergeResult = MergeResult.Merged(listOf("Title.kt"))
+
+        coordinator.resolveConflict(MergeResolution.Combine)
+        advanceUntilIdle()
+
+        val instruction = agent.requests.single().instruction
+        assertTrue(instruction.startsWith(PublishedChanges.COMBINE_INSTRUCTION))
+        assertTrue(instruction.endsWith("Title.kt."))
+        assertIs<PipelineState.AwaitingApproval>(coordinator.state.value)
+    }
+
+    @Test
+    fun goingBackFromAMergeReviewReturnsToTheConflict() = runTest {
+        val conflict = openWithConflict()
+        git.mergeResult = MergeResult.Merged(emptyList())
+        coordinator.resolveConflict(MergeResolution.KeepMine)
+        advanceUntilIdle()
+
+        coordinator.undo()
+        advanceUntilIdle()
+
+        assertEquals(listOf("merge:KeepMine", "discard"), git.calls)
+        assertEquals(conflict, coordinator.state.value)
+        assertNull(coordinator.resolution.value)
+    }
+
+    @Test
+    fun goBackRevertsASavedChange() = runTest {
+        saveProject()
+        git.branch = "shroud/x"
+        val messages = mutableListOf<StudioMessage>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { start().messages.toList(messages) }
+        coordinator.open()
+        advanceUntilIdle()
+
+        coordinator.goBack(entry("c1"))
+        advanceUntilIdle()
+
+        assertEquals(CommitId("r2"), assertIs<PipelineState.Synced>(coordinator.state.value).commit)
+        assertEquals(CommitId("r2"), projects.projects.first().single().lastGoodCommit)
+        assertEquals(listOf(StudioMessage.WentBack), messages)
+        assertEquals(2, preview.loads)
+    }
+
+    @Test
+    fun goBackThatConflictsLeavesTheAppAsItIs() = runTest {
+        saveProject()
+        git.branch = "shroud/x"
+        git.revertResult = RevertResult.Conflict(listOf("Title.kt"))
+        val messages = mutableListOf<StudioMessage>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { start().messages.toList(messages) }
+        coordinator.open()
+        advanceUntilIdle()
+
+        coordinator.goBack(entry("c1"))
+        advanceUntilIdle()
+
+        assertEquals(listOf(StudioMessage.CantGoBack), messages)
+        assertEquals(PipelineState.Idle, coordinator.state.value)
+        assertEquals(1, preview.loads)
+    }
+
+    @Test
+    fun goBackThatBreaksTheAppIsRolledBack() = runTest {
+        saveProject()
+        git.branch = "shroud/x"
+        start().open()
+        advanceUntilIdle()
+        preview.nextLoad = PreviewLoadResult.Invalid(emptyList())
+
+        coordinator.goBack(entry("c1"))
+        advanceUntilIdle()
+
+        assertTrue("reset:c0" in git.calls)
+        assertEquals(PipelineState.Idle, coordinator.state.value)
+    }
+
+    private suspend fun TestScope.openWithConflict(): PipelineState.Conflict {
+        saveProject()
+        git.branch = "shroud/x"
+        git.defaultStatus = RemoteStatus.Diverged(CommitId("l1"), CommitId("r1"))
+        start().open()
+        advanceUntilIdle()
+        git.calls.clear()
+        return assertIs<PipelineState.Conflict>(coordinator.state.value)
+    }
+
+    private fun entry(commit: String) = HistoryEntry(
+        commit = CommitId(commit),
+        subject = "Make the title red",
+        committedAt = Instant.fromEpochMilliseconds(0),
+        published = false,
+        undoes = null,
+        isMerge = false,
+        isRoot = false,
+    )
+
     private fun storage() = ProjectStorage(
         object : ContextWrapper(null) {
             override fun getFilesDir(): File = tmp
@@ -234,12 +405,13 @@ private class FakeAgent : CodeAgent {
 
 private class FakePreview : PreviewEngine {
     var loads = 0
+    var nextLoad: PreviewLoadResult? = null
     private var snapshots = 0
     val failures = MutableSharedFlow<FailureReason>()
 
     override suspend fun load(projectId: ProjectId): PreviewLoadResult {
         loads++
-        return PreviewLoadResult.Ready
+        return nextLoad?.also { nextLoad = null } ?: PreviewLoadResult.Ready
     }
 
     override suspend fun restart(): PreviewLoadResult = PreviewLoadResult.Ready
@@ -254,6 +426,10 @@ private class FakeGit : GitRepository {
     val commitMessages = mutableListOf<String>()
     var branch: String? = "main"
     var commitResult: CommitResult = CommitResult.Committed(CommitId("c1"))
+    var defaultStatus: RemoteStatus = RemoteStatus.UpToDate
+    var mergeResult: MergeResult = MergeResult.UpToDate
+    var mergeStateValue = MergeState.Open
+    var revertResult: RevertResult = RevertResult.Reverted(CommitId("r2"))
 
     override suspend fun startSession(projectId: ProjectId, slug: String): String {
         calls += "session:$slug"
@@ -277,13 +453,26 @@ private class FakeGit : GitRepository {
 
     override suspend fun initialize(project: Project, message: String) = error("not used")
 
-    override suspend fun fetch(projectId: ProjectId) = error("not used")
+    override suspend fun fetch(projectId: ProjectId): FetchResult = FetchResult.Fetched(RemoteStatus.UpToDate)
 
     override suspend fun push(projectId: ProjectId) = error("not used")
 
-    override suspend fun revert(projectId: ProjectId, commit: CommitId) = error("not used")
+    override suspend fun revert(projectId: ProjectId, commit: CommitId): RevertResult = revertResult
 
-    override suspend fun mergeState(projectId: ProjectId, branch: String) = error("not used")
+    override suspend fun mergeState(projectId: ProjectId, branch: String): MergeState = mergeStateValue
+
+    override suspend fun defaultBranchStatus(projectId: ProjectId): RemoteStatus = defaultStatus
+
+    override suspend fun mergeDefaultBranch(projectId: ProjectId, resolution: MergeResolution): MergeResult {
+        calls += "merge:$resolution"
+        return mergeResult
+    }
+
+    override suspend fun resetTo(projectId: ProjectId, commit: CommitId) {
+        calls += "reset:${commit.value}"
+    }
+
+    override suspend fun history(projectId: ProjectId, limit: Int): List<HistoryEntry> = emptyList()
 }
 
 private class MemoryDataStore : DataStore<Preferences> {

@@ -77,8 +77,14 @@ internal class RemoteOps(private val tokens: GitHubTokenSource) {
     }
 
     private fun status(repo: Repository): RemoteStatus {
-        val local = repo.resolve(Constants.HEAD)
         val remote = repo.resolve(trackingRef(repo.branch)) ?: repo.resolve(trackingRef(repo.defaultBranch()))
+        return compare(repo, repo.resolve(Constants.HEAD), remote)
+    }
+
+    fun defaultBranchStatus(repo: Repository): RemoteStatus =
+        compare(repo, repo.resolve(Constants.HEAD), repo.resolve(trackingRef(repo.defaultBranch())))
+
+    private fun compare(repo: Repository, local: ObjectId?, remote: ObjectId?): RemoteStatus {
         return when {
             local == null && remote == null -> RemoteStatus.UpToDate
             local == null -> RemoteStatus.Behind(CommitId(remote!!.name))

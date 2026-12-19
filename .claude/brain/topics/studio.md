@@ -6,15 +6,24 @@ Created by P2 (2026-12-19). The main screen: the wrapped app embedded full width
 
 | Class | Job |
 |---|---|
-| `StudioCoordinator` | One per open project (Koin `factory`, param `ProjectId`), own main-thread scope, closed in `onCleared`. Only writer of `PipelineState`. `open()` (discard leftovers, session branch, `preview.load`), `listen(Flow<VoiceEvent>)`, `submit`, `accept`, `tryAgain`, `undo` ("Go back"), `fix`. Exposes `state`, `progress` (agent step text), `review` (before/after JPEGs). Actions are ignored unless the state allows them. |
+| `StudioCoordinator` | One per open project (Koin `factory`, param `ProjectId`), own main-thread scope, closed in `onCleared`. Only writer of `PipelineState`. `open()` (discard leftovers, session branch, `preview.load`), `listen(Flow<VoiceEvent>)`, `submit`, `accept`, `tryAgain`, `undo` ("Go back"), `fix`, `goBack(entry)`, `resolveConflict`. Exposes `state`, `progress` (agent step text), `review` (before/after JPEGs), `history`, `resolution`, `messages`. Actions are ignored unless the state allows them. |
 | `StudioViewModel` | Combines project name, pipeline (state + progress + decoded review images), `CompiledPreview.status` and input (draft, select mode, selection, notice). Owns surface attach/detach, select mode, mic permission and voice errors → notices. `onCleared` closes coordinator and preview (kills `:preview`). |
 | `StudioScreen` / `StudioPanels` | Top bar (back, name, app status pill), app `SurfaceView` (`appSurface` slot so previews can stand in), problem card over the hidden surface, bottom panel: notice, input (selection row, transcript, text field, Point at something, Send, mic), working, review. |
+| `PublishedChanges` | Git steps around the remote default branch (fetch, fast-forward, conflict detection, new session after a published one), history, merge change sets and the combine request. Returns outcomes; the coordinator writes state. |
+| `StudioCards` | Problem card, conflict card, history list (`HistoryList`, `HistoryRow`). |
 
 Navigation: `Studio(projectId)` key in `app`; Projects' open action pushes it.
 
+## Changes and conflicts (P3)
+
+- Open: discard leftovers → session branch → `PublishedChanges.takeIn()` (fetch; Behind → fast-forward + "Got the latest" notice; Diverged → `PipelineState.Conflict`, or a new session when the branch was already merged) → history → load app. Fetch failures are ignored.
+- Conflict: `resolveConflict(resolution)` → `mergeDefaultBranch` (uncommitted) → review (Combine with markers runs the agent first). `coordinator.resolution` is non-null during it; the VM uses it for review titles, hides Try again for Keep mine/theirs, and hides the agent's internal instruction. Keep it commits the merge; Go back (`undo`) aborts it and returns to the conflict state.
+- History: `coordinator.history` (50 newest, refreshed after open, save, go back). Go back only on unpublished, non-merge, non-root changes not already gone back. `goBack` reverts, loads; on load failure `resetTo` the previous head + "can't undo" notice.
+- Notices: `StudioMessage` from the coordinator → `StudioNotice(text, isProblem)`.
+
 ## Pipeline mapping
 
-Idle/Synced → input panel (Synced shows "Saved"). Listening → transcript. Understanding/Editing/Validating/FixLoop/Previewing/Committing → working panel with a step string and the agent's progress text. AwaitingApproval → review card. Failed → problem card (title/message by `FailureReason`; Fix hidden for `GitFailed`). Pushing/Conflict/OfflineQueued map to the input panel until P3/P5/phase 6.
+Idle/Synced → input panel (Synced shows "Saved"). Listening → transcript. Understanding/Editing/Validating/FixLoop/Previewing/Committing → working panel with a step string and the agent's progress text. AwaitingApproval → review card. Failed → problem card (title/message by `FailureReason`; Fix hidden for `GitFailed`). Conflict → conflict card (replaces the app). Pushing/OfflineQueued map to the input panel until P5/phase 6.
 
 Runtime crashes are applied only while the app is what the user sees (Idle, Synced, Previewing, AwaitingApproval); while the agent works the old build may crash and is replaced anyway.
 
@@ -27,6 +36,8 @@ Runtime crashes are applied only while the app is what the user sees (Idle, Sync
 - The template's `CLAUDE.md`/`shroud.yaml` still describe the interpreter, so the agent wrote "in this preview, tapping it does nothing" for a button that did crash (follow-up: shroud.yaml v2 + template docs).
 
 ## Tests and device recipe
+
+- Simulated conflict on the emulator (no GitHub writes): on the host `git clone --bare` the project's repo, commit a change to `main` in a work clone that touches the same line as a phone change, `tar` the bare repo, `adb push` to `/data/local/tmp`, `run-as com.shroudlabs.shroud` extract it under `files/testremote/`, back up `.git/config`, `sed` `remote.origin.url` to `file:///data/user/0/com.shroudlabs.shroud/files/testremote/remote.git`, reopen Studio. Restore the config afterwards. Use `adb shell "run-as … sh -c '…'"` (outer double quotes) or the quoting breaks.
 
 - JVM: `:feature:studio:testDebugUnitTest` (`StudioCoordinatorTest`: session start, accept → commit + lastGoodCommit, undo, agent failure → fix, runtime crash → fix instruction, secrets block, listening). Uses an in-memory `DataStore` and `unitTests.isReturnDefaultValues` for the `ProjectStorage` Context stub.
 - Emulator (P2): import `github.com/shroud-labs/shroud-template-hello`, open it, Point at something → tap title (`home/title`, violet outline), type "make this red" → review card → Keep it → commit `Make home title text pink` on `shroud/20261219-changes`. A crash button change → tap → crash card → Go back restores the saved version; Shroud pid unchanged. Mic: permission dialog → Listening… → stop → "didn't catch that" (no emulator mic input).

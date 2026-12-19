@@ -56,3 +56,10 @@ Timings on the emulator, tiny repo: clone 2.0 s, branch 8 ms, commit 7 ms, fetch
 - Classes: `GitHubApi`, `GitHubAuth`, `GitHubRepos`, `GitHubPullRequests`, `GitHubActions`. Details in the phase-3 journal E3 entry.
 - Bot token permissions needed: Contents RW, Pull requests RW, Administration RW, Workflows RW, Actions R.
 - Sandbox: `shroud-labs/shroud-e3-sandbox` (one-job `CI passed` workflow).
+
+## Sync ops (P3)
+
+- `SyncOps.kt`: `history` (published = reachable from `origin/<default>`; `undoes` parsed from JGit's "This reverts commit <sha>" without regex braces), `mergeDefaultBranch` (FF_ONLY when HEAD is an ancestor, else NO_FF + `setCommit(false)` with RECURSIVE/OURS/THEIRS), `resetTo` (only to an ancestor of HEAD).
+- `RemoteOps.defaultBranchStatus` compares HEAD with `origin/<default>` from the last fetch (plain `fetch` compares with the branch's own remote branch first).
+- JGit writes `MERGE_HEAD` for uncommitted merges of every strategy; `reset --hard` (discardChanges) clears it; `commitAll` commits while merging even without file changes.
+- Tests: `src/sharedTest/.../SyncScenarioTest.kt` (JVM and device).

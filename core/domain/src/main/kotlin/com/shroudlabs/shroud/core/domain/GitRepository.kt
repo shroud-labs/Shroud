@@ -1,5 +1,7 @@
 package com.shroudlabs.shroud.core.domain
 
+import kotlin.time.Instant
+
 /**
  * Git operations on a project's checkout. Never force-pushes. Expected outcomes are typed
  * results; anything else throws, and the caller maps it to [FailureReason.GitFailed].
@@ -41,7 +43,56 @@ interface GitRepository {
      * content (squash, rebase). Uses the last fetch; call [fetch] first.
      */
     suspend fun mergeState(projectId: ProjectId, branch: String): MergeState
+
+    /** Compares the current branch with the remote default branch, i.e. what others published. Uses the last fetch. */
+    suspend fun defaultBranchStatus(projectId: ProjectId): RemoteStatus
+
+    /**
+     * Brings the remote default branch into the current branch. Fast-forwards (and commits) when
+     * the branch has no own commits; otherwise leaves the merge in the working tree for review and
+     * [commit] finishes it, [discardChanges] abandons it. The working tree must be clean.
+     */
+    suspend fun mergeDefaultBranch(projectId: ProjectId, resolution: MergeResolution): MergeResult
+
+    /** Moves the current branch back to [commit], dropping later local commits. Only for commits never pushed. */
+    suspend fun resetTo(projectId: ProjectId, commit: CommitId)
+
+    /** Commits reachable from HEAD, newest first. */
+    suspend fun history(projectId: ProjectId, limit: Int): List<HistoryEntry>
 }
+
+/** How to combine the user's version with the one others published. */
+enum class MergeResolution {
+    /** A normal merge; conflicting parts keep both sides between conflict markers. */
+    Combine,
+
+    /** Records their commits as merged but keeps the user's files as they are. */
+    KeepMine,
+
+    /** Replaces the user's files with theirs. */
+    KeepTheirs,
+}
+
+sealed interface MergeResult {
+    data object UpToDate : MergeResult
+
+    data class FastForwarded(val head: CommitId) : MergeResult
+
+    /** Merged into the working tree, not committed. [conflicts] have conflict markers (only for [MergeResolution.Combine]). */
+    data class Merged(val conflicts: List<String>) : MergeResult
+}
+
+data class HistoryEntry(
+    val commit: CommitId,
+    val subject: String,
+    val committedAt: Instant,
+    /** On the remote default branch, i.e. published or made by someone else. */
+    val published: Boolean,
+    /** Set when this commit is a "go back" of an earlier one. */
+    val undoes: CommitId?,
+    val isMerge: Boolean,
+    val isRoot: Boolean,
+)
 
 /** A token for GitHub's git and REST endpoints. A debug PAT now, a backend-minted App token later (B2). */
 fun interface GitHubTokenSource {

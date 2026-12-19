@@ -2,13 +2,17 @@ package com.shroudlabs.shroud.feature.studio
 
 import android.graphics.BitmapFactory
 import android.view.SurfaceView
+import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shroudlabs.shroud.core.data.ProjectRepository
+import com.shroudlabs.shroud.core.domain.ChangeRequest
 import com.shroudlabs.shroud.core.domain.FailureReason
+import com.shroudlabs.shroud.core.domain.HistoryEntry
 import com.shroudlabs.shroud.core.domain.InputMode
+import com.shroudlabs.shroud.core.domain.MergeResolution
 import com.shroudlabs.shroud.core.domain.NodeId
 import com.shroudlabs.shroud.core.domain.NodeSelection
 import com.shroudlabs.shroud.core.domain.PipelineState
@@ -32,7 +36,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-private class Pipeline(val state: PipelineState, val progress: String?, val review: ReviewImages?)
+private class Pipeline(
+    val state: PipelineState,
+    val progress: String?,
+    val review: ReviewImages?,
+    val resolution: MergeResolution?,
+)
 
 private class ReviewImages(val before: ImageBitmap?, val after: ImageBitmap?)
 
@@ -48,7 +57,8 @@ class StudioViewModel(
         val fromVoice: Boolean = false,
         val selecting: Boolean = false,
         val selection: String? = null,
-        val notice: Int? = null,
+        val notice: StudioNotice? = null,
+        val historyOpen: Boolean = false,
     )
 
     private val input = MutableStateFlow(Input())
@@ -59,20 +69,25 @@ class StudioViewModel(
         .map { review -> review?.let { ReviewImages(it.before?.toImageBitmap(), it.after?.toImageBitmap()) } }
         .flowOn(Dispatchers.Default)
 
-    private val pipeline = combine(coordinator.state, coordinator.progress, reviewImages, ::Pipeline)
+    private val pipeline = combine(coordinator.state, coordinator.progress, reviewImages, coordinator.resolution, ::Pipeline)
+
+    private val history = coordinator.history.map { it.toItems() }
 
     private val projectName = projects.projects.map { list -> list.firstOrNull { it.id == projectId }?.name.orEmpty() }
 
     val uiState: StateFlow<StudioUiState> =
-        combine(projectName, pipeline, preview.status, input) { name, pipeline, status, input ->
+        combine(projectName, pipeline, preview.status, input, history) { name, pipeline, status, input, history ->
+            val panel = panelFor(pipeline)
             StudioUiState.Loaded(
                 projectName = name,
                 app = status.toAppStatus(),
-                panel = panelFor(pipeline),
+                panel = panel,
                 draft = input.draft,
                 selecting = input.selecting,
                 selection = input.selection,
                 notice = input.notice,
+                // The history only makes sense while nothing else is going on.
+                history = history.takeIf { input.historyOpen && panel is StudioPanel.Ready },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StudioUiState.Loading)
 
@@ -80,6 +95,9 @@ class StudioViewModel(
         coordinator.open()
         viewModelScope.launch {
             preview.selections.collect { hit -> input.update { it.copy(selection = hit?.shroudId) } }
+        }
+        viewModelScope.launch {
+            coordinator.messages.collect { message -> input.update { it.copy(notice = message.toNotice()) } }
         }
     }
 
@@ -116,7 +134,7 @@ class StudioViewModel(
     }
 
     override fun onMicPermissionResult(granted: Boolean) {
-        if (granted) startListening() else input.update { it.copy(notice = R.string.studio_notice_mic_denied) }
+        if (granted) startListening() else input.update { it.copy(notice = problem(R.string.studio_notice_mic_denied)) }
     }
 
     override fun onSelectModeChange(enabled: Boolean) {
@@ -148,6 +166,25 @@ class StudioViewModel(
         input.update { it.copy(notice = null) }
     }
 
+    override fun onOpenHistory() {
+        onSelectModeChange(false)
+        input.update { it.copy(historyOpen = true, notice = null) }
+    }
+
+    override fun onCloseHistory() {
+        input.update { it.copy(historyOpen = false) }
+    }
+
+    override fun onGoBackTo(changeId: String) {
+        val entry = coordinator.history.value.firstOrNull { it.commit.value == changeId } ?: return
+        input.update { it.copy(historyOpen = false) }
+        coordinator.goBack(entry)
+    }
+
+    override fun onResolveConflict(resolution: MergeResolution) {
+        coordinator.resolveConflict(resolution)
+    }
+
     override fun onSurfaceCreated(view: SurfaceView) {
         preview.attach(view)
     }
@@ -166,34 +203,86 @@ class StudioViewModel(
         viewModelScope.launch {
             when (val result = coordinator.listen(voice.listen())) {
                 is VoiceEvent.Final -> if (result.text.isBlank()) {
-                    input.update { it.copy(notice = R.string.studio_notice_voice_no_match) }
+                    input.update { it.copy(notice = problem(R.string.studio_notice_voice_no_match)) }
                 } else {
                     // Shown for editing before it is sent: speech recognition gets words wrong.
                     input.update { it.copy(draft = result.text, fromVoice = true) }
                 }
-                is VoiceEvent.Failed -> input.update { it.copy(notice = result.error.toNotice()) }
+                is VoiceEvent.Failed -> input.update { it.copy(notice = problem(result.error.toNotice())) }
                 else -> Unit
             }
         }
     }
 }
 
-private fun panelFor(pipeline: Pipeline): StudioPanel = when (val state = pipeline.state) {
-    PipelineState.Idle -> StudioPanel.Ready(saved = false)
-    is PipelineState.Synced -> StudioPanel.Ready(saved = true)
-    is PipelineState.Listening -> StudioPanel.Listening(state.transcript)
-    is PipelineState.Understanding ->
-        StudioPanel.Working(state.request.instruction, R.string.studio_step_understanding, pipeline.progress)
-    is PipelineState.Editing -> StudioPanel.Working(state.request.instruction, R.string.studio_step_editing, pipeline.progress)
-    is PipelineState.Validating -> StudioPanel.Working(state.request.instruction, R.string.studio_step_checking, null)
-    is PipelineState.FixLoop -> StudioPanel.Working(state.request.instruction, R.string.studio_step_fixing, null)
-    is PipelineState.Previewing -> StudioPanel.Working(state.changeSet.summary, R.string.studio_step_starting, null)
-    is PipelineState.AwaitingApproval ->
-        StudioPanel.Review(state.changeSet.summary, pipeline.review?.before, pipeline.review?.after)
-    is PipelineState.Committing -> StudioPanel.Working(state.changeSet.summary, R.string.studio_step_saving, null)
-    is PipelineState.Failed -> problemFor(state.reason)
-    // Publishing, conflicts and the offline queue arrive with P3/P5 and phase 6.
-    is PipelineState.Pushing, is PipelineState.Conflict, is PipelineState.OfflineQueued -> StudioPanel.Ready(saved = false)
+private fun panelFor(pipeline: Pipeline): StudioPanel {
+    val merging = pipeline.resolution != null
+    // While combining, the request is Shroud's own instruction to the agent, not the user's words.
+    fun said(request: ChangeRequest) = if (merging) "" else request.instruction
+    return when (val state = pipeline.state) {
+        PipelineState.Idle -> StudioPanel.Ready(saved = false)
+        is PipelineState.Synced -> StudioPanel.Ready(saved = true)
+        is PipelineState.Listening -> StudioPanel.Listening(state.transcript)
+        is PipelineState.Understanding ->
+            StudioPanel.Working(said(state.request), R.string.studio_step_understanding, pipeline.progress)
+        is PipelineState.Editing -> StudioPanel.Working(said(state.request), R.string.studio_step_editing, pipeline.progress)
+        is PipelineState.Validating -> StudioPanel.Working(said(state.request), R.string.studio_step_checking, null)
+        is PipelineState.FixLoop -> StudioPanel.Working(said(state.request), R.string.studio_step_fixing, null)
+        is PipelineState.Previewing -> if (merging) {
+            StudioPanel.Working("", R.string.studio_step_combining, null)
+        } else {
+            StudioPanel.Working(state.changeSet.summary, R.string.studio_step_starting, null)
+        }
+        is PipelineState.AwaitingApproval -> StudioPanel.Review(
+            title = reviewTitle(pipeline.resolution),
+            summary = state.changeSet.summary,
+            canTryAgain = pipeline.resolution == null || pipeline.resolution == MergeResolution.Combine,
+            before = pipeline.review?.before,
+            after = pipeline.review?.after,
+        )
+        is PipelineState.Committing -> StudioPanel.Working(state.changeSet.summary, R.string.studio_step_saving, null)
+        is PipelineState.Conflict -> StudioPanel.Conflict
+        is PipelineState.Failed -> problemFor(state.reason)
+        // Publishing and the offline queue arrive with P5 and phase 6.
+        is PipelineState.Pushing, is PipelineState.OfflineQueued -> StudioPanel.Ready(saved = false)
+    }
+}
+
+private fun reviewTitle(resolution: MergeResolution?): Int = when (resolution) {
+    null -> R.string.studio_review_title
+    MergeResolution.Combine -> R.string.studio_review_title_combined
+    MergeResolution.KeepMine -> R.string.studio_review_title_mine
+    MergeResolution.KeepTheirs -> R.string.studio_review_title_theirs
+}
+
+private fun List<HistoryEntry>.toItems(): List<ChangeItem> {
+    val undone = mapNotNull { it.undoes?.value }.toSet()
+    val subjects = associate { it.commit.value to it.subject }
+    return map { entry ->
+        val id = entry.commit.value
+        ChangeItem(
+            id = id,
+            subject = entry.undoes?.let { subjects[it.value] } ?: entry.subject.removeSurrounding("Revert \"", "\""),
+            kind = when {
+                entry.undoes != null -> ChangeKind.GoBack
+                entry.isMerge -> ChangeKind.Merge
+                else -> ChangeKind.Change
+            },
+            published = entry.published,
+            committedAtMillis = entry.committedAt.toEpochMilliseconds(),
+            undone = id in undone,
+            // Published history (the template, other people's work) is not the user's to undo here.
+            canGoBack = !entry.published && !entry.isMerge && !entry.isRoot && entry.undoes == null && id !in undone,
+        )
+    }
+}
+
+private fun problem(@StringRes text: Int) = StudioNotice(text, isProblem = true)
+
+private fun StudioMessage.toNotice(): StudioNotice = when (this) {
+    StudioMessage.GotLatest -> StudioNotice(R.string.studio_notice_got_latest, isProblem = false)
+    StudioMessage.WentBack -> StudioNotice(R.string.studio_notice_went_back, isProblem = false)
+    StudioMessage.CantGoBack -> problem(R.string.studio_notice_cant_go_back)
 }
 
 private fun problemFor(reason: FailureReason): StudioPanel.Problem = when (reason) {

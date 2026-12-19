@@ -212,10 +212,11 @@ Goal: the wrapped app, compiled on the phone, runs embedded in Shroud, and a bro
 - **Accept:** say a change, see the recompiled app with it, accept, and find a local commit on the session branch.
 - **Result:** `feature:studio` + `StudioCoordinator` (`brain/topics/studio.md`). On the emulator, a typed change on the selected title ran through agent, compiler and preview to a review card with before/after pictures; Keep it made a local commit on `shroud/20261219-changes`; a crash card and Go back worked with Shroud's pid unchanged. The overlay is a bottom panel because the embedded surface draws above Shroud (decisions.md). `load()` now completes on the first frame. Not verified: a spoken request end to end (no emulator mic input; the mic flow up to listening was), Fix it / Try again on device (unit tests), physical device, R8 release.
 
-### P3 Changes: TODO
+### P3 Changes: DONE
 - **Deps:** P2.
 - **Do:** change history, Undo (revert) shown as "go back", conflict screen (combine with AI / keep mine / keep theirs).
 - **Accept:** undo and a simulated conflict both work.
+- **Result:** history, Go back and the conflict screen live in Studio (`brain/topics/studio.md`). On the emulator Go back reverted the newest change; a simulated conflict (local `file://` remote) went through Keep theirs → Go back → Let Shroud combine them (real agent) → Keep it, ending in a merge commit. Not verified: a conflict with a real GitHub repo, physical device, R8 release.
 
 ### P4 Settings + dev mode: TODO
 - **Deps:** F5.

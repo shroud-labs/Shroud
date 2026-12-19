@@ -339,3 +339,14 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 - **Try again re-runs the same words** after discarding; Fix it re-runs the pending request with the failure (or a fixed "the app stopped working" instruction when the crash is in saved code).
 
 **Rejected.** Compose `Popup` windows for a floating mic over the app (separate window above the surface would work, but IME focus and touch pass-through need more work; can revisit). Moving `SurfaceView` to Z-below (embedded app gets no touches, S4). Screenshots via `PixelCopy` in Shroud (not tried: unclear whether it captures the embedded SurfaceControl child; drawing in `:preview` is certain). Auto-sending the voice transcript.
+
+## 2026-12-19: P3 Changes
+
+**Decision.**
+- **History and conflicts live in `feature:studio`, not a separate `feature:changes`.** Go back and conflict resolution must reload the embedded app and go through `StudioCoordinator` (only writer of `PipelineState`); a separate screen would need a second coordinator or cross-feature calls. The history replaces the app area (surface hidden), like the problem card.
+- **Go back = `git revert` (new commit), only for changes saved on this phone** (not published, not merges, not the root, not already gone back, not itself a go-back). If the reverted code doesn't run, Shroud `resetTo`s the previous head and says the change can't be undone on its own.
+- **Published changes are taken in on Studio open:** fetch, compare HEAD with `origin/<default>`. Behind → fast-forward with a notice. Diverged → conflict screen, unless the session was already published (`mergeState == Merged`, e.g. squash), which starts a new session. Offline/no access → skip silently.
+- **Conflict choices are whole-version:** Combine = recursive merge, conflict markers handed to the agent with `COMBINE_INSTRUCTION` (no conflicts → straight to review); Keep mine = `ours` strategy (their commits recorded, files unchanged); Keep theirs = `theirs` strategy. All three are left uncommitted, previewed and reviewed; Keep it commits the merge commit (JGit reads `MERGE_HEAD`), Go back aborts the merge and returns to the conflict screen. Nothing is pushed.
+- `commitAll` commits while `MERGE_HEAD` exists even with no file changes (Keep mine).
+
+**Rejected.** `-X ours/theirs` (per-hunk) for Keep mine/theirs: half-merged apps can fail to compile and the words promise a whole version. Auto-committing a clean textual merge (it can still break the build; ARCHITECTURE says never without a preview). Allowing Go back on published template/infra commits (seen on device: "Pin the Shroud platform library set" offered Go back). Reset-based undo of saved changes (destroys history; revert keeps it).

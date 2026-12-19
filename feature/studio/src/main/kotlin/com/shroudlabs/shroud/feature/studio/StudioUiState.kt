@@ -3,6 +3,7 @@ package com.shroudlabs.shroud.feature.studio
 import android.view.SurfaceView
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.ImageBitmap
+import com.shroudlabs.shroud.core.domain.MergeResolution
 
 interface StudioContract {
     fun onBack()
@@ -29,6 +30,14 @@ interface StudioContract {
 
     fun onDismissNotice()
 
+    fun onOpenHistory()
+
+    fun onCloseHistory()
+
+    fun onGoBackTo(changeId: String)
+
+    fun onResolveConflict(resolution: MergeResolution)
+
     fun onSurfaceCreated(view: SurfaceView)
 
     fun onSurfaceReleased(view: SurfaceView)
@@ -45,9 +54,29 @@ sealed interface StudioUiState {
         val selecting: Boolean,
         /** The shroudId the user tapped in select mode, e.g. `home/title`. */
         val selection: String?,
-        @StringRes val notice: Int?,
+        val notice: StudioNotice?,
+        /** The change history, shown in place of the app; null when closed. */
+        val history: List<ChangeItem>?,
     ) : StudioUiState
 }
+
+data class StudioNotice(
+    @StringRes val text: Int,
+    val isProblem: Boolean,
+)
+
+data class ChangeItem(
+    val id: String,
+    /** For [ChangeKind.GoBack], the subject of the change that was undone. */
+    val subject: String,
+    val kind: ChangeKind,
+    val published: Boolean,
+    val committedAtMillis: Long,
+    val undone: Boolean,
+    val canGoBack: Boolean,
+)
+
+enum class ChangeKind { Change, GoBack, Merge }
 
 enum class AppStatus { Starting, Running, Stopped }
 
@@ -65,10 +94,16 @@ sealed interface StudioPanel {
     ) : StudioPanel
 
     data class Review(
+        @StringRes val title: Int,
+        /** Empty for merges, whose title says it all. */
         val summary: String,
+        val canTryAgain: Boolean,
         val before: ImageBitmap?,
         val after: ImageBitmap?,
     ) : StudioPanel
+
+    /** Someone else published changes that overlap with this phone's; replaces the app. */
+    data object Conflict : StudioPanel
 
     data class Problem(
         @StringRes val title: Int,

@@ -3,6 +3,7 @@ package com.shroudlabs.shroud.feature.studio
 import android.Manifest
 import android.view.SurfaceView
 import android.view.View
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -15,12 +16,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -29,16 +29,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shroudlabs.shroud.core.designsystem.component.LoadingState
-import com.shroudlabs.shroud.core.designsystem.component.ShroudButton
-import com.shroudlabs.shroud.core.designsystem.component.ShroudButtonStyle
+import com.shroudlabs.shroud.core.designsystem.component.ShroudIcons
 import com.shroudlabs.shroud.core.designsystem.component.ShroudTopBar
 import com.shroudlabs.shroud.core.designsystem.component.StatusPill
 import com.shroudlabs.shroud.core.designsystem.component.StatusTone
@@ -49,6 +46,7 @@ import com.shroudlabs.shroud.core.designsystem.preview.ThemePreviews
 import com.shroudlabs.shroud.core.designsystem.theme.ShroudSpacing
 import com.shroudlabs.shroud.core.designsystem.theme.ShroudTheme
 import com.shroudlabs.shroud.core.designsystem.util.ObserveAsEvents
+import com.shroudlabs.shroud.core.domain.MergeResolution
 import com.shroudlabs.shroud.core.domain.ProjectId
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -91,7 +89,12 @@ fun StudioScreen(
         ShroudTopBar(
             title = title,
             back = TopBarBack(contentDescription = stringResource(R.string.studio_back), onClick = contract::onBack),
-            actions = { if (uiState is StudioUiState.Loaded) AppStatusPill(uiState) },
+            actions = {
+                if (uiState is StudioUiState.Loaded) {
+                    HistoryButton(uiState, contract)
+                    AppStatusPill(uiState)
+                }
+            },
         )
         when (uiState) {
             StudioUiState.Loading -> LoadingState(label = stringResource(R.string.studio_loading))
@@ -106,7 +109,9 @@ private fun ColumnScope.LoadedStudio(
     contract: StudioContract,
     appSurface: @Composable (visible: Boolean) -> Unit,
 ) {
-    val problem = state.panel as? StudioPanel.Problem
+    val history = state.history
+    BackHandler(enabled = history != null, onBack = contract::onCloseHistory)
+    val coversApp = history != null || state.panel is StudioPanel.Problem || state.panel is StudioPanel.Conflict
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -114,9 +119,18 @@ private fun ColumnScope.LoadedStudio(
             .weight(1f),
     ) {
         // One SurfaceView for the screen's lifetime, hidden rather than removed (see topics/preview.md).
-        appSurface(problem == null && state.app != AppStatus.Stopped)
-        if (problem != null) ProblemCard(problem, contract)
+        appSurface(!coversApp && state.app != AppStatus.Stopped)
+        when {
+            history != null -> HistoryList(history, contract, Modifier.background(ShroudTheme.colors.background))
+            state.panel is StudioPanel.Problem -> ProblemCard(state.panel, contract)
+            state.panel is StudioPanel.Conflict -> ConflictCard(contract)
+        }
     }
+    if (history == null) BottomPanel(state, contract)
+}
+
+@Composable
+private fun BottomPanel(state: StudioUiState.Loaded, contract: StudioContract) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -136,7 +150,7 @@ private fun ColumnScope.LoadedStudio(
                 is StudioPanel.Ready, is StudioPanel.Listening -> InputPanel(state, contract)
                 is StudioPanel.Working -> WorkingPanel(panel)
                 is StudioPanel.Review -> ReviewPanel(panel, contract)
-                is StudioPanel.Problem -> Unit
+                is StudioPanel.Problem, StudioPanel.Conflict -> Unit
             }
         }
     }
@@ -153,6 +167,17 @@ private fun AppSurface(visible: Boolean, contract: StudioContract) {
             .fillMaxSize()
             .testTag("studio_app"),
     )
+}
+
+@Composable
+private fun HistoryButton(state: StudioUiState.Loaded, contract: StudioContract) {
+    IconButton(
+        onClick = if (state.history == null) contract::onOpenHistory else contract::onCloseHistory,
+        enabled = state.panel is StudioPanel.Ready,
+        modifier = Modifier.testTag("studio_history_button"),
+    ) {
+        Icon(imageVector = ShroudIcons.History, contentDescription = stringResource(R.string.studio_history_open))
+    }
 }
 
 @Composable
@@ -174,50 +199,6 @@ private fun AppStatusPill(state: StudioUiState.Loaded) {
     )
 }
 
-@Composable
-private fun ProblemCard(problem: StudioPanel.Problem, contract: StudioContract) {
-    Card(
-        modifier = Modifier
-            .padding(ShroudSpacing.lg)
-            .widthIn(max = 480.dp)
-            .testTag("studio_problem"),
-    ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(ShroudSpacing.sm),
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(ShroudSpacing.lg),
-        ) {
-            Text(
-                text = stringResource(problem.title),
-                style = ShroudTheme.typography.titleLarge,
-                modifier = Modifier.semantics {
-                    heading()
-                    liveRegion = LiveRegionMode.Polite
-                },
-            )
-            Text(stringResource(problem.message), style = ShroudTheme.typography.bodyMedium)
-            if (problem.canFix) {
-                ShroudButton(
-                    text = stringResource(R.string.studio_fix),
-                    onClick = contract::onFix,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("studio_fix"),
-                )
-            }
-            ShroudButton(
-                text = stringResource(R.string.studio_undo),
-                onClick = contract::onUndo,
-                style = if (problem.canFix) ShroudButtonStyle.Secondary else ShroudButtonStyle.Primary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("studio_go_back"),
-            )
-        }
-    }
-}
-
 private object PreviewStudioContract : StudioContract {
     override fun onBack() {}
     override fun onDraftChange(text: String) {}
@@ -231,6 +212,10 @@ private object PreviewStudioContract : StudioContract {
     override fun onUndo() {}
     override fun onFix() {}
     override fun onDismissNotice() {}
+    override fun onOpenHistory() {}
+    override fun onCloseHistory() {}
+    override fun onGoBackTo(changeId: String) {}
+    override fun onResolveConflict(resolution: MergeResolution) {}
     override fun onSurfaceCreated(view: SurfaceView) {}
     override fun onSurfaceReleased(view: SurfaceView) {}
 }
@@ -303,5 +288,38 @@ private fun StudioScreenCrashPreview() {
 @ThemePreviews
 @Composable
 private fun StudioScreenNoticePreview() {
-    StudioPreview(StudioSampleData.loaded(StudioPanel.Ready(saved = false)).copy(notice = R.string.studio_notice_mic_denied))
+    StudioPreview(
+        StudioSampleData.loaded(StudioPanel.Ready(saved = false))
+            .copy(notice = StudioNotice(R.string.studio_notice_mic_denied, isProblem = true)),
+    )
+}
+
+@ThemePreviews
+@FontScalePreview
+@Composable
+private fun StudioScreenConflictPreview() {
+    StudioPreview(StudioSampleData.loaded(StudioPanel.Conflict))
+}
+
+@ThemePreviews
+@FontScalePreview
+@Composable
+private fun StudioScreenHistoryPreview() {
+    StudioPreview(StudioSampleData.loaded(StudioPanel.Ready(saved = true)).copy(history = StudioSampleData.history))
+}
+
+@ThemePreviews
+@Composable
+private fun StudioScreenHistoryEmptyPreview() {
+    StudioPreview(StudioSampleData.loaded(StudioPanel.Ready(saved = false)).copy(history = emptyList()))
+}
+
+@ThemePreviews
+@Composable
+private fun StudioScreenMergeReviewPreview() {
+    StudioPreview(
+        StudioSampleData.loaded(
+            StudioSampleData.review.copy(title = R.string.studio_review_title_theirs, summary = "", canTryAgain = false),
+        ),
+    )
 }

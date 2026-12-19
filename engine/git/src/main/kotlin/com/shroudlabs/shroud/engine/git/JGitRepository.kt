@@ -7,10 +7,14 @@ import com.shroudlabs.shroud.core.domain.CommitResult
 import com.shroudlabs.shroud.core.domain.FetchResult
 import com.shroudlabs.shroud.core.domain.GitHubTokenSource
 import com.shroudlabs.shroud.core.domain.GitRepository
+import com.shroudlabs.shroud.core.domain.HistoryEntry
+import com.shroudlabs.shroud.core.domain.MergeResolution
+import com.shroudlabs.shroud.core.domain.MergeResult
 import com.shroudlabs.shroud.core.domain.MergeState
 import com.shroudlabs.shroud.core.domain.Project
 import com.shroudlabs.shroud.core.domain.ProjectId
 import com.shroudlabs.shroud.core.domain.PushResult
+import com.shroudlabs.shroud.core.domain.RemoteStatus
 import com.shroudlabs.shroud.core.domain.RepoRef
 import com.shroudlabs.shroud.core.domain.RevertResult
 import java.io.File
@@ -169,13 +173,30 @@ class JGitRepository internal constructor(
         }
     }
 
+    override suspend fun defaultBranchStatus(projectId: ProjectId): RemoteStatus = withGit(projectId) { git ->
+        remotes.defaultBranchStatus(git.repository)
+    }
+
+    override suspend fun mergeDefaultBranch(projectId: ProjectId, resolution: MergeResolution): MergeResult =
+        withGit(projectId) { git -> SyncOps.mergeDefaultBranch(git, resolution) }
+
+    override suspend fun resetTo(projectId: ProjectId, commit: CommitId) = withGit(projectId) { git ->
+        SyncOps.resetTo(git, commit)
+    }
+
+    override suspend fun history(projectId: ProjectId, limit: Int): List<HistoryEntry> = withGit(projectId) { git ->
+        SyncOps.history(git.repository, limit)
+    }
+
     private fun commitAll(git: Git, message: String): CommitResult {
         val repo = git.repository
         git.add().addFilepattern(".").call()
         git.add().setUpdate(true).addFilepattern(".").call()
         val head = repo.resolve(Constants.HEAD)?.let { id -> RevWalk(repo).use { it.parseCommit(id) } }
         val status = git.status().call()
-        if (status.added.isEmpty() && status.changed.isEmpty() && status.removed.isEmpty()) {
+        // A merge that keeps the user's files changes nothing but still needs its merge commit.
+        val merging = !repo.readMergeHeads().isNullOrEmpty()
+        if (!merging && status.added.isEmpty() && status.changed.isEmpty() && status.removed.isEmpty()) {
             return CommitResult.NothingToCommit
         }
         val findings = scanner.scanStaged(repo, head)
