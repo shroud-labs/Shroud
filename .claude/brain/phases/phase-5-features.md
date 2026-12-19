@@ -1,15 +1,15 @@
-# Phase 5: Robustness
+# Phase 5: Features
 
-**Goal:** Shroud survives broken apps, offline use, conflicts and red CI; agent quality is measured.
+**Goal:** User-facing flows for non-developers on the compiled runtime: Studio, changes, settings, publish.
 
 **Status:** TODO
 
 ## Tasks
-- [ ] R1 Crash-isolation fixtures
-- [ ] R2 Offline queue
-- [ ] R3 AI conflict resolution
-- [ ] R4 CI-red auto-fix loop
-- [ ] R5 Agent eval set
+- [ ] P2 Studio
+- [ ] P3 Changes
+- [ ] P4 Settings + dev mode
+- [ ] P5 Publish
+- [ ] P6 On-phone APK build
 
 ## Journal
 

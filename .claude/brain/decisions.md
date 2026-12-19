@@ -228,3 +228,22 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **Rejected.** Cloud Gradle builds + a companion SDK in the wrapped app (needs a build backend, 30–90 s per change). Keeping the Play interpreter plan (can't run real apps).
 
 **Open for the plan rewrite.** Arbitrary dependencies of imported apps (resolve and ship classpath jars/AARs to the device), Android resources and compose resources, KSP/annotation processors, incremental compilation, the `:preview` process sharing Shroud's UID (S4), distribution outside Play, and what remains of the interpreter (maybe instant UI preview only).
+
+## 2026-12-19: Plan revision for on-device compilation (resolves the direction-change open points)
+
+**Decision (user, via plan-revision questions).**
+- **Run model: embedded only.** The app's root composable runs in the `:preview` process inside Shroud. A real APK is built only on demand from Publish.
+- **Libraries: bundled platform + downloads.** Shroud ships a pinned platform (Compose, AndroidX lifecycle/viewmodel/navigation, coroutines, serialization, Ktor, Koin). Other libraries are resolved from Maven Central/Google on the phone, dexed once and cached. The platform version wins on conflicts.
+- **LLM access: user's own Anthropic key now**, backend proxy later (optional B1).
+- **Interpreter removed** (task C4), along with the play/dev flavors. The compiler is the agent's `validate` tool. Tap-select uses `Modifier.shroudId` as a semantics tag in `:preview`.
+- **Isolation: same-UID `:preview` process** (user chose it over a separate runner APK, knowing imported code could reach Shroud's tokens). Mitigation: `:preview` never initialises secrets/Koin/networking, plus an import warning.
+- **Publish = user's choice:** "Create APK" (on the phone or by CI) or "Publish to GitHub". GitHub repos belong to the user, who adds `shroud-bot` as a collaborator and pastes the repo link. Supersedes Q3 (the `shroud-labs` org): new projects are local until published.
+- **Q4 resolved:** Shroud's Publish squash-merges the PR via the API once CI is green.
+- **Distribution:** signed release APK on GitHub Releases (key in CI secrets). Old B4 (Play) dropped.
+- **Q2 resolved by the new design:** whatever compiles runs. Code that fails to compile never reaches preview (agent fix loop, then `Failed` with Fix/Undo). Features that need a real install (manifest, `Application`, extra activities) are reported and seen via Create APK.
+
+**Constraint kept (agent, from the no-secrets rule).** The bot token can't ship in any APK: anyone could extract it and push to every repo that added the bot. Until B2 (bot credential backend) exists, only debug builds with `dev_secrets` can publish to GitHub. B2 is required before Shroud goes to other users.
+
+**New phases.** 4 Compiled runtime (P1 done, C1 compiler, C2 platform, C3 preview, C4 remove interpreter, C5 downloaded libraries, C6 Compose resources). 5 Features (P2 Studio, P3 Changes, P4 Settings, P5 Publish, P6 on-phone APK). 6 Robustness. 7 Backend + release (B2 bot backend, B3 GitHub Releases, B1 optional LLM proxy).
+
+**Rejected.** Real APK as the only run model (reinstall + state loss per edit, overlay needs a floating window). Fixed bundled library set only (most real apps wouldn't import). Downloading everything including Compose with a child-first class loader (most complex, version clashes with Shroud's own Compose). Keeping the interpreter as an instant preview (two engines to maintain). Separate runner APK (extra install step; user accepted the same-UID risk). Repos in the `shroud-labs` org (users should own their repos).

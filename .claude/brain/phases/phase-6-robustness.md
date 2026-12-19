@@ -1,14 +1,15 @@
-# Phase 6: Backend + release
+# Phase 6: Robustness
 
-**Goal:** No secrets on device, bot identity via GitHub App, Play release.
+**Goal:** Shroud survives broken apps, offline use, conflicts and red CI; agent quality is measured.
 
 **Status:** TODO
 
 ## Tasks
-- [ ] B1 LLM proxy + BackendCodeAgent
-- [ ] B2 GitHub App + token minting
-- [ ] B3 Dev-flavor compiled preview
-- [ ] B4 Play release checklist
+- [ ] R1 Crash-isolation fixtures
+- [ ] R2 Offline queue
+- [ ] R3 AI conflict resolution
+- [ ] R4 CI-red auto-fix loop
+- [ ] R5 Agent eval set
 
 ## Journal
 

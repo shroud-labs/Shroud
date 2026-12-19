@@ -10,9 +10,10 @@ Engineering memory that survives `/clear`. Read `HANDOFF.md` first, then this in
 | `phases/phase-1-foundation.md` | Gradle, build-logic, core modules, app shell, CI |
 | `phases/phase-2-template.md` | Hello World template repo, its CI and secrets hygiene |
 | `phases/phase-3-engines.md` | workspace, git, github, runtime, agent, voice engines |
-| `phases/phase-4-features.md` | projects, studio, changes, settings features |
-| `phases/phase-5-robustness.md` | crash isolation, offline, conflicts, CI auto-fix, evals |
-| `phases/phase-6-backend-release.md` | backend proxy, GitHub App, compiled preview, Play release |
+| `phases/phase-4-runtime.md` | P1 projects, on-device compiler, platform libraries, embedded preview, interpreter removal, downloaded libraries, Compose resources |
+| `phases/phase-5-features.md` | studio, changes, settings, publish, on-phone APK |
+| `phases/phase-6-robustness.md` | crash isolation, offline, conflicts, CI auto-fix, evals |
+| `phases/phase-7-backend-release.md` | bot credential backend, GitHub Releases, optional LLM proxy |
 
 ## Topic notes (`topics/`)
 
@@ -20,10 +21,10 @@ Created by the task that first needs them. Add a row when you create one.
 
 | Note | Answers | Created by |
 |---|---|---|
-| `topics/play-policy.md` | Play policy quotes, interpreter constraints, draft question to Play support | S1 |
-| `topics/interpreter-subset.md` | Parser measurements and choice, resolve-then-render design, subset v1 spec (implemented), runtime budgets and follow-ups | S2, E4 |
+| `topics/play-policy.md` | Play policy quotes, interpreter constraints, draft question to Play support (historical: no Play since 2026-12-19) | S1 |
+| `topics/interpreter-subset.md` | Parser measurements and choice, subset v1 spec, runtime budgets (historical: interpreter removed by C4) | S2, E4 |
 | `topics/git-on-android.md` | JGit setup on Android, PAT auth, PR via REST, packaging/R8 gotchas, bot identity, engine:git config and error mapping, open points | S3, E2 |
-| `topics/compiled-preview.md` | On-device kotlinc + Compose plugin + D8, `:preview` process + SurfaceControlViewHost, timings, ART gotchas, B3 follow-ups | S4 |
+| `topics/compiled-preview.md` | On-device kotlinc + Compose plugin + D8, `:preview` process + SurfaceControlViewHost, timings, ART gotchas, follow-ups for C1/C3 | S4 |
 | `topics/toolchain.md` | Pinned versions, build-logic layout, convention helpers, AGP 9 built-in Kotlin gotchas | F1 |
 | `topics/design-system.md` | Palette source, contrast table, theme/component API, design-system gotchas | F2 |
 | `topics/template.md` | Template repo location, layout, contract with Shroud (`shroud.yaml`, subset, `shroudId`), build/verify commands | T1 |
@@ -33,4 +34,4 @@ Created by the task that first needs them. Add a row when you create one.
 | `topics/projects.md` | Create/import flows, compatibility report rules, dev token injection and emulator test recipe | P1 |
 | `topics/voice.md` | engine:voice API, recognizer behaviour on the emulator, test and live-mic commands, P2 notes | E6 |
 
-Planned: `github-app.md` (B2).
+Planned: `compiler.md` (C1), `libraries.md` (C2, C5), `preview.md` (C3), `publish.md` (P5), `bot-backend.md` (B2).

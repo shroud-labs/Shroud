@@ -39,7 +39,7 @@ Sample: 24-line composable with `remember`/`mutableStateOf`, `Column`/`Row`, two
 ## Gotchas
 
 1. **`isolatedProcess` can't host UI.** `View.<init>` → `ViewConfiguration.get` → `IWindowManager.hasNavigationBar` NPE: isolated processes get no window manager service. So no ComposeView, no SurfaceControlViewHost. InMemoryDexClassLoader itself works there.
-   - Consequence: preview code runs with **Shroud's UID**. It can read Shroud's private files and use its Keystore keys. Acceptable only for the sideloaded dev flavor, where the user is the developer. B3 must keep tokens out of the `:preview` process's reach as far as possible, or use a second "preview host" APK with its own UID (see follow-ups).
+   - Consequence: preview code runs with **Shroud's UID**. It can read Shroud's private files and use its Keystore keys. The user accepted this (2026-12-19, no runner APK). C3 must keep tokens out of the `:preview` process's reach.
 2. **Read-only dex:** no dex files at all. Bytes go over binder into `InMemoryDexClassLoader` (API 26+), so the Android 14 "writable dex" rule never applies.
 3. **Missing JDK APIs on ART** (static scan: ~140 classes; most are javac/Swing paths that a `.kt`-only compile never hits). Needed for a compile:
    - `java.lang.management.*` + `javax.management.*`: `PerformanceManager` calls `ManagementFactory.getThreadMXBean()` unconditionally. Fixed with small Java stubs in the app (ART lets an app define `java.lang.management` classes because the boot class path doesn't have them).
@@ -53,10 +53,11 @@ Sample: 24-line composable with `remember`/`mutableStateOf`, `Column`/`Row`, two
 9. kotlinc runs on a thread with a 64 MB stack. The CLI prints `warning: your JDK doesn't seem to support mapped buffer unmapping…` (harmless; filter it out).
 10. minSdk 30 for the dev flavor (`SurfaceControlViewHost`, `SurfaceView.hostToken`).
 
-## Follow-ups (B3)
+## Follow-ups (now C1 compiler, C3 preview; plan revised 2026-12-19)
+
+- Trust boundary decided: same-UID `:preview` (user choice). Keep secrets, Koin and networking out of `:preview`.
 
 - Run kotlinc + D8 in their own `:compiler` process: an OOM or compiler crash must not take Shroud down (the spike ran them in the host).
-- Decide the trust boundary: keep `:preview` (same UID) or move it into a separate companion "preview host" APK with its own UID and no permissions.
 - Hang watchdog: heartbeat from `:preview`, kill and report on timeout (render currently waits up to 10 s on a latch).
 - Shrink assets: strip `android.jar` (43 MB) to the classes Compose signatures need, or use a stub jar; drop unused AndroidX jars.
 - Multi-file compile of the wrapped app's `composeApp` sources + `expect/actual` (the spike compiled one file). KMP `commonMain` + `androidMain` source sets need `-Xmulti-platform` and the right source roots.

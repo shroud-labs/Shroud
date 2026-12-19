@@ -14,9 +14,12 @@ Source of truth for *what to do next*. Design reasons are in `docs/ARCHITECTURE.
 | 1 Foundation | DONE | `phases/phase-1-foundation.md` |
 | 2 Template | DONE | `phases/phase-2-template.md` |
 | 3 Engines | DONE | `phases/phase-3-engines.md` |
-| 4 Features | IN PROGRESS | `phases/phase-4-features.md` |
-| 5 Robustness | TODO | `phases/phase-5-robustness.md` |
-| 6 Backend + release | TODO | `phases/phase-6-backend-release.md` |
+| 4 Compiled runtime | IN PROGRESS | `phases/phase-4-runtime.md` |
+| 5 Features | TODO | `phases/phase-5-features.md` |
+| 6 Robustness | TODO | `phases/phase-6-robustness.md` |
+| 7 Backend + release | TODO | `phases/phase-7-backend-release.md` |
+
+**Plan revised 2026-12-19:** on-device compilation, no Google Play, interpreter removed (see `brain/decisions.md`, ARCHITECTURE §1).
 
 ---
 
@@ -148,20 +151,59 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 
 ---
 
-## Phase 4: Features
+## Phase 4: Compiled runtime
+
+Goal: the wrapped app, compiled on the phone, runs embedded in Shroud, and a broken app can't take Shroud down. Read `brain/topics/compiled-preview.md` (S4) before any C task.
 
 ### P1 Projects: DONE
 - **Deps:** E1–E3.
 - **Do:** list projects, create from template (public repo; ownership per OPEN_QUESTIONS), import repo, compatibility report ("Shroud can preview X% of this app").
 - **Accept:** both flows work end to end on device.
-- **Result:** create (repo in `shroud-labs`, protected `main`) and import (report, add, cancel, errors) verified on the emulator. Collaborator invite needs sign-in UI (P4); resume after a failed GitHub step not exercised on device.
+- **Result:** create (repo in `shroud-labs`, protected `main`) and import (report, add, cancel, errors) verified on the emulator. Collaborator invite needs sign-in UI (P4); resume after a failed GitHub step not exercised on device. The create flow becomes local-only and the report is rewritten under the revised plan (C4, P5).
 
-> **Plan revision pending (user, 2026-12-19):** Shroud must create complex apps and run imported apps end to end inside Shroud, editing and recompiling by voice/text. Chosen direction: **on-device compilation, no Google Play**. Rewrite this plan and `ARCHITECTURE.md` before P2 (see `brain/decisions.md`).
+### C1 engine:compiler: TODO
+- **Deps:** S4, E1.
+- **Do:** production version of the S4 compiler in a `:compiler` process (bound service, binder API, request/response by project and source set). Multi-file, multi-module KMP compile: `commonMain` + `androidMain` source roots, `-Xmulti-platform`, `expect`/`actual`, module order from `settings.gradle.kts`. D8 to dex bytes. Diagnostics parsed into `file:line:col` + message. Per-module dex cache keyed by source hash. Swap the agent's `validate` tool from the interpreter to the compiler. Spike JDK stubs and packaging move from `spikes/s4` into the module.
+- **Accept:** the template app compiles on the emulator (timings logged in the topic note). A type error returns the right file and line to the agent. Killing `:compiler` mid-compile gives `Failed` and Shroud stays alive. The agent's "add a button under the title" run validates through the compiler.
+- **Docs:** ARCHITECTURE §1, §1b. Skills: `shroud-architecture`.
+
+### C2 Platform library set: TODO
+- **Deps:** C1.
+- **Do:** define the pinned platform (Compose, AndroidX lifecycle/viewmodel/navigation, coroutines, serialization, Ktor client, Koin; CMP ↔ AndroidX version map) as a version catalog shared by Shroud and the template. Ship compile-only jars as assets (shrink `android.jar` to a stub, drop unused jars) and keep R8 rules so the runtime classes stay. Write the platform manifest (`engine:libraries`) the resolver and the report use. Pin the template to it (template repo PR).
+- **Accept:** a sample app using Ktor + Koin + ViewModel + Navigation compiles on the device against the platform. APK size before/after logged.
+- **Docs:** ARCHITECTURE §1. **Ask the user** before adding the new runtime dependencies to Shroud.
+
+### C3 engine:preview (embedded run): TODO
+- **Deps:** C1, C2.
+- **Do:** `CompiledPreview` as the `PreviewEngine`. `:preview` process + `SurfaceControlViewHost` + Studio-side `SurfaceView` (Z order on top). Entry composable from `shroud.yaml` or detected from `MainActivity`'s `setContent`. Crash report via uncaught handler + `linkToDeath`, heartbeat watchdog for hangs, last-good dex fallback, per-project `Context` wrapper (own `filesDir`). `:preview` never touches `SecretStore` or the Koin graph. `Modifier.shroudId` as a semantics tag + tap hit test returning the ID.
+- **Accept:** the template runs embedded and its counter works. Crash fixtures (throw in composition, in `onClick`, in a coroutine, infinite loop) each show the crash card and Shroud's pid is unchanged. A tap in select mode returns the right `shroudId`.
+- **Docs:** ARCHITECTURE §1b-B, §3. Skills: `edge-to-edge`, `jetpack-compose-performance`.
+
+### C4 Remove interpreter and flavors: TODO
+- **Deps:** C1, C3.
+- **Do:** delete `engine:runtime` (interpreter, subset checker, `InterpretedPreview`), the `play`/`dev` flavors and the Play-only parts. Dev-only screens and the `dev_secrets` importer move to the `debug` build type. minSdk 30. Rewrite the compatibility report: KMP / CMP / Android / iOS, entry composable found, every library in the platform or resolvable (resolution itself lands in C5; until then "needs download"), platform new enough, no KSP/kapt/native. Update the skills' build commands (`shroud-next-task`, `shroud-architecture`), `CLAUDE.md` and the CI workflow.
+- **Accept:** `./gradlew :app:assembleDebug :app:assembleRelease` builds with no flavors. Tests and lint pass. The import report for the template says "Shroud can run this app".
+
+### C5 Downloaded libraries: TODO
+- **Deps:** C2, C4.
+- **Do:** read dependencies from `libs.versions.toml` + `build.gradle.kts` (text). Resolve from Maven Central + Google Maven (POM + Gradle module metadata, KMP `-android` variants, transitive deps; the platform wins on conflicts). Download, D8 once, cache per coordinate (`noBackupFilesDir`), per-project classpath manifest fed to C1 and C3. Offline uses the cache. Unsupported cases (KSP, kapt, native `.so`, newer platform) go to the report.
+- **Accept:** an imported app using a non-platform library (e.g. Coil) compiles and runs embedded. A second compile is offline-capable. A KSP-based app is reported, not crashed.
+
+### C6 Compose resources: TODO
+- **Deps:** C3.
+- **Do:** generate `Res` accessors for `composeResources/` (strings, drawables incl. vector XML, fonts) the way the CMP Gradle plugin does, compile them with the app, and serve the resource files to the `:preview` process.
+- **Accept:** `JetBrains/compose-multiplatform-ios-android-template` (0% with the interpreter) runs embedded, including its image and `AnimatedVisibility`.
+
+**Phase 4 exit:** the template and the JetBrains template both run embedded; the agent validates through the compiler; no interpreter code remains.
+
+---
+
+## Phase 5: Features
 
 ### P2 Studio: TODO
-- **Deps:** E4–E6, P1.
-- **Do:** full-screen wrapped app, overlay with mic, select mode, `StudioCoordinator` driving `PipelineState`, change cards (summary, before/after, Accept / Try again / Undo), and Publish (enabled only when CI is green).
-- **Accept:** say a change, accept it, and see a PR opened by the bot with a green check.
+- **Deps:** C3, E5, E6, P1.
+- **Do:** full-screen embedded app, overlay with mic and text input, select mode, `StudioCoordinator` driving `PipelineState` (agent → compile → preview → approval → local commit), change cards (summary, before/after, Accept / Try again / Undo), crash card with Fix it / Go back. No publishing here.
+- **Accept:** say a change, see the recompiled app with it, accept, and find a local commit on the session branch.
 
 ### P3 Changes: TODO
 - **Deps:** P2.
@@ -170,26 +212,39 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 
 ### P4 Settings + dev mode: TODO
 - **Deps:** F5.
-- **Do:** account, model choice, dev mode (raw diffs, token usage, debug PAT and API key entry; dev builds only).
-- **Accept:** dev-only fields are absent from the play release build.
+- **Do:** GitHub sign-in (device flow), **own Anthropic API key** entry (Keystore) with a usage summary, model choice, delete project. Dev mode (debug builds only): raw diffs, token usage, bot token entry.
+- **Accept:** a user with no `dev_secrets` can enter a key and run the agent. Dev-only fields are absent from the release build.
+
+### P5 Publish: TODO
+- **Deps:** P2, P4.
+- **Do:** Publish screen with two choices. **Publish to GitHub:** connect a repo (paste link, explain "add `shroud-bot` as a collaborator", check and accept the invitation as the bot), push the session branch, open the PR, poll CI, squash-merge when green. **Create APK:** CI artifact for connected projects (workflow dispatch + artifact link), on-phone build once P6 lands. Make P1's create flow local-only (no `shroud-labs` repo).
+- **Accept:** a local project is published to a test repo in another account with the bot as collaborator, and the PR merges after green CI. A connected project gets an APK link from CI.
+- **Note:** publishing to GitHub uses the bot token from `dev_secrets` until B2. Release builds show it as unavailable.
+
+### P6 On-phone APK build: TODO
+- **Deps:** C5, C6, P5.
+- **Do:** spike first (aapt2 for Android arm64 in the APK as a native executable, or a pure-Java resource compiler; manifest merge). Then `engine:apk`: resources + manifest, all code dexed (app + platform + libraries, multidex), apksigner with a per-project key stored on the device, install via `PackageInstaller` (`REQUEST_INSTALL_PACKAGES`, update without prompt where Android allows).
+- **Accept:** Create APK on the phone, offline, installs the template app as its own app and it starts.
+- **Ask the user** before adding the aapt2 binary or new dependencies.
 
 ---
 
-## Phase 5: Robustness
+## Phase 6: Robustness
 
 | ID | Task | Deps | Accept |
 |---|---|---|---|
-| R1 | Crash-isolation fixtures as instrumented tests | E4, P2 | All fixtures pass; Fix/Undo offered |
-| R2 | Offline queue: WorkManager push queue, offline UI states | E2, P2 | Airplane-mode flow commits locally and pushes later |
+| R1 | Crash-isolation fixtures as instrumented tests (throw, onClick, coroutine, hang, OOM, compiler OOM) | C3, P2 | All fixtures pass; Fix/Undo offered |
+| R2 | Offline queue: WorkManager push queue, offline UI states | E2, P5 | Airplane-mode flow compiles, commits locally and pushes later |
 | R3 | AI conflict resolution with preview + confirm | P3, E5 | Conflicting remote change merged via agent, previewed, confirmed |
-| R4 | CI-red auto-fix loop (CI log → agent → new commit) | E3, E5 | A deliberately broken PR turns green without user code edits |
-| R5 | Agent eval set: 30–50 recorded requests on fixed snapshots | E5 | Script reports pass rate; baseline logged in decisions |
+| R4 | CI-red auto-fix loop (CI log → agent → new commit) | E3, E5, P5 | A deliberately broken PR turns green without user code edits |
+| R5 | Agent eval set: 30–50 recorded requests on fixed snapshots | E5, C1 | Script reports pass rate; baseline logged in decisions |
 
-## Phase 6: Backend + release
+## Phase 7: Backend + release
 
 | ID | Task | Deps | Accept |
 |---|---|---|---|
-| B1 | LLM proxy backend + `BackendCodeAgent` (Agent SDK or Managed Agents; decide in the task) | E5, R5 | Eval pass rate ≥ the direct-SDK baseline; no API key in APK |
-| B2 | GitHub App "Shroud" + backend token minting; fork-PR fallback | E3 | PRs show as `shroud[bot]`; no long-lived credentials on device |
-| B3 | Dev-flavor compiled preview (S4 was go; see `brain/topics/compiled-preview.md`) | S4, E4 | A crash in the `:preview` process shows a card and Shroud survives; kotlinc runs outside Shroud's main process |
-| B4 | Play release checklist: policy, data safety form, permissions review, release build checks | all | Internal testing track build accepted |
+| B2 | Bot credential backend: pushes/PRs/merges for repos where `shroud-bot` is a collaborator (or GitHub App token minting). **Required before Shroud goes to other users.** | E3, P5 | Release build publishes to GitHub; no bot credential on the device |
+| B3 | Release distribution: signed release APK on GitHub Releases per tag (key in CI secrets), in-app update check | C4 | A tagged release produces an installable signed APK |
+| B1 | LLM proxy backend + `BackendCodeAgent` (optional; users keep their own key until then) | E5, R5 | Eval pass rate ≥ the direct-SDK baseline; no key needed on the device |
+
+Dropped 2026-12-19: old B3 "dev-flavor compiled preview" (now C1/C3), B4 "Play release checklist" (no Google Play).

@@ -1,8 +1,8 @@
 # Shroud
 
-Android app (Google Play) that wraps another Compose Multiplatform app (Android + iOS), generated from a Hello World template or imported from a public GitHub repo. The user speaks or types a change ("add a button here"). An AI agent edits the wrapped app's code, Shroud shows it in a live interpreted preview, and accepted changes are committed and pushed as a pull request opened by the Shroud bot. Target users are non-developers.
+Android app (distributed outside Google Play, as a GitHub Releases APK) that wraps another Compose Multiplatform app (Android + iOS), generated from a Hello World template or imported from a public GitHub repo. The user speaks or types a change ("add a button here"). An AI agent edits the wrapped app's code, Shroud compiles it on the phone and runs it embedded, and on Publish the user chooses: build an APK, or push to their GitHub repo (with `shroud-bot` as a collaborator) as a pull request that Shroud merges once CI is green. Target users are non-developers.
 
-No code exists yet. Work follows `docs/EXECUTION_PLAN.md` phase by phase.
+Work follows `docs/EXECUTION_PLAN.md` phase by phase.
 
 ## Before you start (every session, especially after `/clear`)
 
@@ -20,8 +20,8 @@ No code exists yet. Work follows `docs/EXECUTION_PLAN.md` phase by phase.
 ## Rules that matter most
 
 - Architecture and code style: `shroud-architecture` skill (Nivali MVVM pattern: Contract + sealed UiState + UiEvent + ViewModel, one `combine` + `stateIn`, Koin constructor injection, Navigation 3).
-- **A wrapped app must never crash Shroud.** The interpreter guards every node and every interpreted lambda. The compiled preview (dev flavor) runs in an isolated process. Every failure maps to `PipelineState.Failed` with Fix/Undo.
-- **Only compilable code gets published:** agent validation runs before preview, CI on the PR is required, and `main` is branch-protected.
+- **A wrapped app must never crash Shroud.** kotlinc + D8 run in a `:compiler` process and the app runs in a `:preview` process (same UID: never load secrets, Koin or networking there). Every failure maps to `PipelineState.Failed` with Fix/Undo.
+- **Only compilable code gets published:** the on-device compiler validates before preview, CI on the PR is required, and `main` is branch-protected.
 - **No secrets in any repo or APK.** No API keys, SSH keys, bot tokens, `google-services.json` or keystores. Personal SSH keys may be used only from the dev machine for local git work, never bundled.
 - Wrapped-app repos are public: the template ships secret-safe `.gitignore` rules, and commits pass a secret scan.
 - Stay inside the task's scope. Note later work in the relevant brain note instead of doing it.
@@ -31,7 +31,7 @@ No code exists yet. Work follows `docs/EXECUTION_PLAN.md` phase by phase.
 
 | File | Purpose |
 |---|---|
-| `docs/ARCHITECTURE.md` | Design: Play constraint, crash isolation, modules, UX, agent, git/GitHub |
+| `docs/ARCHITECTURE.md` | Design: on-device compilation, crash isolation, modules, UX, agent, git/GitHub/publish |
 | `docs/EXECUTION_PLAN.md` | Phases, tasks, dependencies, acceptance criteria, status |
 | `docs/OPEN_QUESTIONS.md` | Unresolved product/tech questions |
 | `.claude/brain/` | Memory across context resets: handoff, decisions, phase journals, topic notes |
