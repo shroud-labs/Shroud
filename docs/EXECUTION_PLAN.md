@@ -11,7 +11,7 @@ Source of truth for *what to do next*. Design reasons are in `docs/ARCHITECTURE.
 | Phase | Status | Journal |
 |---|---|---|
 | 0 Spikes (go/no-go) | DONE | `phases/phase-0-spikes.md` |
-| 1 Foundation | TODO | `phases/phase-1-foundation.md` |
+| 1 Foundation | IN PROGRESS | `phases/phase-1-foundation.md` |
 | 2 Template | TODO | `phases/phase-2-template.md` |
 | 3 Engines | TODO | `phases/phase-3-engines.md` |
 | 4 Features | TODO | `phases/phase-4-features.md` |
@@ -59,7 +59,7 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 
 ## Phase 1: Foundation
 
-### F1 Gradle + build-logic: TODO
+### F1 Gradle + build-logic: DONE
 - **Deps:** Phase 0.
 - **Do:** pin versions in the catalog. Add `build-logic` convention plugins `shroud.android.library` and `shroud.android.feature` (Compose, Koin, lifecycle). Create the `app` module with `play`/`dev` product flavors. Set minSdk 26.
 - **Accept:** `./gradlew :app:assemblePlayDebug :app:assembleDevDebug` passes. Toolchain facts go in `brain/topics/toolchain.md`.

@@ -73,3 +73,11 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **Rejected.** `isolatedProcess` (no UI possible). Writing dex to disk + `DexClassLoader` (Android 14+ needs read-only files, and in-memory loading is simpler). Running compiled code in Shroud's own process (a crash would take Shroud down). Dropping B3 (the spike worked).
 
 **Open.** `:preview` shares Shroud's UID, so compiled code can read Shroud's files and use its Keystore keys. B3 decides whether that's acceptable for a developer-only sideload or whether the preview moves into a companion APK with its own UID. kotlinc should run in its own process too (B3).
+
+## 2026-12-19: F1 application id and build-logic layout
+
+**Decision.** The application id and base namespace are `com.shroudlabs.shroud` (user answer to Q6). The `dev` flavor adds the `.dev` suffix, so both flavors can be installed side by side. Module namespaces are `com.shroudlabs.shroud.<group>.<name>`. `build-logic/convention` has three plugins: `shroud.android.application` (app only), `shroud.android.library`, and `shroud.android.feature` (library + Compose + lifecycle + Koin + coroutines). The flavors (`preview` dimension: `play`, `dev`) are declared in `app/build.gradle.kts`, not in a convention, because only `app` has them. Library modules have no flavors, and dev-only code is wired with `devImplementation`. AGP 9's built-in Kotlin is used, so no module applies `org.jetbrains.kotlin.android`.
+
+**Why.** A Play application id can't change after the first upload, and `shroud-labs` is the GitHub org. An application convention keeps compileSdk, minSdk, Java target and Compose in one place for `app` too, instead of duplicating them in its build file.
+
+**Rejected.** `com.shroud` (a domain nobody on the team owns). Flavors in every library module (they multiply variants and aren't needed when `app` picks implementations through flavor source sets and DI).
