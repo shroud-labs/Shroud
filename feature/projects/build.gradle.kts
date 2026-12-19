@@ -10,7 +10,7 @@ dependencies {
     implementation(projects.core.data)
     implementation(projects.engine.workspace)
     implementation(projects.engine.github)
-    implementation(projects.engine.runtime)
+    implementation(projects.engine.libraries)
     implementation(libs.androidx.activity.compose)
     implementation(libs.kermit)
 

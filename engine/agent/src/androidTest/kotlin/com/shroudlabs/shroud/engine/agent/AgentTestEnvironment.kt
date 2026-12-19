@@ -7,9 +7,11 @@ import com.shroudlabs.shroud.core.data.ProjectStorage
 import com.shroudlabs.shroud.core.data.SecretStore
 import com.shroudlabs.shroud.core.domain.ChangeRequest
 import com.shroudlabs.shroud.core.domain.ChangeRequestId
+import com.shroudlabs.shroud.core.domain.CodeValidator
+import com.shroudlabs.shroud.core.domain.Diagnostic
 import com.shroudlabs.shroud.core.domain.InputMode
 import com.shroudlabs.shroud.core.domain.ProjectId
-import com.shroudlabs.shroud.engine.runtime.InterpretedPreview
+import com.shroudlabs.shroud.core.domain.Severity
 import com.shroudlabs.shroud.engine.workspace.TemplateSpec
 import com.shroudlabs.shroud.engine.workspace.Workspace
 import kotlin.time.Clock
@@ -19,10 +21,15 @@ import kotlinx.coroutines.Dispatchers
 internal object AgentTestEnvironment {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
     val storage = ProjectStorage(context, Dispatchers.IO)
-    // `-e templateRef refs/heads/<branch>` tries a template branch.
-    private val templateRef = InstrumentationRegistry.getArguments().getString("templateRef") ?: TemplateSpec.HelloWorld.ref
-    val workspace = Workspace(storage, TemplateSpec.HelloWorld.copy(ref = templateRef), Dispatchers.IO)
-    val preview = InterpretedPreview(workspace, Dispatchers.IO)
+    val workspace = Workspace(storage, TemplateSpec.HelloWorld, Dispatchers.IO)
+
+    /** Stands in for the compiler (which lives in the app): any Kotlin file calling `Unknown(` is an error. */
+    val validator = CodeValidator { projectId ->
+        storage.checkoutDir(projectId).walkTopDown()
+            .filter { it.isFile && it.extension == "kt" && "Unknown(" in it.readText() }
+            .map { Diagnostic(Severity.Error, "Unresolved reference 'Unknown'.", null) }
+            .toList()
+    }
     val secrets = SecretStore(
         PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("agent-test-secrets") },
         Dispatchers.IO,

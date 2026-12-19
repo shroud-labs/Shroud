@@ -11,8 +11,8 @@ import org.gradle.kotlin.dsl.getByType
 import org.gradle.kotlin.dsl.register
 
 /**
- * Bundles the Shroud platform (`gradle/platform.versions.toml`) for variants that carry
- * engine:compiler: the variant depends on every platform library, and the platform's resolved
+ * Bundles the Shroud platform (`gradle/platform.versions.toml`) into every app variant: the app
+ * depends on every platform library, and the platform's resolved
  * closure becomes the compile jars, so code compiled on the phone links against exactly the
  * versions Shroud runs (S4 gotcha 6). Also packages the kotlinc plugins and the platform manifest.
  */
@@ -29,13 +29,13 @@ class CompilerToolchainConventionPlugin : Plugin<Project> {
         val platform = shroudPlatform
         val platformLibraries = platform.libraryAliases.map { platform.findLibrary(it).get() }
         val platformModules = platformLibraries.map { library -> library.get().module.let { "${it.group}:${it.name}" } }
-        configurations.matching { it.name == "${COMPILER_FLAVOR}Implementation" }.configureEach {
+        configurations.named("implementation") {
             platformLibraries.forEach { dependencies.addLater(it) }
         }
 
         val androidPlatform = "android-${libs.version("compileSdk")}.${libs.version("compileSdkMinor")}"
         val components = extensions.getByType<ApplicationAndroidComponentsExtension>()
-        components.onVariants(components.selector().withFlavor("preview" to COMPILER_FLAVOR)) { variant ->
+        components.onVariants { variant ->
             val runtime = configurations.getByName("${variant.name}RuntimeClasspath")
             fun raw(type: String) = runtime.incoming.artifactView {
                 lenient(true)
@@ -63,8 +63,4 @@ class CompilerToolchainConventionPlugin : Plugin<Project> {
     }
 
     private fun coordinate(id: ModuleComponentIdentifier) = "${id.group}:${id.module}:${id.version}"
-
-    private companion object {
-        const val COMPILER_FLAVOR = "dev"
-    }
 }

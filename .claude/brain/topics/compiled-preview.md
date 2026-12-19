@@ -51,7 +51,7 @@ Sample: 24-line composable with `remember`/`mutableStateOf`, `Column`/`Row`, two
 7. **Packaging:** the compiler needs its java resources (`META-INF/extensions/*.xml`, `kotlin/**/*.kotlin_builtins`). `pickFirsts += "**/*"` kept them in. R8 needs blanket keeps for `org.jetbrains.kotlin.**`, `com.android.tools.r8.**`, `kotlin(x).**` and **all of `androidx.**`** (preview code calls Compose by name).
 8. **Input to the embedded surface** needs `SurfaceView.setZOrderOnTop(true)`. With the default Z order, taps went to the host window and the preview ignored them.
 9. kotlinc runs on a thread with a 64 MB stack. The CLI prints `warning: your JDK doesn't seem to support mapped buffer unmapping…` (harmless; filter it out).
-10. minSdk 30 for the dev flavor (`SurfaceControlViewHost`, `SurfaceView.hostToken`).
+10. minSdk 30 (app-wide since C4) (`SurfaceControlViewHost`, `SurfaceView.hostToken`).
 
 ## Follow-ups (now C1 compiler, C3 preview; plan revised 2026-12-19)
 

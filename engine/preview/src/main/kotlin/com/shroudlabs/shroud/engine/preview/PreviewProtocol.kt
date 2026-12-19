@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.view.SurfaceControlViewHost.SurfacePackage
 import androidx.core.os.BundleCompat
+import com.shroudlabs.shroud.engine.workspace.EntryPoint
 
 /**
  * Bundle encoding of the `:preview` binder calls. Dex goes as file paths (binder transactions are

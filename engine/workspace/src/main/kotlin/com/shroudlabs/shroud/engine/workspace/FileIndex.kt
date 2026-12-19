@@ -7,15 +7,14 @@ data class FileIndex(
     val files: List<IndexedFile>,
     val truncated: Boolean,
 ) {
-    val interpreted: List<IndexedFile> get() = files.filter { it.interpreted }
+    val kotlinSources: List<IndexedFile> get() = files.filter { it.isKotlinSource }
 }
 
 data class IndexedFile(
     val path: String,
     val sizeBytes: Long,
 ) {
-    /** Only `*Content.kt` files are rendered by the interpreter (template contract). */
-    val interpreted: Boolean get() = path.endsWith("Content.kt")
+    val isKotlinSource: Boolean get() = path.endsWith(".kt")
 }
 
 internal object FileIndexer {

@@ -31,9 +31,8 @@ internal object AgentTools {
         ),
         tool(
             VALIDATE,
-            "Check the project the way Shroud will run it: compile errors, the entry point from shroud.yaml and, " +
-                "where CLAUDE.md defines a preview subset, code outside it. Errors come as path:line:column. Call this " +
-                "after editing and fix every error it reports.",
+            "Compile the project the way Shroud will run it on the phone. Errors come as path:line:column. Call " +
+                "this after editing and fix every error it reports.",
         ),
         tool(
             API_SPEC,

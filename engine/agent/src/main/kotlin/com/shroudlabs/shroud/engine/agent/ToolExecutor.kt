@@ -68,12 +68,12 @@ internal class ToolExecutor(
             return Outcome.Output("Shroud ID \"$id\" in ${range.path}:\n" + excerpt(text, range.startLine, range.endLine))
         }
         val marker = "shroudId(\"$id\")"
-        for (file in index().interpreted) {
+        for (file in index().kotlinSources) {
             val text = files.readText(file.path) ?: continue
             val line = text.lineSequence().indexOfFirst { marker in it }
             if (line >= 0) return Outcome.Output("Shroud ID \"$id\" in ${file.path}:\n" + excerpt(text, line + 1, line + 1))
         }
-        return Outcome.Output("The selected element has Shroud ID \"$id\", but no previewed file contains $marker.")
+        return Outcome.Output("The selected element has Shroud ID \"$id\", but no Kotlin file contains $marker.")
     }
 
     private suspend fun apiSpec(path: String): Outcome {

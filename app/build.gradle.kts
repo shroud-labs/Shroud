@@ -14,21 +14,6 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    flavorDimensions += "preview"
-    productFlavors {
-        create("play") {
-            dimension = "preview"
-        }
-        // Sideloaded only; carries engine:compiler and its toolchain assets until C4 removes flavors.
-        create("dev") {
-            dimension = "preview"
-            applicationIdSuffix = ".dev"
-            versionNameSuffix = "-dev"
-            // SurfaceControlViewHost (engine:preview). C4 makes 30 the minSdk of the whole app.
-            minSdk = 30
-        }
-    }
-
     // engine:git enables desugaring for JGit, which requires it in the app too.
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
@@ -47,15 +32,14 @@ dependencies {
     implementation(projects.core.designsystem)
     implementation(projects.core.data)
     implementation(projects.engine.agent)
+    implementation(projects.engine.compiler)
     implementation(projects.engine.git)
     implementation(projects.engine.github)
-    implementation(projects.engine.runtime)
+    implementation(projects.engine.libraries)
+    implementation(projects.engine.preview)
     implementation(projects.engine.voice)
     implementation(projects.engine.workspace)
     implementation(projects.feature.projects)
-    "devImplementation"(projects.engine.compiler)
-    "devImplementation"(projects.engine.libraries)
-    "devImplementation"(projects.engine.preview)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.navigation3.runtime)

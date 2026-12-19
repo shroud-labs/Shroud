@@ -31,13 +31,13 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       # Unqualified task names run in every module that has them:
-      # lintDebug covers all Android library modules, lintPlayDebug/lintDevDebug the app.
+      # lintDebug covers the app and every Android library module.
       # Lint fails the build on errors only; warnings are reported.
-      - name: Assemble both flavors
-        run: ./gradlew assemblePlayDebug assembleDevDebug --stacktrace
+      - name: Assemble
+        run: ./gradlew assembleDebug --stacktrace
 
       - name: Lint
-        run: ./gradlew lintDebug lintPlayDebug lintDevDebug --stacktrace
+        run: ./gradlew lintDebug --stacktrace
 
       - name: Upload lint reports
         if: always()

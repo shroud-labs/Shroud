@@ -6,6 +6,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shroudlabs.shroud.core.data.ConnectivityMonitor
+import com.shroudlabs.shroud.engine.libraries.Blocker
 import com.shroudlabs.shroud.feature.projects.R
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,22 +94,34 @@ class ImportProjectViewModel(
 
 private fun ImportOutcome.Checked.toReport(): ImportProjectUiState.Report {
     val shape = report.shape
+    val blockers = report.blockers
     return ImportProjectUiState.Report(
         repoFullName = project.repo.fullName,
         isSupported = report.isSupported,
-        percent = report.coverage.percent,
-        composables = report.coverage.composables,
-        previewable = report.coverage.previewable,
-        partial = report.partial,
+        canRun = report.canRun,
         checks = listOf(
             ReportCheck(R.string.import_check_kmp, shape.isKotlinMultiplatform),
             ReportCheck(R.string.import_check_compose, shape.usesComposeMultiplatform),
             ReportCheck(R.string.import_check_android, shape.targetsAndroid),
             ReportCheck(R.string.import_check_ios, shape.targetsIos),
-            ReportCheck(R.string.import_check_config, shape.hasShroudConfig),
+            ReportCheck(R.string.import_check_entry, report.entryFound),
+            ReportCheck(
+                R.string.import_check_libraries,
+                blockers.none { it is Blocker.NewerLibraries || it is Blocker.NeedsDownload },
+            ),
         ),
-        needsSetup = report.isSupported && !shape.hasShroudConfig,
+        problems = if (report.isSupported) blockers.map { it.toProblem() } else emptyList(),
     )
+}
+
+private fun Blocker.toProblem(): ReportProblem = when (this) {
+    Blocker.NoEntry -> ReportProblem(R.string.import_problem_no_entry)
+    Blocker.KoinStartedOutsideApp -> ReportProblem(R.string.import_problem_koin)
+    is Blocker.NewerKotlin -> ReportProblem(R.string.import_problem_newer_kotlin, listOf(requested, platform))
+    is Blocker.NewerLibraries -> ReportProblem(R.string.import_problem_newer_libraries, listOf(libraries.joinToString()))
+    Blocker.AnnotationProcessing -> ReportProblem(R.string.import_problem_annotation_processing)
+    Blocker.NativeCode -> ReportProblem(R.string.import_problem_native_code)
+    is Blocker.NeedsDownload -> ReportProblem(R.string.import_problem_needs_download, listOf(libraries.joinToString()))
 }
 
 private val ImportStep.label: Int

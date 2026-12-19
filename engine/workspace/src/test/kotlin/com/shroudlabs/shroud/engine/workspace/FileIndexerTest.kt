@@ -16,7 +16,7 @@ class FileIndexerTest {
             }
             val index = FileIndexer.index(root)
             assertEquals(listOf("a/App.kt", "b/HomeContent.kt", "shroud.yaml"), index.files.map { it.path })
-            assertEquals(listOf("b/HomeContent.kt"), index.interpreted.map { it.path })
+            assertEquals(listOf("a/App.kt", "b/HomeContent.kt"), index.kotlinSources.map { it.path })
             assertEquals(5L, index.files.first().sizeBytes)
             assertFalse(index.truncated)
         } finally {

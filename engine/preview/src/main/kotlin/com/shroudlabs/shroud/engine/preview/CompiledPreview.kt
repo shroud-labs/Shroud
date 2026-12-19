@@ -13,14 +13,14 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import co.touchlab.kermit.Logger
 import com.shroudlabs.shroud.core.data.ProjectStorage
-import com.shroudlabs.shroud.core.domain.CodeValidator
-import com.shroudlabs.shroud.core.domain.Diagnostic
 import com.shroudlabs.shroud.core.domain.FailureReason
 import com.shroudlabs.shroud.core.domain.PreviewEngine
 import com.shroudlabs.shroud.core.domain.PreviewLoadResult
 import com.shroudlabs.shroud.core.domain.ProjectId
 import com.shroudlabs.shroud.engine.compiler.CompileOutcome
 import com.shroudlabs.shroud.engine.compiler.CompilerClient
+import com.shroudlabs.shroud.engine.workspace.EntryFinder
+import com.shroudlabs.shroud.engine.workspace.EntryResult
 import java.io.File
 import java.io.IOException
 import kotlin.time.Duration
@@ -59,7 +59,7 @@ sealed interface PreviewStatus {
 }
 
 /**
- * Dev-flavor [PreviewEngine]: compiles in `:compiler`, runs the app's entry composable in the
+ * The [PreviewEngine]: compiles in `:compiler`, runs the app's entry composable in the
  * `:preview` process and embeds it in the attached [SurfaceView]. A crash (uncaught handler +
  * binder death) or a hang (missed heartbeats) becomes [runtimeFailures] and [PreviewStatus.Stopped];
  * Shroud's own process is never affected. All state lives on the main thread.
@@ -68,7 +68,6 @@ class CompiledPreview(
     private val context: Context,
     private val storage: ProjectStorage,
     private val compiler: CompilerClient,
-    private val validator: CodeValidator,
     private val ioDispatcher: CoroutineDispatcher,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
     private val hangTimeout: Duration = 5.seconds,
@@ -112,8 +111,6 @@ class CompiledPreview(
     private var selectMode = false
     private var processUsed = false
     private var recycling: CompletableDeferred<Unit>? = null
-
-    override suspend fun validate(projectId: ProjectId): List<Diagnostic> = validator.validate(projectId)
 
     override suspend fun load(projectId: ProjectId): PreviewLoadResult {
         val dex = when (val outcome = compiler.compile(projectId)) {

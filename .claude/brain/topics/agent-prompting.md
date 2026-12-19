@@ -39,12 +39,14 @@ No run needed a fix attempt. Cache reads ≈5.1k tokens from the first turn on; 
 
 ## Running the real scenarios
 
-Pipe the key into the test APK (never via `-e` args, which reach logcat):
+Since C4 the scenarios live in `app/src/androidTest` and run through the app's Koin graph (validated by the on-device compiler). Pipe the key into the app (never via `-e` args, which reach logcat):
 
 ```
-./gradlew :engine:agent:installDebugAndroidTest
-adb shell "run-as com.shroudlabs.shroud.engine.agent.test sh -c 'mkdir -p files && cat > files/anthropic_key'" < ~/.config/shroud/anthropic_key
-adb shell am instrument -w [-e templateRef refs/heads/<branch>] -e class com.shroudlabs.shroud.engine.agent.AgentScenarioTest[#name] com.shroudlabs.shroud.engine.agent.test/androidx.test.runner.AndroidJUnitRunner
+./gradlew :app:installDebug :app:installDebugAndroidTest
+adb shell "run-as com.shroudlabs.shroud sh -c 'mkdir -p files && cat > files/anthropic_key'" < ~/.config/shroud/anthropic_key
+adb shell am instrument -w -e class com.shroudlabs.shroud.AgentScenarioTest[#name] com.shroudlabs.shroud.test/androidx.test.runner.AndroidJUnitRunner
 ```
+
+`engine:agent`'s own `AgentLoopDeviceTest` uses a scripted model and a scripted `CodeValidator` (`Unknown(` = error).
 
 The test deletes the file on first read. All 7 cost roughly $1–2.

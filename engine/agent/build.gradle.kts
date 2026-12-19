@@ -17,6 +17,5 @@ dependencies {
 
     testImplementation(libs.kotlinx.coroutines.test)
 
-    androidTestImplementation(projects.engine.runtime)
     androidTestImplementation(libs.kotlinx.coroutines.test)
 }

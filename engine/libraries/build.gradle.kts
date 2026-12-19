@@ -10,4 +10,7 @@ android {
 dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.koin.android)
+    implementation(libs.kotlinx.coroutines.core)
+    api(projects.core.domain)
+    api(projects.engine.workspace)
 }

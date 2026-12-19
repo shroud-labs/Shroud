@@ -27,8 +27,8 @@ Source of truth: `docs/EXECUTION_PLAN.md`. Memory: `.claude/brain/`.
 Run what applies and check the task's acceptance criteria one by one:
 
 ```bash
-./gradlew :app:assemblePlayDebug :app:assembleDevDebug
-./gradlew :app:installDevDebug
+./gradlew :app:assembleDebug        # :app:assembleRelease alone when R8/release matters (~3 min)
+./gradlew :app:installDebug
 adb shell am start -n <applicationId>/.MainActivity
 adb exec-out screencap -p > <scratchpad>/screen.png
 adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml <scratchpad>/

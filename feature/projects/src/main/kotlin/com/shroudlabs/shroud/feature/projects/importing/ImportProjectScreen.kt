@@ -159,27 +159,28 @@ private fun ReportView(
             color = ShroudTheme.colors.onSurfaceVariant,
         )
         Text(
-            text = if (state.isSupported) {
-                stringResource(R.string.import_report_coverage, state.percent)
-            } else {
-                stringResource(R.string.import_report_unsupported)
-            },
+            text = stringResource(
+                when {
+                    !state.isSupported -> R.string.import_report_unsupported
+                    state.canRun -> R.string.import_report_can_run
+                    else -> R.string.import_report_blocked
+                },
+            ),
             style = ShroudTheme.typography.headlineSmall,
             modifier = Modifier.semantics {
                 heading()
                 liveRegion = LiveRegionMode.Polite
             },
         )
-        val details = buildList {
-            when {
-                !state.isSupported -> add(stringResource(R.string.import_report_unsupported_body))
-                state.composables == 0 -> add(stringResource(R.string.import_report_no_screens))
-                else -> add(stringResource(R.string.import_report_screens, state.previewable, state.composables))
-            }
-            if (state.needsSetup) add(stringResource(R.string.import_report_needs_setup))
-            if (state.partial) add(stringResource(R.string.import_report_partial))
+        if (!state.isSupported) {
+            Text(text = stringResource(R.string.import_report_unsupported_body), style = ShroudTheme.typography.bodyLarge)
         }
-        details.forEach { Text(text = it, style = ShroudTheme.typography.bodyLarge) }
+        state.problems.forEach { problem ->
+            Text(
+                text = stringResource(problem.text, *problem.args.toTypedArray()),
+                style = ShroudTheme.typography.bodyLarge,
+            )
+        }
         Card(modifier = Modifier.fillMaxWidth()) {
             state.checks.forEachIndexed { index, check ->
                 if (index > 0) HorizontalDivider()
@@ -237,18 +238,16 @@ private val previewContract = object : ImportProjectContract {
 private val sampleReport = ImportProjectUiState.Report(
     repoFullName = "someone/kmp-weather",
     isSupported = true,
-    percent = 70,
-    composables = 20,
-    previewable = 14,
-    partial = false,
+    canRun = true,
     checks = listOf(
         ReportCheck(R.string.import_check_kmp, true),
         ReportCheck(R.string.import_check_compose, true),
         ReportCheck(R.string.import_check_android, true),
         ReportCheck(R.string.import_check_ios, true),
-        ReportCheck(R.string.import_check_config, false),
+        ReportCheck(R.string.import_check_entry, true),
+        ReportCheck(R.string.import_check_libraries, true),
     ),
-    needsSetup = true,
+    problems = emptyList(),
 )
 
 @ThemePreviews
@@ -275,14 +274,33 @@ private fun ImportReportPreview() {
 }
 
 @ThemePreviews
+@FontScalePreview
+@Composable
+private fun ImportBlockedPreview() {
+    ShroudPreview {
+        ImportProjectScreen(
+            uiState = sampleReport.copy(
+                canRun = false,
+                checks = sampleReport.checks.map { if (it.label == R.string.import_check_libraries) it.copy(passed = false) else it },
+                problems = listOf(
+                    ReportProblem(R.string.import_problem_koin),
+                    ReportProblem(R.string.import_problem_needs_download, listOf("okio, coil-compose")),
+                ),
+            ),
+            contract = previewContract,
+        )
+    }
+}
+
+@ThemePreviews
 @Composable
 private fun ImportUnsupportedPreview() {
     ShroudPreview {
         ImportProjectScreen(
             uiState = sampleReport.copy(
                 isSupported = false,
+                canRun = false,
                 checks = sampleReport.checks.map { it.copy(passed = false) },
-                needsSetup = false,
             ),
             contract = previewContract,
         )

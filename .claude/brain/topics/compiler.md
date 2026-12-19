@@ -19,7 +19,7 @@ Protocol (`CompileProtocol`): Bundles; dex comes back as **file paths** (binder 
 
 ## Toolchain assets (build-logic `shroud.android.compiler.toolchain`)
 
-- Applied by `app`; runs only for the `dev` flavor (C4: all variants). Task `copy<Variant>CompilerToolchain` → generated assets `toolchain/{android.jar, plugins/*.jar, cp/*.jar, platform.json}`, plus `packaging.resources.pickFirsts("**/*")` for that variant.
+- Applied by `app`; runs for every variant (flavors removed in C4). Task `copy<Variant>CompilerToolchain` → generated assets `toolchain/{android.jar, plugins/*.jar, cp/*.jar, platform.json}`, plus `packaging.resources.pickFirsts("**/*")` for that variant.
 - Since C2 the classpath is the resolved closure of the platform catalog only, stripped; details, sizes and the R8 keep guard in `topics/libraries.md`.
 - **Gotcha:** AGP's `android-classes-jar` transform on the runtime classpath strips `META-INF/*.kotlin_module`, so kotlinc can't resolve top-level functions (`Column`, `dp`, `viewModelOf`: "Unresolved reference") while classes still resolve. The task takes raw `aar`/`jar` artifacts (lenient views) and extracts `classes.jar` itself.
 - Engine R8 keeps live in `engine/compiler/consumer-rules.pro` (S4 set + one line per platform package; the toolchain task fails when a platform package is missing). Dev R8 release builds since C2 (static check only: platform classes present by name).
@@ -40,16 +40,16 @@ Protocol (`CompileProtocol`): Bundles; dex comes back as **file paths** (binder 
 | Unchanged project (cache hit) | 1–6 |
 | Type error compile | 880–915 |
 | Dex size of the template | 43 KB |
-| Dev debug APK | 124 MB (play debug 37 MB) |
+| Debug APK | 124 MB (before C4: play debug 37 MB) |
 
 ## Tests
 
 - Host JVM (`:engine:compiler:testDebugUnitTest`, JDK 21 ok): layout parsing, real kotlinc + D8 on a two-module expect/actual fixture against the SDK `android.jar` (`local.properties` `sdk.dir`), cache reuse, type error location, missing `actual`.
-- Device (`app/src/androidTestDev/.../CompilerDeviceTest`, uses the dev app's Koin graph, needs network):
+- Device (`app/src/androidTest/.../CompilerDeviceTest`, uses the app's Koin graph, needs network):
   ```
-  ./gradlew :app:installDevDebug :app:installDevDebugAndroidTest
-  adb shell "run-as com.shroudlabs.shroud.dev sh -c 'mkdir -p files && cat > files/anthropic_key'" < ~/.config/shroud/anthropic_key   # only for the agent test
-  adb shell am instrument -w -e class com.shroudlabs.shroud.CompilerDeviceTest com.shroudlabs.shroud.dev.test/androidx.test.runner.AndroidJUnitRunner
+  ./gradlew :app:installDebug :app:installDebugAndroidTest
+  adb shell "run-as com.shroudlabs.shroud sh -c 'mkdir -p files && cat > files/anthropic_key'" < ~/.config/shroud/anthropic_key   # only for the agent test
+  adb shell am instrument -w -e class com.shroudlabs.shroud.CompilerDeviceTest com.shroudlabs.shroud.test/androidx.test.runner.AndroidJUnitRunner
   ```
   The agent test restores any previous key in the app's SecretStore afterwards.
 

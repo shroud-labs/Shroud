@@ -182,10 +182,11 @@ Goal: the wrapped app, compiled on the phone, runs embedded in Shroud, and a bro
 - **Docs:** ARCHITECTURE §1b-B, §3. Skills: `edge-to-edge`, `jetpack-compose-performance`.
 - **Result:** `engine:preview` (`CompiledPreview`, `:preview` `PreviewService`, `EntryFinder`, last-good dex snapshots, per-project `Context`, semantics hit test) plus a dev-only Preview lab (`brain/topics/preview.md`). Emulator `PreviewDeviceTest` 4/4: the template plus a counter (test fixture; the template has no counter) runs embedded and counts. Composition, `onClick` and coroutine throws give `PreviewCrashed` with the stack trace, the infinite loop gives `PreviewHung`, Shroud's pid is unchanged and restart runs the last good build in a fresh process. Select mode returns `home/title`, `home/add` and the nearest ancestor `home/root`. The C2 sample (Koin, Nav3, Ktor, ViewModel) runs too. Template PR #7: Koin starts in `App()`, `shroudId` sets a semantics property. Each build runs in a fresh process. Not verified: physical device, R8 release build.
 
-### C4 Remove interpreter and flavors: TODO
+### C4 Remove interpreter and flavors: DONE
 - **Deps:** C1, C3.
 - **Do:** delete `engine:runtime` (interpreter, subset checker, `InterpretedPreview`), the `play`/`dev` flavors and the Play-only parts. Dev-only screens and the `dev_secrets` importer move to the `debug` build type. minSdk 30. Rewrite the compatibility report: KMP / CMP / Android / iOS, entry composable found, every library in the platform or resolvable (resolution itself lands in C5; until then "needs download"), platform new enough, no KSP/kapt/native. Update the skills' build commands (`shroud-next-task`, `shroud-architecture`), `CLAUDE.md` and the CI workflow.
 - **Accept:** `./gradlew :app:assembleDebug :app:assembleRelease` builds with no flavors. Tests and lint pass. The import report for the template says "Shroud can run this app".
+- **Result:** `engine:runtime`, flavors and `AppFlavor` gone; debug-only parts in `app/src/debug`; minSdk 30. New import check in `engine:libraries` (catalog + build files as text, platform match, entry, blockers incl. Koin outside the composable). Debug + release (R8) build, unit tests and lint pass. On the emulator the template report says "Shroud can run this app" after template PR #8 (re-landed #7 on `main`). Not verified: device test suites after the move, physical device.
 
 ### C5 Downloaded libraries: TODO
 - **Deps:** C2, C4.

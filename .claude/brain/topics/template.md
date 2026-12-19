@@ -18,17 +18,16 @@ Created by T1 (2026-12-19). Facts about the Hello World template that every gene
 
 - `gradle/libs.versions.toml` `[versions]`/`[libraries]` mirror Shroud's `gradle/platform.versions.toml` (C2, template PR #6). Change both together (`topics/libraries.md`).
 
-- Only `*Content.kt` files are interpreted. `shroud.yaml` names the preview file and a **parameterless** entry (`HomePreview`).
-- `subset: 0` = what the S2 interpreter supports (listed in the template's `CLAUDE.md`). Bump it together with E4's interpreter, and update the template's `CLAUDE.md` subset list at the same time.
-- `Modifier.shroudId("screen/name")` sets a semantics property named `ShroudId` (template PR #7); the interpreter reads the call, the compiled preview hit-tests the property (`topics/preview.md`).
-- `App()` starts Koin itself (`KoinApplication(configuration = …)`, PR #7): Shroud runs `App()` embedded, detected from `MainActivity`'s `setContent { App() }`. No `Application` class.
+- The interpreter is gone (C4). `shroud.yaml` still carries the interpreter-era `subset`/`preview` keys because `ShroudConfig` requires them; a v2 with a top-level `entry:` is a follow-up. The template's `CLAUDE.md` subset text is likewise stale.
+- `Modifier.shroudId("screen/name")` sets a semantics property named `ShroudId`; the compiled preview hit-tests it (`topics/preview.md`).
+- `App()` starts Koin itself (`KoinApplication(configuration = …)`): Shroud runs `App()` embedded, detected from `MainActivity`'s `setContent { App() }`. No `Application` class; a `startKoin` in `commonMain`/`androidMain` is a C4 import blocker.
+- **Stacked-PR trap:** PR #7 was merged into its base `platform/c2` after #6 was squash-merged into `main`, so it never reached `main`; PR #8 re-landed it (2026-12-19). Retarget stacked PRs to `main` before merging.
 - Empty `HomeContract` on purpose: unlike Shroud's own screens (F5 decision), the template keeps the slot so the agent always extends an existing pattern.
 
 ## Build commands
 
 - Android: `./gradlew :androidApp:assembleDebug` (launch: `adb shell am start -n com.shroudlabs.hello/.MainActivity`).
 - iOS Kotlin compile without Xcode: `./gradlew :composeApp:compileKotlinIosSimulatorArm64`. Linking needs Xcode.
-- Interpreter check: install `spikes/s2` `hand` debug, copy the file into its `files/` with `run-as`, then `am start ... --es file HomeContent.kt --es entry HomePreview`.
 
 ## CI (T2)
 

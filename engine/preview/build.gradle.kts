@@ -8,17 +8,13 @@ android {
     buildFeatures {
         aidl = true
     }
-
-    // SurfaceControlViewHost. The dev flavor (the only consumer until C4) is minSdk 30 too.
-    defaultConfig {
-        minSdk = 30
-    }
 }
 
 dependencies {
     api(projects.core.domain)
     implementation(projects.core.data)
     implementation(projects.engine.compiler)
+    implementation(projects.engine.workspace)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.koin.android)

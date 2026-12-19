@@ -1,6 +1,6 @@
 package com.shroudlabs.shroud.core.domain
 
-/** The agent's `validate` gate: the interpreter (play) or the on-device compiler (dev). */
+/** The agent's `validate` gate: the on-device compiler. Kept apart from [PreviewEngine] so the agent never runs the app. */
 fun interface CodeValidator {
     /** Throws [ValidatorUnavailableException] when the check itself could not run. */
     suspend fun validate(projectId: ProjectId): List<Diagnostic>

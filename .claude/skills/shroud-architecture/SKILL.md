@@ -1,26 +1,25 @@
 ---
 name: shroud-architecture
-description: Architecture and code-style rules for the Shroud Android app (adapted from Nivali). Use whenever creating or changing a screen, ViewModel, UiState, UiEvent, Contract, Route, Koin module, Navigation 3 key, Gradle module, engine (workspace, agent, runtime, compiler, git, github, voice), PipelineState, or when reviewing code or preparing a commit in this repo.
+description: Architecture and code-style rules for the Shroud Android app (adapted from Nivali). Use whenever creating or changing a screen, ViewModel, UiState, UiEvent, Contract, Route, Koin module, Navigation 3 key, Gradle module, engine (workspace, agent, compiler, libraries, preview, git, github, voice), PipelineState, or when reviewing code or preparing a commit in this repo.
 ---
 
 # Shroud architecture
 
-Android-only app: Kotlin, Jetpack Compose, androidx ViewModel, Navigation 3, Koin, DataStore, Kermit. Product flavors `play` (interpreted preview) and `dev` (may add compiled preview). Design reasons are in `docs/ARCHITECTURE.md`.
+Android-only app: Kotlin, Jetpack Compose, androidx ViewModel, Navigation 3, Koin, DataStore, Kermit. No product flavors: one APK with the on-device compiler and preview; dev-only screens and the dev secrets importer live in the `debug` source set (minSdk 30). Design reasons are in `docs/ARCHITECTURE.md`.
 
 ## Modules
 
 ```
-app/                 Application (starts Koin once per process), MainActivity, Nav3 back stack, flavor DI
+app/                 Application (starts Koin once per process), MainActivity, Nav3 back stack, debug/release BuildTypeModule
 core/designsystem/   theme, tokens, components, ObserveAsEvents, ShroudPreview (UI only)
 core/domain/         pure Kotlin: Project, ChangeRequest, ChangeSet, PipelineState, BuildRun,
                      interfaces CodeAgent, PreviewEngine, GitRepository
 core/data/           DataStore repositories, SecretStore (Keystore), ConnectivityMonitor
-engine/workspace/    checkouts, file index, shroud.yaml, template bootstrap
+engine/workspace/    checkouts, file index, shroud.yaml, entry finder, template bootstrap
 engine/agent/        AnthropicCodeAgent (now), BackendCodeAgent (later)
-engine/runtime/      Kotlin/Compose subset interpreter, error boundaries, node->source map
-engine/compiler/     dev flavor only (until C4): kotlinc + D8 in the :compiler process, CodeValidator
-engine/libraries/    platform manifest (gradle/platform.versions.toml closure), later Maven downloads (C5)
-engine/preview/      dev flavor only (until C4): runs the compiled entry composable in :preview, embedded via SurfaceControlViewHost
+engine/compiler/     kotlinc + D8 in the :compiler process, CodeValidator
+engine/libraries/    platform manifest (gradle/platform.versions.toml closure), import compatibility check, later Maven downloads (C5)
+engine/preview/      runs the compiled entry composable in :preview, embedded via SurfaceControlViewHost
 engine/git/          JGit operations + secret scan
 engine/github/       device flow, PRs, Actions
 engine/voice/        speech recognition
@@ -30,9 +29,8 @@ build-logic/         convention plugins shroud.android.library, shroud.android.f
 
 Rules:
 - `feature:*` depends on `core:*` and `engine:*`, never on another feature.
-- `engine:*` depends on `core:domain` (+ `core:data` when needed), never on Compose UI. The exception is `engine:runtime`, which renders Compose by design.
+- `engine:*` depends on `core:domain` (+ `core:data` when needed), never on Compose UI. The exception is `engine:preview`, which hosts the compiled app's Compose UI in `:preview`.
 - `core:domain` has no Android dependency. `core:designsystem` has no data code. `core:data` has no UI.
-- `engine:compiler` is wired only into the `dev` flavor. The `play` APK must not contain it.
 - A new module applies one convention plugin; its build file stays short.
 
 ## Screen pattern (unchanged from Nivali)
@@ -58,7 +56,7 @@ Every screen `Foo` has `FooContract`, `FooUiState`, `FooUiEvent`, `FooViewModel`
 
 ## Isolation rules (non-negotiable)
 
-- Interpreted code never runs outside the runtime's guards: per-node try/catch in the evaluator, a guarded dispatcher + `CoroutineExceptionHandler` for lambdas and effects, and an execution budget.
+- kotlinc and D8 run only in the `:compiler` process; a crash or timeout there becomes `Failed` and the process is restarted.
 - Compiled preview code runs only in the separate `:preview` process (not `isolatedProcess`, which can't create Views; see S4). Dex is loaded from memory, never from a writable file.
 - Every new build gets a fresh `:preview` process (static state of the old class loader leaks otherwise), and `:preview`'s crash handler kills its own process. Rules and gotchas: `brain/topics/preview.md`.
 - Regexes that run on the device: escape `}` (ART's ICU regex rejects it where the JVM accepts it).
@@ -67,7 +65,7 @@ Every screen `Foo` has `FooContract`, `FooUiState`, `FooUiEvent`, `FooViewModel`
 
 ## Dependency injection (Koin)
 
-Each module exposes one `val fooModule = module { … }`; `app` assembles them, with flavor-specific modules for `PreviewEngine` and token sources. Constructor injection only; no `KoinComponent` inside classes.
+Each module exposes one `val fooModule = module { … }`; `app` assembles them, plus `buildTypeModule` (debug: Preview Lab, dev secrets importer; release: empty). Constructor injection only; no `KoinComponent` inside classes.
 
 ## Navigation 3
 
@@ -77,6 +75,6 @@ Each module exposes one `val fooModule = module { … }`; `app` assembles them, 
 
 - Idiomatic Kotlin; names carry intent. Comments only explain a non-obvious *why*.
 - No narrating or banner comments, no KDoc on self-explanatory members, no emoji.
-- No speculative abstraction: an interface needs a second implementation or a flavor/process boundary.
+- No speculative abstraction: an interface needs a second implementation or a process boundary.
 - Files under ~400 lines, functions under ~60. No TODO without a task ID from `EXECUTION_PLAN.md`.
 - Trailing commas on multi-line parameter lists. `modifier: Modifier = Modifier` is the first optional parameter of every composable.

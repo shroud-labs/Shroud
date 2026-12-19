@@ -13,8 +13,8 @@ import com.shroudlabs.shroud.engine.github.GitHubError
 import com.shroudlabs.shroud.engine.github.GitHubRepoLink
 import com.shroudlabs.shroud.engine.github.GitHubRepos
 import com.shroudlabs.shroud.engine.github.GitHubResult
-import com.shroudlabs.shroud.engine.runtime.CompatibilityChecker
-import com.shroudlabs.shroud.engine.runtime.CompatibilityReport
+import com.shroudlabs.shroud.engine.libraries.CompatibilityChecker
+import com.shroudlabs.shroud.engine.libraries.CompatibilityReport
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlinx.coroutines.flow.first

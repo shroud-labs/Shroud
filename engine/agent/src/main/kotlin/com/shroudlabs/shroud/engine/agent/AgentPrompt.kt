@@ -16,7 +16,7 @@ internal object AgentPrompt {
         opens a pull request whose CI must pass.
 
         How to work:
-        - Follow the project's CLAUDE.md below. Its architecture rules and its preview subset are binding.
+        - Follow the project's CLAUDE.md below. Its architecture rules are binding.
         - The person can't read code and won't answer technical questions, so make reasonable product decisions
           yourself (wording, placement, spacing) and keep them consistent with what is already on screen.
         - Make the smallest change that does what was asked. Don't refactor, rename Shroud IDs, change versions,

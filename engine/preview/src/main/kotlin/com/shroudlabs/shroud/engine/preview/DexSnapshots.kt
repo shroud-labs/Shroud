@@ -1,5 +1,6 @@
 package com.shroudlabs.shroud.engine.preview
 
+import com.shroudlabs.shroud.engine.workspace.EntryPoint
 import java.io.File
 import java.io.IOException
 

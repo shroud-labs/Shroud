@@ -10,9 +10,9 @@ import com.shroudlabs.shroud.core.domain.FailureReason
 import com.shroudlabs.shroud.core.domain.FileChange
 import com.shroudlabs.shroud.core.domain.FileChangeKind
 import com.shroudlabs.shroud.core.domain.ProjectId
-import com.shroudlabs.shroud.engine.agent.AgentTestEnvironment.preview
 import com.shroudlabs.shroud.engine.agent.AgentTestEnvironment.secrets
 import com.shroudlabs.shroud.engine.agent.AgentTestEnvironment.storage
+import com.shroudlabs.shroud.engine.agent.AgentTestEnvironment.validator
 import com.shroudlabs.shroud.engine.agent.AgentTestEnvironment.workspace
 import java.io.File
 import kotlin.test.AfterTest
@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.runner.RunWith
 
-/** The loop against a scripted model: real checkout, real interpreter validation, no network. */
+/** The loop against a scripted model: real checkout, scripted validation, no network. */
 @RunWith(AndroidJUnit4::class)
 class AgentLoopDeviceTest {
     private val id = ProjectId("e5-loop-test")
@@ -39,8 +39,7 @@ class AgentLoopDeviceTest {
         fun write(path: String, text: String) = File(root, path).apply { parentFile?.mkdirs() }.writeText(text)
         write("settings.gradle.kts", "rootProject.name = \"Demo\"\n")
         write("gradlew", "#!/bin/sh\n")
-        write("CLAUDE.md", "# Demo\nKeep previewed files inside the subset.\n")
-        write("shroud.yaml", "version: 1\nsubset: 1\npreview:\n  file: $contentPath\n  entry: HomePreview\n")
+        write("CLAUDE.md", "# Demo\nKeep screens stateless.\n")
         write(
             contentPath,
             """
@@ -67,7 +66,7 @@ class AgentLoopDeviceTest {
     }
 
     private fun agent(vararg turns: String) = AnthropicCodeAgent(
-        workspace, preview, secrets,
+        workspace, validator, secrets,
         gateway = ScriptedGateway(turns.toList()),
         ioDispatcher = Dispatchers.IO,
     )
@@ -114,7 +113,7 @@ class AgentLoopDeviceTest {
         assertEquals("A button now sits under the title.", completed.changeSet.summary)
         assertEquals("Add button under title", completed.changeSet.commitMessage)
         assertEquals(listOf(change), completed.changeSet.files)
-        assertTrue(preview.validate(id).isEmpty())
+        assertTrue(validator.validate(id).isEmpty())
         assertEquals(3, sent.size)
         assertTrue(toolResultIds(sent[1]).contains("t1"))
     }

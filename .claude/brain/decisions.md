@@ -288,3 +288,15 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 - **`PreviewLoadResult.Failed(reason)`** added for compiled code that can't run (compiler broke, no entry, crash/hang on start).
 
 **Rejected.** Running `Application.onCreate` of the app in `:preview` (needs the app module's `R`/`BuildConfig`/manifest). `testTag("shroud:…")` for IDs (collides with apps' own test tags). Reusing one process with a new class loader per build (static state leaks). Removing the SurfaceView while the crash card shows (the re-added view never got a surface on API 37).
+
+## 2026-12-19: C4 remove interpreter and flavors
+
+**Decision.**
+- **No product flavors, no debug `applicationIdSuffix`.** Debug-only code lives in `app/src/debug`; `buildTypeModule` exists in both debug and release source sets so `ShroudApplication` stays build-type agnostic.
+- **The import check lives in `engine:libraries`** (it needs `PlatformManifest`); `EntryFinder` moved to `engine:workspace` so both the checker and the preview use it without a libraries → preview dependency.
+- **Build files are read as text**, never by running Gradle. Test, debug-only and non-Android source sets/configurations and BOMs are ignored.
+- **A supported app with blockers can still be added** (Add is gated by KMP + CMP + Android, as before); blockers explain why it can't run yet.
+- **Agent real-API scenarios run in `app` androidTest** through the Koin graph (compiler validation); `engine:agent`'s loop test uses a scripted validator.
+- **`AppFlavor` deleted** (no consumers).
+
+**Rejected.** Keeping `PlatformManifestSource.load()` nullable (every build has the asset now). Parsing Gradle files with a real Kotlin script parser (heavy; the regex reader covers catalogs, string notation and CMP accessors).

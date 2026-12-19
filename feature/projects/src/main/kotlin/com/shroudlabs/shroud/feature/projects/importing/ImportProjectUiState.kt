@@ -17,18 +17,21 @@ sealed interface ImportProjectUiState {
     data class Report(
         val repoFullName: String,
         val isSupported: Boolean,
-        val percent: Int,
-        val composables: Int,
-        val previewable: Int,
-        val partial: Boolean,
+        val canRun: Boolean,
         val checks: List<ReportCheck>,
-        val needsSetup: Boolean,
+        /** Why Shroud can't run a supported app yet, one sentence each. */
+        val problems: List<ReportProblem>,
     ) : ImportProjectUiState
 }
 
 data class ReportCheck(
     @param:StringRes val label: Int,
     val passed: Boolean,
+)
+
+data class ReportProblem(
+    @param:StringRes val text: Int,
+    val args: List<String> = emptyList(),
 )
 
 interface ImportProjectContract {

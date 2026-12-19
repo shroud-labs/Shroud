@@ -1,15 +1,14 @@
 package com.shroudlabs.shroud
 
-import android.app.ActivityManager
 import android.app.Application
-import android.os.Build
-import android.os.Process
 import com.shroudlabs.shroud.core.data.dataModule
-import com.shroudlabs.shroud.di.flavorModule
+import com.shroudlabs.shroud.di.buildTypeModule
 import com.shroudlabs.shroud.engine.agent.agentModule
+import com.shroudlabs.shroud.engine.compiler.compilerModule
 import com.shroudlabs.shroud.engine.git.gitModule
 import com.shroudlabs.shroud.engine.github.githubModule
-import com.shroudlabs.shroud.engine.runtime.runtimeModule
+import com.shroudlabs.shroud.engine.libraries.librariesModule
+import com.shroudlabs.shroud.engine.preview.previewModule
 import com.shroudlabs.shroud.engine.voice.voiceModule
 import com.shroudlabs.shroud.engine.workspace.workspaceModule
 import com.shroudlabs.shroud.feature.projects.projectsModule
@@ -20,20 +19,22 @@ class ShroudApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         // :compiler and :preview run wrapped-app tooling and code: no Koin, secrets or networking there.
-        if (!isMainProcess()) return
+        if (getProcessName() != packageName) return
         startKoin {
             androidContext(this@ShroudApplication)
-            modules(dataModule, workspaceModule, gitModule, githubModule, runtimeModule, agentModule, voiceModule, flavorModule, projectsModule)
+            modules(
+                dataModule,
+                workspaceModule,
+                gitModule,
+                githubModule,
+                compilerModule,
+                librariesModule,
+                previewModule,
+                agentModule,
+                voiceModule,
+                projectsModule,
+                buildTypeModule,
+            )
         }
-    }
-
-    private fun isMainProcess(): Boolean {
-        val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            getProcessName()
-        } else {
-            getSystemService(ActivityManager::class.java).runningAppProcesses
-                ?.firstOrNull { it.pid == Process.myPid() }?.processName
-        }
-        return name == null || name == packageName
     }
 }

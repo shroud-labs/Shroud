@@ -41,7 +41,7 @@ class TemplateBootstrapDeviceTest {
         val config = assertIs<ConfigResult.Valid>(workspace.config(id)).config
         assertEquals("composeApp/src/commonMain/kotlin/cz/example/appka/home/HomeContent.kt", config.preview.file)
         val index = workspace.index(id)
-        assertTrue(index.interpreted.any { it.path == config.preview.file })
+        assertTrue(index.kotlinSources.any { it.path == config.preview.file })
         assertTrue(index.files.none { "com/shroudlabs/hello" in it.path })
         assertTrue(File(created.checkout, "gradlew").canExecute())
         assertTrue(File(created.checkout, "androidApp/src/main/res/values/strings.xml").readText().contains(">Moje Appka<"))

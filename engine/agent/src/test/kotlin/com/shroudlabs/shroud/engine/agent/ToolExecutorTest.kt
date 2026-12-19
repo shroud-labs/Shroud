@@ -3,13 +3,11 @@ package com.shroudlabs.shroud.engine.agent
 import com.anthropic.core.JsonValue
 import com.shroudlabs.shroud.core.domain.ChangeRequest
 import com.shroudlabs.shroud.core.domain.ChangeRequestId
+import com.shroudlabs.shroud.core.domain.CodeValidator
 import com.shroudlabs.shroud.core.domain.Diagnostic
-import com.shroudlabs.shroud.core.domain.FailureReason
 import com.shroudlabs.shroud.core.domain.InputMode
 import com.shroudlabs.shroud.core.domain.NodeId
 import com.shroudlabs.shroud.core.domain.NodeSelection
-import com.shroudlabs.shroud.core.domain.PreviewEngine
-import com.shroudlabs.shroud.core.domain.PreviewLoadResult
 import com.shroudlabs.shroud.core.domain.ProjectId
 import com.shroudlabs.shroud.core.domain.Severity
 import com.shroudlabs.shroud.engine.workspace.FileIndex
@@ -22,8 +20,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Instant
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 
 class ToolExecutorTest {
@@ -31,11 +27,7 @@ class ToolExecutorTest {
     private val content = "composeApp/src/commonMain/kotlin/home/HomeContent.kt"
     private var diagnostics = emptyList<Diagnostic>()
 
-    private val preview = object : PreviewEngine {
-        override suspend fun validate(projectId: ProjectId) = diagnostics
-        override suspend fun load(projectId: ProjectId): PreviewLoadResult = PreviewLoadResult.Ready
-        override val runtimeFailures: Flow<FailureReason> = emptyFlow()
-    }
+    private val validator = CodeValidator { diagnostics }
 
     init {
         File(root, content).apply { parentFile.mkdirs() }.writeText(
@@ -54,7 +46,7 @@ class ToolExecutorTest {
             ChangeRequestId("r1"), ProjectId("p1"), "add a button", InputMode.Typed, selection, Instant.fromEpochSeconds(0),
         )
         val index = FileIndex(listOf("api/shop.yaml", content, "shroud.yaml").map { IndexedFile(it, 1) }, truncated = false)
-        return ToolExecutor(request, ProjectFiles(root), { index }, listOf("api/*.yaml"), preview)
+        return ToolExecutor(request, ProjectFiles(root), { index }, listOf("api/*.yaml"), validator)
     }
 
     private fun input(vararg pairs: Pair<String, Any>) = JsonValue.from(mapOf(*pairs))

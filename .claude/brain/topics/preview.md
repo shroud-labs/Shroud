@@ -8,13 +8,13 @@ Created by C3 (2026-12-19). Runs the wrapped app's entry composable, compiled in
 |---|---|---|
 | `CompiledPreview` | main | Dev `PreviewEngine`. `load(id)`: compile → `EntryFinder` → stage dex → render. `restart()`, `attach/detach(SurfaceView)`, `setSelectMode`, `hitTest(x, y)`, `describe()`, `status: StateFlow<PreviewStatus>`, `selections`, `runtimeFailures`. All state on the main thread. |
 | `PreviewService` | `:preview` | Bound service (AIDL `IPreviewService` / oneway `IPreviewCallback`). Reads dex bytes → `InMemoryDexClassLoader` (parent = Shroud's loader) → `ComposeView` in a `SelectFrame` → `SurfaceControlViewHost`. Own uncaught handler. Never Koin, secrets or Shroud networking. |
-| `EntryFinder` | any (pure) | `entry:` (top level, fully qualified) in `shroud.yaml`, else the `setContent { X() }` call in any `.kt` file (MainActivity may live in `androidMain`). `X` must be a parameterless top-level `fun` in `commonMain`/`androidMain`; class = file facade (`App.kt` → `AppKt`, `@file:JvmName` honoured). The indented `preview: entry:` (interpreter) is ignored. |
+| `EntryFinder` (engine:workspace since C4) | any (pure) | `entry:` (top level, fully qualified) in `shroud.yaml`, else the `setContent { X() }` call in any `.kt` file (MainActivity may live in `androidMain`). `X` must be a parameterless top-level `fun` in `commonMain`/`androidMain`; class = file facade (`App.kt` → `AppKt`, `@file:JvmName` honoured). The indented `preview: entry:` (interpreter) is ignored. |
 | `DexSnapshots` | main | `<projectDir>/preview/{staged,good}/NNN.dex + entry.txt`. Copies so a later compile can't delete what runs. |
 | `ProjectContext` | `:preview` | Per-project `Context`: files/cache/no_backup/databases under `<projectDir>/appdata`, SharedPreferences prefixed `project_<id>_`, `applicationContext` = itself. Not a security boundary. |
 | `PreviewOwner` | `:preview` | Lifecycle (RESUMED), SavedState, ViewModelStore, OnBackPressedDispatcher and NavigationEventDispatcher owners (Nav3 needs the last one). |
 | `SemanticsProbe` | `:preview` | Walks the unmerged semantics tree (`RootForTest.semanticsOwner`). shroudId = config entry whose key **name** is `ShroudId` (the key object lives in the app's code). Hit test: deepest node under the point, later children first, nearest ancestor with an ID wins. |
 
-Koin: `previewModule` (dev `flavorModule`) rebinds `PreviewEngine` over the interpreter until C4. Dev-only host: `app/src/dev/.../lab/PreviewLabActivity` (not exported) until Studio (P2).
+Koin: `previewModule` binds `PreviewEngine`. Debug-only host: `app/src/debug/.../lab/PreviewLabActivity` (not exported) until Studio (P2).
 
 ## Lifecycle rules (learned the hard way)
 
@@ -46,11 +46,11 @@ Koin: `previewModule` (dev `flavorModule`) rebinds `PreviewEngine` over the inte
 
 ## Tests
 
-- Host: `:engine:preview:testDebugUnitTest` (EntryFinder, DexSnapshots).
+- Host: `:engine:preview:testDebugUnitTest` (DexSnapshots), `:engine:workspace:testDebugUnitTest` (EntryFinder).
 - Device: `app/src/androidTestDev/.../PreviewDeviceTest` (fixture `assets/preview-template` = template PR #7 + counter; `platform-sample` now has `androidMain/MainActivity.kt`). Screenshots go to `/sdcard/Download/c3-*.png`.
   ```
-  ./gradlew :app:installDevDebug :app:installDevDebugAndroidTest
-  adb shell am instrument -w -e class com.shroudlabs.shroud.PreviewDeviceTest com.shroudlabs.shroud.dev.test/androidx.test.runner.AndroidJUnitRunner
+  ./gradlew :app:installDebug :app:installDebugAndroidTest
+  adb shell am instrument -w -e class com.shroudlabs.shroud.PreviewDeviceTest com.shroudlabs.shroud.test/androidx.test.runner.AndroidJUnitRunner
   ```
 - The platform sample's joke API returned HTTP 503 HTML on 2026-12-19; the sample then shows "Something went wrong" (not a preview bug; the fixture prints the exception).
 
@@ -59,6 +59,6 @@ Koin: `previewModule` (dev `flavorModule`) rebinds `PreviewEngine` over the inte
 - P2 Studio: host the SurfaceView (visibility rule above), map `PreviewStatus.Stopped` to the crash card with Fix/Undo, forward the system back gesture to `:preview` (`PreviewOwner` dispatchers exist, nothing sends to them yet), highlight `PreviewSelection.bounds`, unbind on close, cancel stale loads.
 - P2/agent: `describe()` (texts, shroudIds, bounds) can give the agent a description of the screen.
 - Window insets inside the embedded view are zero (no `safeDrawing` padding reaches the app); decide in P2 whether to pass Studio's insets.
-- C4: delete the `PreviewEngine : CodeValidator` link, make minSdk 30 app-wide, compatibility report checks the entry (`EntryFinder`) and Koin started outside composables.
+- Done in C4: `PreviewEngine` no longer extends `CodeValidator`, minSdk 30 app-wide, compatibility report checks the entry and Koin started outside composables.
 - C6: Compose resources in `:preview` (`ProjectContext` is where asset/resource access would go).
 - Not verified: physical device, R8 release build running the preview, multi-window / rotation (relayout via `surfaceChanged` → `resize`).
