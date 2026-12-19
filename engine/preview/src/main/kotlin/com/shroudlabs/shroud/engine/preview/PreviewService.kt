@@ -96,7 +96,7 @@ class PreviewService : Service() {
 
     private fun render(r: PreviewProtocol.RenderRequest) {
         release()
-        val entry = try {
+        val (loader, entry) = try {
             loadEntry(r)
         } catch (e: ReflectiveOperationException) {
             send { onRendered(PreviewProtocol.error(r.generation, Log.getStackTraceString(e))) }
@@ -106,10 +106,13 @@ class PreviewService : Service() {
             return
         }
         val display = getSystemService(DisplayManager::class.java).getDisplay(r.displayId)
-        val context: Context = ContextThemeWrapper(
-            ProjectContext(createDisplayContext(display), File(r.dataDir), r.prefsPrefix),
-            android.R.style.Theme_DeviceDefault_DayNight,
-        )
+        val displayContext = createDisplayContext(display)
+        r.resources?.let { AppResources.install(displayContext.resources, File(it)) }
+        val projectContext = ProjectContext(displayContext, File(r.dataDir), r.prefsPrefix)
+        // Older libraries read their files through the thread's context class loader.
+        Thread.currentThread().contextClassLoader = loader
+        AppResources.startProviders(loader, projectContext, r.providers)
+        val context: Context = ContextThemeWrapper(projectContext, android.R.style.Theme_DeviceDefault_DayNight)
         val owner = PreviewOwner()
         val compose = ComposeView(context).apply { setContent { InvokeEntry(entry) } }
         val frame = SelectFrame(context, onSelect = { x, y -> select(x, y) }).apply { addView(compose) }
@@ -121,11 +124,13 @@ class PreviewService : Service() {
         send { onRendered(PreviewProtocol.shown(r.generation, host.surfacePackage!!)) }
     }
 
-    private fun loadEntry(r: PreviewProtocol.RenderRequest): Method {
+    private fun loadEntry(r: PreviewProtocol.RenderRequest): Pair<ClassLoader, Method> {
         val dex = r.dexPaths.map { ByteBuffer.wrap(File(it).readBytes()) }.toTypedArray()
-        val loader = InMemoryDexClassLoader(dex, classLoader)
-        return loader.loadClass(r.entry.className)
+        val parent = r.resources?.let { AppResourceLoader(classLoader, File(it)) } ?: classLoader
+        val loader = InMemoryDexClassLoader(dex, parent)
+        val entry = loader.loadClass(r.entry.className)
             .getMethod(r.entry.methodName, Composer::class.java, Int::class.javaPrimitiveType)
+        return loader to entry
     }
 
     private fun select(x: Float, y: Float) {

@@ -113,16 +113,17 @@ class CompiledPreview(
     private var recycling: CompletableDeferred<Unit>? = null
 
     override suspend fun load(projectId: ProjectId): PreviewLoadResult {
-        val dex = when (val outcome = compiler.compile(projectId)) {
+        val compiled = when (val outcome = compiler.compile(projectId)) {
             is CompileOutcome.Errors -> return PreviewLoadResult.Invalid(outcome.diagnostics)
             is CompileOutcome.Failed -> return PreviewLoadResult.Failed(outcome.reason)
-            is CompileOutcome.Compiled -> outcome.modules.flatMap { it.dexFiles }
+            is CompileOutcome.Compiled -> outcome
         }
+        val dex = compiled.modules.flatMap { it.dexFiles }
         val snapshot = try {
             withContext(ioDispatcher) {
                 when (val found = EntryFinder.find(storage.checkoutDir(projectId))) {
                     is EntryResult.NotFound -> null.also { log.w { "no entry: ${found.detail}" } }
-                    is EntryResult.Found -> snapshots(projectId).stage(dex, found.entry)
+                    is EntryResult.Found -> snapshots(projectId).stage(dex, found.entry, compiled.resources, compiled.providers)
                 }
             }
         } catch (e: IOException) {
@@ -215,6 +216,8 @@ class CompiledPreview(
             generation = target.generation,
             dexPaths = target.snapshot.dexFiles.map { it.path },
             entry = target.snapshot.entry,
+            resources = target.snapshot.resources?.path,
+            providers = target.snapshot.providers,
             hostToken = view.hostToken ?: return PreviewLoadResult.Ready.also { renderOnSurface = true },
             displayId = view.display.displayId,
             width = view.width,

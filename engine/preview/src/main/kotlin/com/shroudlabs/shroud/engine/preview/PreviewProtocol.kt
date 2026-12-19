@@ -16,6 +16,8 @@ internal object PreviewProtocol {
     private const val DEX = "dex"
     private const val ENTRY_CLASS = "entryClass"
     private const val ENTRY_METHOD = "entryMethod"
+    private const val RESOURCES = "resources"
+    private const val PROVIDERS = "providers"
     private const val HOST_TOKEN = "hostToken"
     private const val DISPLAY_ID = "displayId"
     private const val WIDTH = "width"
@@ -34,6 +36,8 @@ internal object PreviewProtocol {
         val generation: Int,
         val dexPaths: List<String>,
         val entry: EntryPoint,
+        val resources: String?,
+        val providers: List<String>,
         val hostToken: IBinder,
         val displayId: Int,
         val width: Int,
@@ -47,6 +51,8 @@ internal object PreviewProtocol {
         putStringArrayList(DEX, ArrayList(r.dexPaths))
         putString(ENTRY_CLASS, r.entry.className)
         putString(ENTRY_METHOD, r.entry.methodName)
+        putString(RESOURCES, r.resources)
+        putStringArrayList(PROVIDERS, ArrayList(r.providers))
         putBinder(HOST_TOKEN, r.hostToken)
         putInt(DISPLAY_ID, r.displayId)
         putInt(WIDTH, r.width)
@@ -59,6 +65,8 @@ internal object PreviewProtocol {
         generation = b.getInt(GENERATION),
         dexPaths = b.getStringArrayList(DEX).orEmpty(),
         entry = EntryPoint(b.getString(ENTRY_CLASS)!!, b.getString(ENTRY_METHOD)!!),
+        resources = b.getString(RESOURCES),
+        providers = b.getStringArrayList(PROVIDERS).orEmpty(),
         hostToken = b.getBinder(HOST_TOKEN)!!,
         displayId = b.getInt(DISPLAY_ID),
         width = b.getInt(WIDTH),

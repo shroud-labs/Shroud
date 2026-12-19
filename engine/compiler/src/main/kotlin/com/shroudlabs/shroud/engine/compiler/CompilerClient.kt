@@ -66,15 +66,15 @@ class CompilerClient(
     fun outputDir(projectId: ProjectId): File = File(storage.projectDir(projectId), "build")
 
     suspend fun compile(projectId: ProjectId): CompileOutcome = withContext(ioDispatcher) {
-        val jars = when (val setup = libraries.prepare(projectId)) {
-            is LibrarySetup.Ready -> setup.jars
+        val ready = when (val setup = libraries.prepare(projectId)) {
+            is LibrarySetup.Ready -> setup
             is LibrarySetup.Blocked -> return@withContext CompileOutcome.Errors(
                 setup.problems.map { Diagnostic(Severity.Error, it.message, null) },
                 CompileTimings(0, 0, 0, 0, 0),
             )
             is LibrarySetup.DownloadFailed -> return@withContext CompileOutcome.Failed(FailureReason.Unexpected("Libraries: ${setup.detail}"))
         }
-        val request = CompileProtocol.request(CompileProtocol.Request(storage.checkoutDir(projectId), outputDir(projectId), jars))
+        val request = CompileProtocol.request(CompileProtocol.Request(storage.checkoutDir(projectId), outputDir(projectId), ready.jars))
         val compiler = connect() ?: return@withContext CompileOutcome.Failed(compilerFailure("the compiler service did not start"))
         val result = CompletableDeferred<Bundle?>()
         val death = IBinder.DeathRecipient { result.complete(null) }
@@ -91,7 +91,9 @@ class CompilerClient(
             )
             val finished = withTimeoutOrNull(timeout) { result.await() }
             when {
-                finished != null -> CompileProtocol.outcome(finished)
+                finished != null -> CompileProtocol.outcome(finished).let { outcome ->
+                    if (outcome is CompileOutcome.Compiled) outcome.copy(providers = ready.providers) else outcome
+                }
                 result.isCompleted -> died()
                 else -> {
                     log.w { "compile timed out after $timeout, killing pid $pid" }

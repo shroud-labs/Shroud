@@ -77,6 +77,30 @@ class LibraryStoreTest {
     }
 
     @Test
+    fun manifestProvidersAreListedAndKeptInTheProjectList() = runTest {
+        maven.put(
+            "com.example", "res", "1.0", "pom",
+            "<project><artifactId>res</artifactId><version>1.0</version><packaging>aar</packaging></project>".toByteArray(),
+        )
+        val manifest = """
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.res">
+              <application>
+                <provider android:authorities="${'$'}{applicationId}.a" android:name=".ContextProvider" android:exported="false"/>
+                <provider
+                    android:name="com.other.Init"
+                    android:authorities="x"/>
+              </application>
+            </manifest>
+        """.trimIndent()
+        maven.put("com.example", "res", "1.0", "aar", FakeMaven.aar("Res", manifest = manifest))
+
+        val first = assertIs<LibrarySetup.Ready>(prepare("com.example:res:1.0"))
+        assertEquals(listOf("com.example.res.ContextProvider", "com.other.Init"), first.providers)
+        maven.online = false
+        assertEquals(first, prepare("com.example:res:1.0"))
+    }
+
+    @Test
     fun offlineWithoutCacheIsADownloadFailure() = runTest {
         assertIs<LibrarySetup.DownloadFailed>(prepare("com.example:a:1.0", offline = true))
         maven.online = false

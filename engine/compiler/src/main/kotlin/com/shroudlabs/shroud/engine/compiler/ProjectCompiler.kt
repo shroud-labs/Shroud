@@ -5,12 +5,16 @@ import com.shroudlabs.shroud.core.domain.Severity
 import java.io.File
 import java.security.MessageDigest
 
-/** What one project compile produced. [modules] lists dex in compile order; empty when anything failed. */
+/**
+ * What one project compile produced. [modules] lists dex in compile order; empty when anything failed.
+ * [resources]: the files the app reads at run time (Compose resources, Java resources, assets), or null.
+ */
 data class CompileReport(
     val diagnostics: List<Diagnostic>,
     val modules: List<ModuleOutput>,
     val kotlincMillis: Long,
     val d8Millis: Long,
+    val resources: File? = null,
 ) {
     val ok: Boolean get() = diagnostics.none { it.severity == Severity.Error }
 }
@@ -24,11 +28,13 @@ data class ModuleOutput(val name: String, val dexFiles: List<File>, val fromCach
  */
 class ProjectCompiler(private val toolchain: Toolchain, private val toolchainStamp: String) {
     fun compile(checkout: File, outDir: File, libraries: List<File> = emptyList()): CompileReport {
-        val modules = when (val layout = ProjectLayout.read(checkout)) {
-            is LayoutResult.Invalid -> return CompileReport(listOf(Diagnostic(Severity.Error, layout.problem, null)), emptyList(), 0, 0)
-            is LayoutResult.Ok -> layout.modules
+        val layout = when (val result = ProjectLayout.read(checkout)) {
+            is LayoutResult.Invalid -> return CompileReport(listOf(Diagnostic(Severity.Error, result.problem, null)), emptyList(), 0, 0)
+            is LayoutResult.Ok -> result.modules
         }
-        val diagnostics = mutableListOf<Diagnostic>()
+        val resources = ComposeResources.prepare(checkout, layout, File(outDir, "resources"))
+        val modules = layout.map { module -> resources.kotlinRoots[module.name]?.let(module::withGenerated) ?: module }
+        val diagnostics = resources.problems.toMutableList()
         val outputs = mutableListOf<ModuleOutput>()
         val built = mutableMapOf<String, Built>()
         var kotlincMillis = 0L
@@ -64,7 +70,7 @@ class ProjectCompiler(private val toolchain: Toolchain, private val toolchainSta
             outputs += ModuleOutput(module.name, files, fromCache = false)
             built[module.name] = Built(key, classes)
         }
-        val app = CompileReport(diagnostics, outputs, kotlincMillis, d8Millis)
+        val app = CompileReport(diagnostics, outputs, kotlincMillis, d8Millis, resources.assetsDir)
         if (!app.ok) return app.copy(modules = emptyList())
         val t2 = System.nanoTime()
         val libraryOutputs = libraries.map { dexLibrary(it, libraries) }

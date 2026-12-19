@@ -12,8 +12,12 @@ import kotlinx.coroutines.withContext
 
 /** What a project needs from outside the platform before it can compile. */
 sealed interface LibrarySetup {
-    /** Jars to compile against and dex, in resolution order. Empty when the platform has everything. */
-    data class Ready(val jars: List<File>) : LibrarySetup
+    /**
+     * Jars to compile against and dex, in resolution order. Empty when the platform has everything.
+     * [providers]: `ContentProvider` classes the libraries' manifests declare; a real build would
+     * start them with the app, so the preview starts them before the entry composable.
+     */
+    data class Ready(val jars: List<File>, val providers: List<String> = emptyList()) : LibrarySetup
 
     data class Blocked(val problems: List<LibraryProblem>) : LibrarySetup
 

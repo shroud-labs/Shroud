@@ -87,9 +87,9 @@ internal class FakeMaven {
     companion object {
         fun jar(className: String): ByteArray = zip(mapOf("${className.replace('.', '/')}.class" to byteArrayOf(1, 2, 3)))
 
-        fun aar(className: String, native: Boolean = false): ByteArray = zip(
+        fun aar(className: String, native: Boolean = false, manifest: String = "<manifest/>"): ByteArray = zip(
             buildMap {
-                put("AndroidManifest.xml", "<manifest/>".toByteArray())
+                put("AndroidManifest.xml", manifest.toByteArray())
                 put("classes.jar", jar(className))
                 put("libs/extra.jar", jar("$className.Extra"))
                 if (native) put("jni/arm64-v8a/libx.so", byteArrayOf(0))

@@ -61,6 +61,14 @@ class EntryFinderTest {
     }
 
     @Test
+    fun legacyTemplateEntryInTheDefaultPackage() {
+        write("shared/src/androidMain/kotlin/main.android.kt", "import androidx.compose.runtime.Composable\n\n@Composable fun MainView() = App()")
+        write("androidApp/src/androidMain/kotlin/com/myapplication/MainActivity.kt", "package com.myapplication\n\nimport MainView\n\nclass A { fun f() { setContent {\n    MainView()\n } } }")
+        val found = assertIs<EntryResult.Found>(EntryFinder.find(root))
+        assertEquals(EntryPoint("Main_androidKt", "MainView"), found.entry)
+    }
+
+    @Test
     fun honoursJvmName() {
         write("composeApp/src/commonMain/kotlin/App.kt", "@file:JvmName(\"Entry\")\npackage com.example.hello\n\nfun App() {}")
         write("androidApp/src/main/kotlin/MainActivity.kt", "package com.example.hello\nfun x() = setContent { App() }")

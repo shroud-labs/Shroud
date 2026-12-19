@@ -313,3 +313,14 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 
 **Rejected.** Dexing in the main process (OOM/crash risk in Shroud). One merged dex for all libraries per project (no reuse across projects, re-dex on every change). Running Gradle/Maven resolver libraries on the phone (too heavy, needs JVM-only APIs). Blocking every newer transitive request (Coil's profileinstaller 1.4.1 vs platform 1.4.0 would block common libraries).
 
+
+## 2026-12-19: C6 Compose resources
+
+**Decision.**
+- **Support both resource APIs** (user: "support everything, old or new; it shall be embedded"). The C6 acceptance repo is archived and uses CMP 1.5's `painterResource(String)` over Java resources; modern apps use generated `Res` over `composeResources/`. Both run embedded.
+- **components-resources is downloaded per app** (user decision), not added to the platform. Its `AndroidContextProvider` is started by a generic mechanism: `<provider>` classes from downloaded AARs' manifests are instantiated and `attachInfo`'d in `:preview` with the project Context (only classes from the app's loader; failures skipped).
+- **`Res` is generated on the phone in `:compiler`** with the plugin's public shape (package rule, extension properties, `.cvr` byte ranges), so app code is identical to a Gradle build.
+- **Files reach the app through public APIs:** `ResourcesLoader` + `ResourcesProvider.empty(AssetsProvider)` on the display context's Resources (AssetManager reads, fonts), plus a parent class loader for Java-resource reads; one merged folder, copied into the dex snapshot.
+- **Old templates:** versions from `gradle.properties` and inline plugin versions; `kotlin-stdlib-jdk7/jdk8/common` treated as the stdlib; Material 2 and appcompat etc. are just downloads.
+
+**Rejected.** Adding components-resources to the platform (user chose download). Setting its context by reflection on a known field (works only for one library). Building an APK/zip of the assets to add via `ResourcesProvider.loadFromApk` (needs packing on every run). Hidden `AssetManager.addAssetPath` (non-SDK API). Changing the acceptance to a modern-only fixture (user wants old apps embedded too).

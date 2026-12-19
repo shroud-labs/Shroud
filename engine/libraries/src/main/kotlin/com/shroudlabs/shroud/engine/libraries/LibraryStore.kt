@@ -21,12 +21,14 @@ internal class LibraryStore(root: File, client: HttpClient) {
         val outside = declared.filter { platform.match(it.group, it.module, it.version) == PlatformMatch.NotInPlatform }
         if (outside.isEmpty()) return LibrarySetup.Ready(emptyList())
         val key = key(declared, platform)
-        readManifest(manifestFile)?.takeIf { it.key == key }?.jars?.map(::File)?.takeIf { jars -> jars.all { it.isFile } }
-            ?.let { return LibrarySetup.Ready(it) }
+        readManifest(manifestFile)?.takeIf { it.key == key && it.jars.all { path -> File(path).isFile } }
+            ?.let { return LibrarySetup.Ready(it.jars.map(::File), it.providers) }
         return lock.withLock {
             try {
                 download(declared, platform, offline).also { setup ->
-                    if (setup is LibrarySetup.Ready) writeManifest(manifestFile, LibraryManifest(key, setup.jars.map { it.path }))
+                    if (setup is LibrarySetup.Ready) {
+                        writeManifest(manifestFile, LibraryManifest(key, setup.jars.map { it.path }, setup.providers))
+                    }
                 }
             } catch (e: LibraryDownloadException) {
                 LibrarySetup.DownloadFailed(e.message.orEmpty())
@@ -39,6 +41,7 @@ internal class LibraryStore(root: File, client: HttpClient) {
         if (resolution.problems.isNotEmpty()) return LibrarySetup.Blocked(resolution.problems)
         val problems = mutableListOf<LibraryProblem>()
         val jars = mutableListOf<File>()
+        val providers = mutableListOf<String>()
         for (library in resolution.libraries) {
             val name = "${library.coordinate}:${library.version}"
             for (file in library.files) {
@@ -46,11 +49,27 @@ internal class LibraryStore(root: File, client: HttpClient) {
                 when {
                     local == null -> problems += LibraryProblem.NotFound(name)
                     local.extension == "jar" -> jars += local
-                    local.extension == "aar" -> extractAar(local)?.let(jars::addAll) ?: run { problems += LibraryProblem.NativeCode(name) }
+                    local.extension == "aar" -> {
+                        extractAar(local)?.let(jars::addAll) ?: run { problems += LibraryProblem.NativeCode(name) }
+                        providers += providers(local)
+                    }
                 }
             }
         }
-        return if (problems.isEmpty()) LibrarySetup.Ready(jars) else LibrarySetup.Blocked(problems)
+        return if (problems.isEmpty()) LibrarySetup.Ready(jars, providers.distinct()) else LibrarySetup.Blocked(problems)
+    }
+
+    /** `<provider android:name>` classes of an AAR's manifest, fully qualified. */
+    private fun providers(aar: File): List<String> {
+        val manifest = ZipFile(aar).use { zip ->
+            val entry = zip.getEntry("AndroidManifest.xml") ?: return emptyList()
+            if (entry.size > MAX_MANIFEST_BYTES) return emptyList()
+            zip.getInputStream(entry).use { it.readBytes().decodeToString() }
+        }
+        val pkg = PACKAGE.find(manifest)?.groupValues?.get(1).orEmpty()
+        return PROVIDER.findAll(manifest).map { it.groupValues[1] }
+            .map { name -> if (name.startsWith(".")) pkg + name else name }
+            .toList()
     }
 
     /** `classes.jar` and the `libs` jars of an AAR, extracted once next to it; null when it ships `.so` files. */
@@ -117,7 +136,10 @@ internal class LibraryStore(root: File, client: HttpClient) {
     }
 
     private companion object {
-        const val FORMAT = "libraries-v1"
+        const val FORMAT = "libraries-v2"
+        const val MAX_MANIFEST_BYTES = 1L * 1024 * 1024
+        val PACKAGE = Regex("""<manifest\b[^>]*\bpackage\s*=\s*"([^"]+)"""")
+        val PROVIDER = Regex("""<provider\b[^>]*?\bandroid:name\s*=\s*"([^"]+)"""")
         const val DONE = "done"
         const val OK = "ok"
         const val NATIVE = "native"
@@ -127,4 +149,4 @@ internal class LibraryStore(root: File, client: HttpClient) {
 }
 
 @Serializable
-private class LibraryManifest(val key: String, val jars: List<String>)
+private class LibraryManifest(val key: String, val jars: List<String>, val providers: List<String> = emptyList())

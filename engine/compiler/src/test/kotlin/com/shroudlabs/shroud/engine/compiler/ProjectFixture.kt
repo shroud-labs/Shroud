@@ -48,3 +48,10 @@ internal class ProjectFixture {
         write("androidApp/src/main/kotlin/demo/MainActivity.kt", "class MainActivity : ComponentActivity()")
     }
 }
+
+/** The SDK's android.jar; unit tests run in the module directory and local.properties sits at the repository root. */
+internal fun sdkAndroidJar(): File {
+    val properties = File("../../local.properties").takeIf { it.isFile }?.readLines().orEmpty()
+    val sdk = properties.firstOrNull { it.startsWith("sdk.dir=") }?.substringAfter('=') ?: System.getenv("ANDROID_HOME")
+    return File(sdk, "platforms/android-37.1/android.jar").also { check(it.isFile) { "android.jar not found at $it" } }
+}

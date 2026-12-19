@@ -40,7 +40,11 @@ internal object AppBuildReader {
     private val KSP = Regex("""com\.google\.devtools\.ksp|libs\.plugins\.[\w.]*\bksp\b|\bksp\w*\s*\(|"ksp\w*"""")
     private val KAPT = Regex("""kotlin\(\s*"kapt"\s*\)|kotlin-kapt|libs\.plugins\.[\w.]*\bkapt\b|\bkapt\w*\s*\(|"kapt\w*"""")
     private val NATIVE_BUILD = Regex("""\bexternalNativeBuild\b""")
-    private val KOTLIN_PLUGIN_INLINE = Regex("""kotlin\(\s*"(?:multiplatform|android)"\s*\)\s+version\s+"([^"]+)"""")
+    private val KOTLIN_PLUGIN_INLINE = Regex("""kotlin\(\s*"(?:multiplatform|android)"\s*\)\s*\.?\s*version\s*\(?\s*"([^"]+)"""")
+    private val COMPOSE_PLUGIN_INLINE = Regex("""id\(\s*"org\.jetbrains\.compose"\s*\)\s*\.?\s*version\s*\(?\s*"([^"]+)"""")
+    // Older templates keep versions in gradle.properties and read them with `extra["compose.version"]`.
+    private val COMPOSE_VERSION_PROPERTIES = listOf("compose.version", "compose_version", "composeVersion")
+    private val KOTLIN_VERSION_PROPERTIES = listOf("kotlin.version", "kotlin_version", "kotlinVersion")
     private val START_KOIN = Regex("""\bstartKoin\s*[({]""")
     private val ANDROID_OR_SHARED_SOURCE = Regex("""(?:^|/)src/(?:commonMain|androidMain|main)/""")
 
@@ -62,11 +66,15 @@ internal object AppBuildReader {
         fun text(path: String): String? = File(root, path).takeIf { it.isFile && it.length() <= MAX_FILE_BYTES }?.readText()
         val catalog = paths.firstOrNull { it == "gradle/libs.versions.toml" }?.let(::text)
             ?.let(VersionCatalog::parse) ?: VersionCatalog.EMPTY
-        val buildText = paths.filter { it.endsWith(".gradle.kts") || it.endsWith(".gradle") }
-            .filterNot { it.substringAfterLast('/').startsWith("settings.") }
+        val scripts = paths.filter { it.endsWith(".gradle.kts") || it.endsWith(".gradle") }
+        val buildText = scripts.filterNot { it.substringAfterLast('/').startsWith("settings.") }
             .mapNotNull(::text)
             .joinToString("\n") { COMMENTS.replace(it, "") }
+        val pluginText = scripts.mapNotNull(::text).joinToString("\n") { COMMENTS.replace(it, "") }
+        val properties = paths.firstOrNull { it == "gradle.properties" }?.let(::text)?.let(::properties).orEmpty()
         val composeVersion = catalog.plugins[COMPOSE_PLUGIN]
+            ?: COMPOSE_PLUGIN_INLINE.find(pluginText)?.groupValues?.get(1)
+            ?: COMPOSE_VERSION_PROPERTIES.firstNotNullOfOrNull { properties[it] }
 
         val libraries = linkedMapOf<Coordinate, DeclaredLibrary>()
         DEPENDENCY.findAll(withoutSkippedBlocks(buildText)).forEach { match ->
@@ -75,7 +83,8 @@ internal object AppBuildReader {
             resolve(notation, catalog, composeVersion).forEach { libraries.putIfAbsent(it.coordinate, it) }
         }
         val kotlinVersion = KOTLIN_PLUGINS.firstNotNullOfOrNull { catalog.plugins[it] }
-            ?: KOTLIN_PLUGIN_INLINE.find(buildText)?.groupValues?.get(1)
+            ?: KOTLIN_PLUGIN_INLINE.find(pluginText)?.groupValues?.get(1)
+            ?: KOTLIN_VERSION_PROPERTIES.firstNotNullOfOrNull { properties[it] }
         val startsKoin = paths.asSequence()
             .filter { it.endsWith(".kt") && ANDROID_OR_SHARED_SOURCE.containsMatchIn(it) }
             .any { path -> text(path)?.let(START_KOIN::containsMatchIn) == true }
@@ -89,6 +98,15 @@ internal object AppBuildReader {
             startsKoinOutsideComposables = startsKoin,
         )
     }
+
+    private fun properties(text: String): Map<String, String> = text.lineSequence()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("!") }
+        .mapNotNull { line ->
+            val split = line.indexOfFirst { it == '=' || it == ':' }.takeIf { it > 0 } ?: return@mapNotNull null
+            line.substring(0, split).trim() to line.substring(split + 1).trim()
+        }
+        .toMap()
 
     private fun resolve(notation: String, catalog: VersionCatalog, composeVersion: String?): List<DeclaredLibrary> = when {
         notation.startsWith("\"") -> {

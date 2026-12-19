@@ -28,6 +28,13 @@ class PlatformManifestTest {
     }
 
     @Test
+    fun oldStdlibArtifactsAreTheStdlib() {
+        assertEquals(PlatformMatch.Provided("2.4.21"), manifest.match("org.jetbrains.kotlin", "kotlin-stdlib-jdk8", "1.8.22"))
+        assertEquals(PlatformMatch.Provided("2.4.21"), manifest.match("org.jetbrains.kotlin", "kotlin-stdlib-common", "1.8.22"))
+        assertEquals(PlatformMatch.NotInPlatform, manifest.match("org.jetbrains.kotlin", "kotlin-reflect", "1.8.22"))
+    }
+
+    @Test
     fun reportsNewerAndMissingLibraries() {
         assertEquals(
             PlatformMatch.NewerThanPlatform("1.14.0-alpha01", "1.13.0"),

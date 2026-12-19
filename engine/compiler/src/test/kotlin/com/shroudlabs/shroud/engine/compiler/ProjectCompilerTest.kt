@@ -117,11 +117,4 @@ class ProjectCompilerTest {
         }
         return jar
     }
-
-    private fun sdkAndroidJar(): File {
-        // Unit tests run in the module directory; local.properties sits at the repository root.
-        val properties = File("../../local.properties").takeIf { it.isFile }?.readLines().orEmpty()
-        val sdk = properties.firstOrNull { it.startsWith("sdk.dir=") }?.substringAfter('=') ?: System.getenv("ANDROID_HOME")
-        return File(sdk, "platforms/android-37.1/android.jar").also { check(it.isFile) { "android.jar not found at $it" } }
-    }
 }

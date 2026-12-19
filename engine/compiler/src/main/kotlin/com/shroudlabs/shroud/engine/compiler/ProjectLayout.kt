@@ -16,6 +16,10 @@ data class SourceModule(
 ) {
     val isMultiplatform: Boolean get() = commonRoots.isNotEmpty()
 
+    /** Adds generated sources (the `Res` accessors) to the shared code, or to the only source set. */
+    fun withGenerated(root: File): SourceModule =
+        if (isMultiplatform) copy(commonRoots = commonRoots + root) else copy(platformRoots = platformRoots + root)
+
     fun sources(roots: List<File>): List<File> = roots.flatMap { root ->
         root.walkTopDown().filter { it.isFile && it.extension == "kt" }.sortedBy { it.path }.toList()
     }

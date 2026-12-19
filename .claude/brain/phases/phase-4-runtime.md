@@ -2,7 +2,7 @@
 
 **Goal:** The wrapped app, compiled on the phone, runs embedded in Shroud; a broken app can't take Shroud down. (Was "Features" until the 2026-12-19 plan revision; P1 was done under that name.)
 
-**Status:** IN PROGRESS
+**Status:** DONE
 
 ## Tasks
 - [x] P1 Projects
@@ -11,7 +11,7 @@
 - [x] C3 engine:preview (embedded run)
 - [x] C4 Remove interpreter and flavors
 - [x] C5 Downloaded libraries
-- [ ] C6 Compose resources
+- [x] C6 Compose resources
 
 ## Journal
 
@@ -75,10 +75,17 @@ Append one entry per finished task:
 - Gotchas: in a local extension fun (`PomDependency.interpolated()`), local vals `group`/`version` of the enclosing function shadow the receiver's properties: use `this.`. Coil 3.7.0 needs kotlin-stdlib 2.5.0 (> platform 2.4.21) so it is reported; 3.6.3 fits. Library D8 is the slow part of a first compile (~30 s for Coil), cached afterwards.
 - Follow-ups: library Android resources (`R` classes, `res/`) and manifest components/androidx.startup initializers aren't available (C6 or later); `java.util.ServiceLoader` discovery (META-INF/services) doesn't work with in-memory dex, so e.g. Coil network fetchers must be added explicitly. No checksum/signature verification of downloads. BOM-managed (`platform(...)`) versions of non-platform libraries give `NoVersion`. Delete stale library caches (no GC yet). Progress UI while downloading (phase 5 Studio).
 
+### C6 Compose resources (2026-12-19)
+- Done: `:compiler` generates the CMP `Res` accessors (`ComposeResources`, `ResClassWriter`, `StringValues` → `.cvr`) for `composeResources/` (drawables, fonts, strings/arrays/plurals with qualifiers, files) and merges legacy Java resources + Android `assets` into one run-time folder (`CompileOutcome.Compiled.resources`). `:preview` serves it through a `ResourcesLoader`/`AssetsProvider` and a parent class loader, sets the context class loader, and starts the downloaded libraries' manifest `ContentProvider`s (`LibrarySetup.Ready.providers`, `AppResources.startProviders`); snapshots carry both. User decisions: support old **and** new resource APIs ("it shall be embedded"), components-resources downloaded per app, not in the platform. Old-template support: versions from `gradle.properties`/inline plugin versions, `kotlin-stdlib-jdk7/jdk8/common` count as the stdlib, `EntryFinder` handles `@Composable fun MainView() = App()` and default-package imports.
+- Files/modules: `engine/compiler/{ComposeResources,ResClassWriter,StringValues,ProjectCompiler,ProjectLayout,CompileProtocol,CompileOutcome,CompilerClient}.kt` + `ComposeResourcesTest`, `engine/preview/{AppResources,PreviewService,CompiledPreview,DexSnapshots,PreviewProtocol}.kt`, `engine/libraries/{AppBuild,PlatformManifest,LibraryStore,ProjectLibraries}.kt` + tests, `engine/workspace/EntryFinder.kt` + test, `app/src/androidTest/{ResourcesDeviceTest.kt, assets/legacy-cmp-template/**, assets/compose-resources/**}`, `topics/resources.md`.
+- Verified: unit tests of all modules except engine:git (untouched); `:app:lintDebug` (only pre-existing warnings). Emulator `ResourcesDeviceTest` 2/2: the archived JetBrains template (CMP 1.5.11, Material 2, `painterResource("compose-multiplatform.xml")`) reports no blockers, compiles in 9.4 s, and after tapping "Hello, World!" shows "Hello, Android" and the logo via `AnimatedVisibility` (0 → 22 120 coloured px; screenshot checked). Modern app: string, `%1$d` plural, `Res.readBytes`, `getUri` = `file:///android_asset/…`, custom font visibly applied, image after toggle (0 → 6 099 px). Regression: Compiler 4/4, Platform 2/2, Preview 4/4, Libraries 3/3 device tests. Not verified: physical device, R8 release build running resources, iOS side of either fixture, the import UI with the JetBrains repo by hand.
+- Gotchas: `AssetsProvider` is asked for `assets/<path>` (and `resources.arsc`): strip the prefix or reads fall back to the class loader and fonts fail silently. `InMemoryDexClassLoader` is final. CMP formats only `%1$d`. `*/` in KDoc. Host disk had 1.7 GB free: stale `dev`/`play` flavor outputs in `app/build` (~2 GB) were deleted.
+- Follow-ups: P6 Android `res/`/`R` (app and libraries) via aapt2; `customDirectory` and intermediate source-set resources; avoid copying big resource folders per run; template could adopt `composeResources` (user decision).
+
 ## Phase summary
 
 _Written when the phase ends. The next phase reads only this block._
 
-- Outcome:
-- What the next phase inherits:
-- Open risks:
+- Outcome: wrapped apps compile on the phone and run embedded. `engine:compiler` (kotlinc K2 + Compose/serialization plugins + D8 in `:compiler`, per-module cache, `Res` generation), `engine:libraries` (pinned platform catalog bundled in Shroud, Maven Central/Google resolution + download cache for everything else, import compatibility report), `engine:preview` (`CompiledPreview`: fresh `:preview` process per build, SurfaceControlViewHost embedding, crash/hang detection, last-good fallback, select-mode hit test, resources + library providers). Interpreter and flavors are gone; one APK, minSdk 30, applicationId `com.shroudlabs.shroud`. Verified on emulator API 37: Hello template, platform sample (Koin/Nav3/Ktor/VM), template + Coil, archived JetBrains template (CMP 1.5) and a `composeResources` app all run embedded; the agent validates through the compiler.
+- What the next phase inherits: `PreviewEngine` = `CompiledPreview` (`load`, `restart`, `attach/detach(SurfaceView)`, `status`, `runtimeFailures`, `setSelectMode`, `selections`, `hitTest`, `describe`); the debug-only Preview lab is the reference host for P2 Studio. `CompilerClient.compile` is also the agent's validator. Import report = `CompatibilityChecker.check` (downloads libraries). Topic notes: `compiler.md`, `preview.md`, `libraries.md`, `resources.md`, `projects.md`. Device test suites and commands are in `HANDOFF.md`.
+- Open risks: nothing verified on a physical device or a running R8 release build; Android `res/`/`R`, manifest meta-data and `ServiceLoader` don't work embedded; first compile of library-heavy apps is slow (D8 of libraries, ~30 s for Coil); download integrity is HTTPS only (no checksums); no library-cache GC; APK ~112 MB debug; B2 (bot credential backend) still needed before other users; host disk is tight.

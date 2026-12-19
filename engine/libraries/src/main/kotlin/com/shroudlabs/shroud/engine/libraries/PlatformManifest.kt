@@ -25,7 +25,9 @@ sealed interface PlatformMatch {
  */
 class PlatformManifest(val kotlinVersion: String, val libraries: Map<Coordinate, String>) {
     fun match(group: String, module: String, version: String?): PlatformMatch {
-        val platform = libraries[Coordinate(group, module)] ?: return PlatformMatch.NotInPlatform
+        val platform = libraries[Coordinate(group, module)]
+            ?: kotlinVersion.takeIf { group == KOTLIN_GROUP && module in MERGED_INTO_STDLIB }
+            ?: return PlatformMatch.NotInPlatform
         return if (version != null && MavenVersion.compare(version, platform) > 0) {
             PlatformMatch.NewerThanPlatform(version, platform)
         } else {
@@ -34,6 +36,11 @@ class PlatformManifest(val kotlinVersion: String, val libraries: Map<Coordinate,
     }
 
     companion object {
+        private const val KOTLIN_GROUP = "org.jetbrains.kotlin"
+
+        // Merged into kotlin-stdlib since Kotlin 1.8; older apps still declare them.
+        private val MERGED_INTO_STDLIB = setOf("kotlin-stdlib-jdk7", "kotlin-stdlib-jdk8", "kotlin-stdlib-common")
+
         private val json = Json { ignoreUnknownKeys = true }
 
         fun parse(text: String): PlatformManifest {

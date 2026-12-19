@@ -19,6 +19,7 @@ internal object CompileProtocol {
     private const val DIAGNOSTICS = "diagnostics"
     private const val DEX = "dex"
     private const val MODULES = "modules"
+    private const val RESOURCES = "resources"
     private const val CACHED = "cached"
     private const val SETUP_MS = "setupMs"
     private const val KOTLINC_MS = "kotlincMs"
@@ -49,6 +50,7 @@ internal object CompileProtocol {
         putParcelableArrayList(DIAGNOSTICS, ArrayList(report.diagnostics.map(::encode)))
         putStringArrayList(MODULES, ArrayList(report.modules.map { it.name }))
         putStringArrayList(DEX, ArrayList(report.modules.map { m -> m.dexFiles.joinToString(File.pathSeparator) { it.path } }))
+        putString(RESOURCES, report.resources?.path)
         putInt(CACHED, report.modules.count { it.fromCache })
         putLong(SETUP_MS, setupMillis)
         putLong(KOTLINC_MS, report.kotlincMillis)
@@ -78,7 +80,7 @@ internal object CompileProtocol {
                 val modules = names.mapIndexed { i, name ->
                     CompiledModule(name, dex[i].split(File.pathSeparator).filter { it.isNotEmpty() }.map(::File))
                 }
-                CompileOutcome.Compiled(modules, diagnostics, timings)
+                CompileOutcome.Compiled(modules, diagnostics, timings, resources = bundle.getString(RESOURCES)?.let(::File))
             }
             STATUS_ERRORS -> CompileOutcome.Errors(diagnostics, timings)
             else -> CompileOutcome.Failed(compilerFailure(bundle.getString(DETAIL) ?: "no detail"))

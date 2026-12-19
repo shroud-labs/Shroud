@@ -60,5 +60,5 @@ Koin: `previewModule` binds `PreviewEngine`. Debug-only host: `app/src/debug/...
 - P2/agent: `describe()` (texts, shroudIds, bounds) can give the agent a description of the screen.
 - Window insets inside the embedded view are zero (no `safeDrawing` padding reaches the app); decide in P2 whether to pass Studio's insets.
 - Done in C4: `PreviewEngine` no longer extends `CodeValidator`, minSdk 30 app-wide, compatibility report checks the entry and Koin started outside composables.
-- C6: Compose resources in `:preview` (`ProjectContext` is where asset/resource access would go).
+- Done in C6: resources and library providers in `:preview` (`AppResources`, see `topics/resources.md`).
 - Not verified: physical device, R8 release build running the preview, multi-window / rotation (relayout via `surfaceChanged` → `resize`).

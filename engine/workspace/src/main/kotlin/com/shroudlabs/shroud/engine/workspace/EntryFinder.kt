@@ -46,7 +46,7 @@ object EntryFinder {
 
     private fun qualify(call: String, text: String): String {
         if ('.' in call) return call
-        Regex("""(?m)^\s*import\s+([\w.]+\.$call)\s*$""").find(text)?.let { return it.groupValues[1] }
+        Regex("""(?m)^\s*import\s+((?:[\w.]+\.)?$call)\s*$""").find(text)?.let { return it.groupValues[1] }
         val pkg = PACKAGE.find(text)?.groupValues?.get(1)
         return if (pkg == null) call else "$pkg.$call"
     }
@@ -54,7 +54,8 @@ object EntryFinder {
     private fun locate(qualified: String, sources: List<File>, checkout: File, source: EntryResult.Source): EntryResult.Found? {
         val pkg = qualified.substringBeforeLast('.', missingDelimiterValue = "")
         val name = qualified.substringAfterLast('.')
-        val declaration = Regex("""(?m)^(?:public\s+)?fun\s+${Regex.escape(name)}\s*\(\s*\)""")
+        // Annotations may share the line: `@Composable fun MainView() = App()`.
+        val declaration = Regex("""(?m)^(?:@[\w.]+(?:\([^)]*\))?\s+)*(?:public\s+)?fun\s+${Regex.escape(name)}\s*\(\s*\)""")
         val file = sources.filter { it.isShared(checkout) }.firstOrNull { f ->
             val text = f.readText()
             PACKAGE.find(text)?.groupValues?.get(1).orEmpty() == pkg && declaration.containsMatchIn(text)

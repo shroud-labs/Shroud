@@ -14,7 +14,7 @@ Source of truth for *what to do next*. Design reasons are in `docs/ARCHITECTURE.
 | 1 Foundation | DONE | `phases/phase-1-foundation.md` |
 | 2 Template | DONE | `phases/phase-2-template.md` |
 | 3 Engines | DONE | `phases/phase-3-engines.md` |
-| 4 Compiled runtime | IN PROGRESS | `phases/phase-4-runtime.md` |
+| 4 Compiled runtime | DONE | `phases/phase-4-runtime.md` |
 | 5 Features | TODO | `phases/phase-5-features.md` |
 | 6 Robustness | TODO | `phases/phase-6-robustness.md` |
 | 7 Backend + release | TODO | `phases/phase-7-backend-release.md` |
@@ -194,10 +194,11 @@ Goal: the wrapped app, compiled on the phone, runs embedded in Shroud, and a bro
 - **Accept:** an imported app using a non-platform library (e.g. Coil) compiles and runs embedded. A second compile is offline-capable. A KSP-based app is reported, not crashed.
 - **Result:** `engine:libraries` resolves (Gradle module metadata + POM with parents/properties/BOMs, KMP `-android` redirects, highest version wins, platform wins), downloads into `noBackupFilesDir/libraries/maven`, extracts AARs and writes `<project>/build/libraries.json`; `:compiler` dexes each jar once next to it. Template + Coil 3.6.3 (6 jars) compiles and shows its image embedded on the emulator; offline re-resolve and recompile reuse the cache; KSP and unknown libraries are reported. Not verified: physical device, a library that needs its Android resources (`R`).
 
-### C6 Compose resources: TODO
+### C6 Compose resources: DONE
 - **Deps:** C3.
 - **Do:** generate `Res` accessors for `composeResources/` (strings, drawables incl. vector XML, fonts) the way the CMP Gradle plugin does, compile them with the app, and serve the resource files to the `:preview` process.
 - **Accept:** `JetBrains/compose-multiplatform-ios-android-template` (0% with the interpreter) runs embedded, including its image and `AnimatedVisibility`.
+- **Result:** the acceptance repo turned out to be archived (2023, CMP 1.5.11, pre-1.6 `painterResource(String)`), so both APIs are supported (user decision): `:compiler` generates `Res` + `.cvr` strings for `composeResources/` and merges Java resources/assets into one folder; `:preview` serves it via `ResourcesLoader`/`AssetsProvider` and a resource class loader, and starts downloaded libraries' `ContentProvider`s (components-resources is downloaded, not bundled). Emulator: the JetBrains template (as a test fixture) and a `composeResources` app (drawable, strings, plurals, font, files) both show their image after the `AnimatedVisibility` toggle (`brain/topics/resources.md`). Not verified: physical device, R8 release build.
 
 **Phase 4 exit:** the template and the JetBrains template both run embedded; the agent validates through the compiler; no interpreter code remains.
 

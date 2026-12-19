@@ -54,6 +54,32 @@ class CompatibilityCheckerTest {
     }
 
     @Test
+    fun legacyTemplateVersionsComeFromGradleProperties() {
+        val template = File("../../app/src/androidTest/assets/legacy-cmp-template")
+        val paths = template.walkTopDown().filter { it.isFile }.map { it.relativeTo(template).invariantSeparatorsPath }.toList()
+        val build = AppBuildReader.read(template, paths)
+
+        assertEquals("1.9.21", build.kotlinVersion)
+        val versions = build.libraries.associate { "${it.group}:${it.module}" to it.version }
+        assertEquals("1.5.11", versions["org.jetbrains.compose.material:material"])
+        assertEquals("1.5.11", versions["org.jetbrains.compose.components:components-resources"])
+        assertEquals("1.6.1", versions["androidx.appcompat:appcompat"])
+        val report = CompatibilityChecker.assess(cmpApp, build, entryFound = true, manifest)
+        assertEquals(emptyList(), report.blockers)
+    }
+
+    @Test
+    fun inlinePluginVersionsAreRead() {
+        write(
+            "settings.gradle.kts" to """plugins { kotlin("multiplatform").version("2.0.0"); id("org.jetbrains.compose") version "1.7.0" }""",
+            "app/build.gradle.kts" to "kotlin { sourceSets { commonMain.dependencies { implementation(compose.material) } } }",
+        )
+        val build = read()
+        assertEquals("2.0.0", build.kotlinVersion)
+        assertEquals(listOf(DeclaredLibrary("org.jetbrains.compose.material", "material", "1.7.0")), build.libraries)
+    }
+
+    @Test
     fun readsEveryCatalogFormatAndSkipsTestsPlatformsAndBoms() {
         write(
             "gradle/libs.versions.toml" to """
