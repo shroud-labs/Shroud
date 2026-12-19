@@ -17,8 +17,9 @@ import java.io.File
 data class Toolchain(
     val kotlinHome: File,
     val libraries: List<File>,
-    val composePlugin: File?,
     val androidJar: File?,
+    /** kotlinc plugin jars (Compose, kotlinx-serialization); their classes are in Shroud's dex. */
+    val plugins: List<File> = emptyList(),
 )
 
 /**
@@ -66,7 +67,7 @@ internal object KotlinCompilation {
         // Without it the CLI looks for its own jar on disk, which doesn't exist inside an APK (S4).
         add("-kotlin-home"); add(toolchain.kotlinHome.path)
         add("-Xdisable-default-scripting-plugin")
-        toolchain.composePlugin?.let { add("-Xplugin=${it.path}") }
+        toolchain.plugins.forEach { add("-Xplugin=${it.path}") }
         if (module.isMultiplatform) {
             add("-Xmulti-platform")
             add("-Xexpect-actual-classes")

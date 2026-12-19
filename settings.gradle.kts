@@ -13,6 +13,11 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
     }
+    versionCatalogs {
+        create("shroudPlatform") {
+            from(files("gradle/platform.versions.toml"))
+        }
+    }
 }
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
@@ -27,6 +32,7 @@ include(":engine:agent")
 include(":engine:compiler")
 include(":engine:git")
 include(":engine:github")
+include(":engine:libraries")
 include(":engine:runtime")
 include(":engine:voice")
 include(":engine:workspace")

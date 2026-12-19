@@ -16,6 +16,8 @@ Created by T1 (2026-12-19). Facts about the Hello World template that every gene
 
 ## Contract with Shroud
 
+- `gradle/libs.versions.toml` `[versions]`/`[libraries]` mirror Shroud's `gradle/platform.versions.toml` (C2, template PR #6). Change both together (`topics/libraries.md`).
+
 - Only `*Content.kt` files are interpreted. `shroud.yaml` names the preview file and a **parameterless** entry (`HomePreview`).
 - `subset: 0` = what the S2 interpreter supports (listed in the template's `CLAUDE.md`). Bump it together with E4's interpreter, and update the template's `CLAUDE.md` subset list at the same time.
 - `Modifier.shroudId("screen/name")` is `= this` in compiled code. Only the interpreter reads it.

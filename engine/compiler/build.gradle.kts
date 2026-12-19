@@ -20,6 +20,7 @@ dependencies {
     implementation(projects.engine.workspace)
     implementation(libs.kotlin.compiler.embeddable)
     implementation(libs.kotlin.compose.compiler.plugin.embeddable)
+    implementation(libs.kotlin.serialization.compiler.plugin.embeddable)
     implementation(libs.r8)
     // javax.xml.stream is missing on Android; IntelliJ core reads its extension XMLs through it (S4).
     implementation(libs.stax.api)

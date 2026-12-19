@@ -15,3 +15,6 @@ internal fun VersionCatalog.version(alias: String): String =
 
 internal fun VersionCatalog.library(alias: String): Provider<MinimalExternalModuleDependency> =
     findLibrary(alias).get()
+
+internal val Project.shroudPlatform: VersionCatalog
+    get() = extensions.getByType<VersionCatalogsExtension>().named("shroudPlatform")

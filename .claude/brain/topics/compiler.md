@@ -19,10 +19,10 @@ Protocol (`CompileProtocol`): Bundles; dex comes back as **file paths** (binder 
 
 ## Toolchain assets (build-logic `shroud.android.compiler.toolchain`)
 
-- Applied by `app`; runs only for the `dev` flavor (C4: all variants). Task `copy<Variant>CompilerToolchain` → generated assets `toolchain/{android.jar, compose-plugin.jar, cp/*.jar}`, plus `packaging.resources.pickFirsts("**/*")` for that variant.
-- Classpath = the variant's **runtime classpath** filtered to `androidx.*`, `org.jetbrains.kotlinx*`, `io.insert-koin`, `kotlin-stdlib` (exact runtime versions). 104 jars, ~100 MB of assets.
+- Applied by `app`; runs only for the `dev` flavor (C4: all variants). Task `copy<Variant>CompilerToolchain` → generated assets `toolchain/{android.jar, plugins/*.jar, cp/*.jar, platform.json}`, plus `packaging.resources.pickFirsts("**/*")` for that variant.
+- Since C2 the classpath is the resolved closure of the platform catalog only, stripped; details, sizes and the R8 keep guard in `topics/libraries.md`.
 - **Gotcha:** AGP's `android-classes-jar` transform on the runtime classpath strips `META-INF/*.kotlin_module`, so kotlinc can't resolve top-level functions (`Column`, `dp`, `viewModelOf`: "Unresolved reference") while classes still resolve. The task takes raw `aar`/`jar` artifacts (lenient views) and extracts `classes.jar` itself.
-- Engine R8 keeps live in `engine/compiler/consumer-rules.pro` (S4 set + `org.koin.**`).
+- Engine R8 keeps live in `engine/compiler/consumer-rules.pro` (S4 set + one line per platform package; the toolchain task fails when a platform package is missing). Dev R8 release builds since C2 (static check only: platform classes present by name).
 
 ## Process rules
 
@@ -59,5 +59,4 @@ Protocol (`CompileProtocol`): Bundles; dex comes back as **file paths** (binder 
 - Cancelling the client coroutine doesn't stop the compile in the service; the next request waits behind it (C3/P2 if it matters).
 - The client never unbinds; `:compiler` (~200 MB) stays alive while Shroud runs. P2: unbind when Studio closes.
 - Intermediate source sets (`jvmAndAndroidMain` etc.), `src/androidMain/java` Java files, KSP/kapt: not compiled (C5 report).
-- R8 release of the dev flavor with these rules not rebuilt in C1 (S4 proved the rule set).
 - No physical-device timings yet.

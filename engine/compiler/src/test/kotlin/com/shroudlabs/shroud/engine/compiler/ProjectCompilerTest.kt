@@ -13,7 +13,6 @@ class ProjectCompilerTest {
     private val toolchain = Toolchain(
         kotlinHome = Files.createTempDirectory("kotlin-home").toFile(),
         libraries = listOf(stdlib),
-        composePlugin = null,
         androidJar = sdkAndroidJar(),
     )
     private val out = Files.createTempDirectory("compiler-out").toFile()

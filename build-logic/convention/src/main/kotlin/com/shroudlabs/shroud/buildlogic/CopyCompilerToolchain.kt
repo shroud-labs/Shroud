@@ -1,10 +1,15 @@
 package com.shroudlabs.shroud.buildlogic
 
 import org.gradle.api.DefaultTask
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.component.ModuleComponentSelector
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
@@ -14,56 +19,143 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import java.io.File
+import java.io.InputStream
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 /**
- * Writes `toolchain/` assets: the compile classpath jars, `android.jar` and the Compose plugin jar.
- * AARs contribute their `classes.jar` as is. AGP's `android-classes-jar` transform on the runtime
- * classpath drops the `.kotlin_module` files in `META-INF`, without which kotlinc can't see top-level functions.
+ * Writes the `toolchain/` assets: `cp/` (compile jars of the platform closure), `android.jar`,
+ * `plugins/` (kotlinc plugins) and `platform.json` (the platform manifest engine:libraries reads).
+ *
+ * The closure is every module reachable in the variant's resolved runtime graph from the platform
+ * catalog's libraries, at the versions the variant actually resolved. Jars keep only what kotlinc
+ * reads: classes, the `.kotlin_module` files in `META-INF` (from raw AARs; AGP's `android-classes-jar` transform
+ * drops them, and without them top-level functions don't resolve), builtins, and `MANIFEST.MF`
+ * (the serialization plugin reads the runtime's version from it).
  */
 @CacheableTask
 abstract class CopyCompilerToolchain : DefaultTask() {
+    @get:Input
+    abstract val resolvedGraph: Property<ResolvedComponentResult>
+
+    @get:Input
+    abstract val platformRoots: ListProperty<String>
+
+    @get:Input
+    abstract val kotlinVersion: Property<String>
+
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val aars: ConfigurableFileCollection
 
     @get:Input
-    abstract val aarNames: ListProperty<String>
+    abstract val aarIds: ListProperty<String>
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val jars: ConfigurableFileCollection
 
     @get:Input
-    abstract val jarNames: ListProperty<String>
+    abstract val jarIds: ListProperty<String>
 
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val androidJar: RegularFileProperty
 
     @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val compilerPlugins: ConfigurableFileCollection
+
+    /** The R8 rules that keep the platform in release builds; every closure class must be covered. */
+    @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
-    abstract val composePluginJar: ConfigurableFileCollection
+    abstract val keepRules: RegularFileProperty
 
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
 
     @TaskAction
     fun copy() {
-        val out = outputDir.get().asFile.apply { deleteRecursively() }
-        val cp = File(out, "toolchain/cp").apply { mkdirs() }
-        val aarNames = aarNames.get()
-        aars.files.forEachIndexed { i, aar -> extractClassesJar(aar, File(cp, aarNames[i])) }
-        val jarNames = jarNames.get()
-        jars.files.forEachIndexed { i, jar -> jar.copyTo(File(cp, jarNames[i]), overwrite = true) }
-        androidJar.get().asFile.copyTo(File(out, "toolchain/android.jar"), overwrite = true)
-        composePluginJar.singleFile.copyTo(File(out, "toolchain/compose-plugin.jar"), overwrite = true)
+        val out = File(outputDir.get().asFile.apply { deleteRecursively() }, "toolchain")
+        val closure = closure()
+        val cp = File(out, "cp").apply { mkdirs() }
+        aars.files.zip(aarIds.get()).filter { (_, id) -> id in closure }.forEach { (aar, id) ->
+            ZipFile(aar).use { zip ->
+                val classes = zip.getEntry("classes.jar") ?: return@use
+                zip.getInputStream(classes).use { strip(it, File(cp, jarName(id)), ::isCompileEntry) }
+            }
+        }
+        jars.files.zip(jarIds.get()).filter { (_, id) -> id in closure }.forEach { (jar, id) ->
+            jar.inputStream().use { strip(it, File(cp, jarName(id)), ::isCompileEntry) }
+        }
+        androidJar.get().asFile.inputStream().use { strip(it, File(out, "android.jar")) { name -> name.endsWith(".class") } }
+        val plugins = File(out, "plugins").apply { mkdirs() }
+        compilerPlugins.files.forEach { it.copyTo(File(plugins, it.name), overwrite = true) }
+        File(out, "platform.json").writeText(manifest(closure))
+        checkKeepRules(cp)
     }
 
-    private fun extractClassesJar(aar: File, to: File) {
-        ZipFile(aar).use { zip ->
-            val entry = zip.getEntry("classes.jar") ?: return
-            zip.getInputStream(entry).use { input -> to.outputStream().use { input.copyTo(it) } }
+    private fun checkKeepRules(cp: File) {
+        val kept = KEEP_PACKAGE.findAll(keepRules.get().asFile.readText()).map { it.groupValues[1].replace('.', '/') }.toList()
+        val uncovered = cp.listFiles().orEmpty().flatMap { jar ->
+            ZipFile(jar).use { zip -> zip.entries().asSequence().map { it.name }.filter { it.endsWith(".class") }.toList() }
+        }.map { it.substringBeforeLast('/', "") }.toSortedSet().filter { pkg ->
+            kept.none { pkg == it || pkg.startsWith("$it/") }
         }
+        check(uncovered.isEmpty()) {
+            "Platform packages without a -keep rule in ${keepRules.get().asFile.name}: ${uncovered.joinToString { it.replace('/', '.') }}"
+        }
+    }
+
+    private fun closure(): Set<String> {
+        val roots = platformRoots.get().toSet()
+        val queue = ArrayDeque(
+            resolvedGraph.get().dependencies.filterIsInstance<ResolvedDependencyResult>()
+                .filter { dep -> (dep.requested as? ModuleComponentSelector)?.let { "${it.group}:${it.module}" in roots } == true }
+                .map { it.selected },
+        )
+        val found = mutableSetOf<String>()
+        while (queue.isNotEmpty()) {
+            val component = queue.removeFirst()
+            val id = component.id as? ModuleComponentIdentifier ?: continue
+            if (!found.add("${id.group}:${id.module}:${id.version}")) continue
+            component.dependencies.filterIsInstance<ResolvedDependencyResult>().filterNot { it.isConstraint }.forEach { queue += it.selected }
+        }
+        val missing = roots - found.map { it.substringBeforeLast(':') }.toSet()
+        check(missing.isEmpty()) { "Platform libraries missing from the resolved graph: $missing" }
+        return found
+    }
+
+    private fun manifest(closure: Set<String>): String = buildString {
+        append("{\n  \"kotlin\": \"").append(kotlinVersion.get()).append("\",\n  \"libraries\": [\n")
+        append(closure.sorted().joinToString(",\n") { "    \"$it\"" })
+        append("\n  ]\n}\n")
+    }
+
+    private fun isCompileEntry(name: String): Boolean = when {
+        name == "META-INF/MANIFEST.MF" -> true
+        name.startsWith("META-INF/") -> name.endsWith(".kotlin_module") && name.count { it == '/' } == 1
+        name == "module-info.class" -> false
+        else -> name.endsWith(".class") || name.endsWith(".kotlin_builtins")
+    }
+
+    private fun strip(input: InputStream, to: File, keep: (String) -> Boolean) {
+        ZipInputStream(input).use { zip ->
+            ZipOutputStream(to.outputStream().buffered()).use { out ->
+                generateSequence { zip.nextEntry }.filter { !it.isDirectory && keep(it.name) }.forEach { entry ->
+                    out.putNextEntry(ZipEntry(entry.name))
+                    zip.copyTo(out)
+                    out.closeEntry()
+                }
+            }
+        }
+    }
+
+    private fun jarName(id: String) = id.replace(':', '_') + ".jar"
+
+    private companion object {
+        val KEEP_PACKAGE = Regex("""^-keep class ([\w.]+)\.\*\* \{ \*; }""", RegexOption.MULTILINE)
     }
 }

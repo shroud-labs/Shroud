@@ -168,11 +168,12 @@ Goal: the wrapped app, compiled on the phone, runs embedded in Shroud, and a bro
 - **Docs:** ARCHITECTURE §1, §1b. Skills: `shroud-architecture`.
 - **Result:** template compiles in `:compiler` on the emulator (cold 3.2–3.8 s, warm edit 1.5–1.8 s, cache hit <10 ms; `brain/topics/compiler.md`). Type error returns file + line; killing `:compiler` mid-compile gives `Failed` and the compiler restarts; the agent's "add a button under the title" run validated through the compiler. Dev flavor only until C4. Not verified: physical device, dev R8 release rebuild.
 
-### C2 Platform library set: TODO
+### C2 Platform library set: DONE
 - **Deps:** C1.
 - **Do:** define the pinned platform (Compose, AndroidX lifecycle/viewmodel/navigation, coroutines, serialization, Ktor client, Koin; CMP ↔ AndroidX version map) as a version catalog shared by Shroud and the template. Ship compile-only jars as assets (shrink `android.jar` to a stub, drop unused jars) and keep R8 rules so the runtime classes stay. Write the platform manifest (`engine:libraries`) the resolver and the report use. Pin the template to it (template repo PR).
 - **Accept:** a sample app using Ktor + Koin + ViewModel + Navigation compiles on the device against the platform. APK size before/after logged.
 - **Docs:** ARCHITECTURE §1. **Ask the user** before adding the new runtime dependencies to Shroud.
+- **Result:** `gradle/platform.versions.toml` (catalog `shroudPlatform`) is the platform; the dev flavor depends on it and the toolchain ships only its resolved closure (`brain/topics/libraries.md`). Sample app (Ktor + Koin + ViewModel + Nav3 + `@Serializable`) compiles on the emulator in 4.6 s. Dev debug APK 128.6 → 111.8 MB, toolchain assets 74 → 44 MB, dev release 76.9 MB. Template PR #6. Nav Compose 2.x left to C5 (user decision). Not verified: the R8 release build running on a device.
 
 ### C3 engine:preview (embedded run): TODO
 - **Deps:** C1, C2.

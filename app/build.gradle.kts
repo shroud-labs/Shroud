@@ -52,6 +52,7 @@ dependencies {
     implementation(projects.engine.workspace)
     implementation(projects.feature.projects)
     "devImplementation"(projects.engine.compiler)
+    "devImplementation"(projects.engine.libraries)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.navigation3.runtime)

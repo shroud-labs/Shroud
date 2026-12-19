@@ -261,3 +261,14 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 
 **Rejected.** One kotlinc run over all modules (breaks `internal` and module boundaries). `-Xmulti-platform` without fragments (K2 needs the fragment structure for expect/actual in one module). `android-classes-jar` artifacts (drops `.kotlin_module`). Returning dex bytes in the Bundle (1 MB cap). Compiler self-test via a library androidTest (no assets there).
 
+
+## 2026-12-19: C2 platform library set
+
+**Decision.**
+- **Platform contents (user):** Navigation 3 only (no Navigation Compose 2.x); extras material-icons-core, kotlinx-datetime, ktor-client-logging; Koin compose + compose-viewmodel; new runtime libraries in the `dev` flavor only until C4. **kotlinx-serialization compiler plugin bundled** (user approved) so `@Serializable` compiles on the phone.
+- **Platform = a second version catalog `shroudPlatform` (`gradle/platform.versions.toml`) with the coordinates wrapped apps declare.** Shroud depends on exactly those coordinates, so the template's declarations, Shroud's runtime and the compile jars can't drift. The template copies the catalog verbatim.
+- **Compile jars = resolved closure of the platform roots** in the variant's runtime graph, not a group filter over everything Shroud has. Shroud-only libraries (datastore, JGit…) stay out of the wrapped app's classpath.
+- **kotlinx-datetime 0.8.0**, not 0.9.0 (one day old at the time).
+- **R8 keeps stay hand-written** with a build-time coverage check, because AGP 9's variant API can't add generated ProGuard files.
+
+**Rejected.** Group-prefix filter (leaks Shroud-only libraries, missed Ktor). Duplicating versions in `libs.versions.toml` with AndroidX coordinates only (template and Shroud could drift silently). Generated keep rules via `buildTypes.proguardFiles` on a task output (no task wiring). Pinning kotlinx-datetime 0.6.2 to match Ktor (Ktor doesn't use its `Instant`). ABI-stripping jars (bigger job; noted in `topics/libraries.md`).
