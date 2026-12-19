@@ -11,7 +11,7 @@ Source of truth for *what to do next*. Design reasons are in `docs/ARCHITECTURE.
 | Phase | Status | Journal |
 |---|---|---|
 | 0 Spikes (go/no-go) | DONE | `phases/phase-0-spikes.md` |
-| 1 Foundation | IN PROGRESS | `phases/phase-1-foundation.md` |
+| 1 Foundation | DONE | `phases/phase-1-foundation.md` |
 | 2 Template | TODO | `phases/phase-2-template.md` |
 | 3 Engines | TODO | `phases/phase-3-engines.md` |
 | 4 Features | TODO | `phases/phase-4-features.md` |
@@ -84,7 +84,7 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 - **Do:** `ShroudApplication` starts Koin once per process, Navigation 3 back stack, empty Projects start screen, `play`/`dev` flavor DI bindings.
 - **Accept:** installs and launches; rotation keeps state.
 
-### F6 CI for Shroud: TODO
+### F6 CI for Shroud: DONE
 - **Deps:** F1.
 - **Do:** GitHub Actions workflow: assemble both flavors, lint.
 - **Accept:** green run (once the Shroud repo has a remote; ask the user which).

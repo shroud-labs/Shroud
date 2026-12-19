@@ -2,7 +2,7 @@
 
 **Goal:** A buildable Android-only Shroud skeleton following the Nivali architecture.
 
-**Status:** IN PROGRESS
+**Status:** DONE
 
 ## Tasks
 - [x] F1 Gradle + build-logic
@@ -10,7 +10,7 @@
 - [x] F3 core:domain
 - [x] F4 core:data
 - [x] F5 App shell
-- [ ] F6 CI for Shroud
+- [x] F6 CI for Shroud
 
 ## Journal
 
@@ -63,10 +63,18 @@ Append one entry per finished task:
 - Gotchas: none beyond the above.
 - Follow-ups: P1 adds `ProjectsContract`, a real project-list source, Loaded/Error states and the create/import actions (the empty state has no button until then). B3: `ShroudApplication.onCreate` also runs in the `:preview` process; skip or slim the Koin graph there. B4: app icon (`MissingApplicationIcon`). E4/B3 bind `PreviewEngine` in the flavor modules. P4 can read `AppFlavor` for dev-only settings.
 
+### F6 CI for Shroud (2026-12-19)
+- Done: Q8 resolved by the user: CI runs on the existing public remote `shroud-labs/Shroud`; the user allowed pushing `main`. `.github/workflows/ci.yml` runs on push to `main`, on every PR and by hand: JDK 17 (Temurin), `gradle/actions/setup-gradle` (cache written only from `main`), `assemblePlayDebug assembleDevDebug`, then `lintDebug lintPlayDebug lintDevDebug`, and uploads the lint HTML reports. Read-only token, cancel-in-progress per ref, 30 min timeout.
+- Lint policy: fail on lint errors only (AGP default `abortOnError`), warnings are reported. No baseline needed: today's findings are all warnings (version bumps, `MissingApplicationIcon`, backup hint).
+- Files/modules: `.github/workflows/ci.yml`.
+- Verified: the same Gradle commands pass locally. Run 50481270653 on `main` was green (~5 min cold). The actions were then bumped to their current majors (checkout v7, setup-java v6, setup-gradle v6, upload-artifact v7) because the v4 ones target deprecated Node 20, and the bumped workflow was pushed and checked again (see HANDOFF). Unqualified task names pick up new modules automatically. Pushed only after scanning the unpushed history for token patterns (none).
+- Gotchas: the unqualified `lintDebug` matches every Android library module and is skipped in `app` (which only has flavored variants), so no module list to maintain. `core:domain` (pure JVM) has no Android lint; it's compiled through `app`.
+- Follow-ups: add `test` (or `testDebugUnitTest` + `:core:domain:test`) to CI once the first unit tests exist (E1+). Branch protection on `main` requiring this check: set it when PRs become the workflow (rule: `main` is branch-protected; the user decides when, since it blocks direct pushes). B4 fixes `MissingApplicationIcon`. Release builds (R8) are not in CI yet; add with B4.
+
 ## Phase summary
 
 _Written when the phase ends. The next phase reads only this block._
 
-- Outcome:
-- What the next phase inherits:
-- Open risks:
+- Outcome: a buildable Android-only Shroud skeleton on the Nivali architecture, green in CI. Modules: `app` (play/dev flavors, Koin, Nav3 shell), `core:designsystem` (M3 + Shroud Labs palette, base components, previews), `core:domain` (pure JVM: ids, `Project`, `ChangeRequest`, `PipelineState`, `FailureReason`, `CodeAgent`/`PreviewEngine`/`GitRepository` interfaces, `AppFlavor`), `core:data` (Keystore `SecretStore`, `ConnectivityMonitor`, per-project `ProjectStorage`), `feature:projects` (empty "Your apps" screen). CI: `.github/workflows/ci.yml` on public `shroud-labs/Shroud`.
+- What the next phase inherits: the pinned toolchain (`topics/toolchain.md`: Gradle 9.8.1, AGP 9.5.3, Kotlin 2.4.21, Compose 1.13, compileSdk 37.1, JDK 17), which the template (T1) should mirror where it applies to KMP. Convention plugins `shroud.android.{application,library,compose,feature}` and `shroud.kotlin.library`. New screen recipe: `feature:*` module + key in `app/navigation/ShroudNavKeys.kt` + `entry<Key>` in `ShroudNavDisplay` + Koin module in `ShroudApplication`. The CI workflow shape (setup-java v6, setup-gradle v6) can be reused for the template (T2).
+- Open risks: Q1 (interpreter subset, before E4), Q3/Q4 (repo ownership, who merges), Q9 (Play support answer, before B4) still open. No unit tests or test convention yet. `main` is not branch-protected yet. No physical-device verification so far (emulator API 37 only). `:preview` process (B3) will also run `ShroudApplication.onCreate`.

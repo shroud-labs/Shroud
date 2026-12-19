@@ -113,3 +113,11 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **Why.** Matches the module map (feature screens outside `app`), keeps flavor differences in DI, and avoids new dependencies. An empty contract interface would be ceremony.
 
 **Rejected.** Screen inside `app` (would have to move in P1). `BuildConfig.FLAVOR` checks in features (features can't see app's BuildConfig, and DI keeps it testable). `koin-compose-navigation3` (not in the catalog, not needed for one screen). `androidx.core:core-splashscreen` (new dependency; window background is enough).
+
+## 2026-12-19: F6 CI shape and Shroud remote
+
+**Decision.** The Shroud repo is the public `github.com/shroud-labs/Shroud` (Q8). One GitHub Actions job assembles both debug flavors and runs Android lint across modules via unqualified task names (`lintDebug lintPlayDebug lintDevDebug`). Lint fails on errors only. The Gradle cache is written only from `main`.
+
+**Why.** A public repo gets free Actions minutes, and the repo was already the remote. Unqualified task names need no module list as modules are added. Failing on warnings would block on version-bump notices that are out of task scope.
+
+**Rejected.** `./gradlew check`/`lint` for every variant (adds release lint and R8 time for no extra signal now). A lint baseline (nothing to baseline at error level). `warningsAsErrors` (version-bump noise).
