@@ -12,7 +12,7 @@ Source of truth for *what to do next*. Design reasons are in `docs/ARCHITECTURE.
 |---|---|---|
 | 0 Spikes (go/no-go) | DONE | `phases/phase-0-spikes.md` |
 | 1 Foundation | DONE | `phases/phase-1-foundation.md` |
-| 2 Template | IN PROGRESS | `phases/phase-2-template.md` |
+| 2 Template | DONE | `phases/phase-2-template.md` |
 | 3 Engines | TODO | `phases/phase-3-engines.md` |
 | 4 Features | TODO | `phases/phase-4-features.md` |
 | 5 Robustness | TODO | `phases/phase-5-robustness.md` |
@@ -105,10 +105,11 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 - **Accept:** a PR on the template shows the required check, and merging is blocked when it's red.
 - **Result:** `ci.yml` (Android + iOS incl. unsigned `xcodebuild` simulator app build, aggregated into the required `CI passed` check), `distribute.yml` (Firebase/TestFlight, skipped until secrets exist), `scripts/protect-main.sh` + `docs/CI.md`. Branch protection is on for the template's `main`. Uploads are untested until store accounts exist.
 
-### T3 Secrets hygiene: TODO
+### T3 Secrets hygiene: DONE
 - **Deps:** T1.
 - **Do:** `.gitignore` rules, a secret-scan regex set (shared later with engine:git), and push-protection instructions.
 - **Accept:** committing a fake key is caught by the scan.
+- **Result:** `scripts/secret-patterns.json` (shared with engine:git) + `scripts/secret-scan.py`, opt-in pre-commit hook, `Secret scan` CI job inside `CI passed`, hardened `.gitignore`, `docs/SECURITY.md`. A fake secret added and removed in a throwaway PR failed CI. Template PR #3 (stacked on #1) is open. Push protection is not enabled yet.
 
 ---
 

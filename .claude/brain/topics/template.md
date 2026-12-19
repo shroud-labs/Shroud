@@ -35,3 +35,8 @@ Created by T1 (2026-12-19). Facts about the Hello World template that every gene
 - iOS job runs on `macos-26` (arm64). Kotlin/Native toolchain cached at `~/.konan`, keyed on `libs.versions.toml`.
 - Release signing: env vars `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`; `BUILD_NUMBER` sets `versionCode`. Without them `assembleRelease` gives `androidApp-release-unsigned.apk`.
 - GitHub Actions gotcha: `runner.*` context is not allowed in job-level `env` (workflow fails to parse, run shows only the file path as its name). Use step-level `env`.
+
+## Secrets (T3)
+
+- `Secret scan` CI job (part of `CI passed`), `scripts/secret-scan.py` + shared rules `scripts/secret-patterns.json`, opt-in pre-commit hook via `scripts/install-hooks.sh`, `docs/SECURITY.md`. Details and the engine:git contract: `topics/secret-scan.md`.
+- Template PRs: #1 (CI) → #3 (secrets, stacked on #1). Merge #1 first; GitHub then retargets #3 to `main`.

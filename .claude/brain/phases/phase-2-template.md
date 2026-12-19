@@ -2,12 +2,12 @@
 
 **Goal:** Hello World KMP template repo that every generated project starts from.
 
-**Status:** IN PROGRESS
+**Status:** DONE
 
 ## Tasks
 - [x] T1 Hello World KMP template
 - [x] T2 Template CI
-- [ ] T3 Secrets hygiene
+- [x] T3 Secrets hygiene
 
 ## Journal
 
@@ -40,10 +40,17 @@ Append one entry per finished task:
 - Gotchas: `runner.*` context in job-level `env` makes the workflow fail to parse (the run shows only the file path as its name); use step-level `env`. macOS arm64 runners can queue for minutes ("capacity constraints" annotation). `enforce_admins` means template changes, including T3, must go through PRs.
 - Follow-ups: merge PR #1 (user's call, see Q4). T3 (secret scan job can join `ci.yml` under `CI passed`). E1/P1/B2: apply the same protection to generated repos via the GitHub API with the `CI passed` context; `protect-main.sh` holds the payload. When store accounts exist: set the secrets on one repo and run `distribute.yml` manually to test the uploads for real. Running the app in a simulator in CI (screenshot) could come with the iOS work in phase 5.
 
+### T3 Secrets hygiene (2026-12-19)
+- Done: shared rule file `scripts/secret-patterns.json` (15 value regexes, 26 forbidden-file globs, `.env.example` allowed) and stdlib Python scanner `scripts/secret-scan.py` (`--staged`, `--range`, `--all`, files; redacted output). Opt-in pre-commit hook (`.githooks/pre-commit`, `scripts/install-hooks.sh`), self-test `scripts/test-secret-scan.sh` (fake keys built at runtime), `scripts/enable-secret-scanning.sh`, `docs/SECURITY.md` (layers, push protection, rotate-first after a leak). Hardened `.gitignore` to mirror the globs. New `Secret scan` CI job feeds `CI passed`. Template `CLAUDE.md` forbids weakening the scan.
+- Files/modules: template branch `security/secret-scan` (PR #3, stacked on PR #1): `.gitignore`, `.githooks/`, `scripts/{secret-patterns.json,secret-scan.py,test-secret-scan.sh,install-hooks.sh,enable-secret-scanning.sh}`, `.github/workflows/ci.yml`, `docs/{SECURITY,CI}.md`, `CLAUDE.md`, `README.md`. Shroud: `topics/secret-scan.md` (new), `topics/template.md`, `decisions.md`.
+- Verified: self-test passes locally (every mode catches fake AWS/GitHub/Anthropic/Google keys, generic assignment, URL password, private key block and forced-in `keystore.properties`/`google-services.json`/`*.jks`; clean look-alikes pass; values are redacted). The real hook blocked a commit in a throwaway clone. All rules give identical results in Python `re` and `java.util.regex` on 10 samples. `--all` on the template is clean. **CI:** throwaway PR #4 added a fake secret and removed it in the next commit: `Secret scan` failed on the history commit and `CI passed` failed (PR closed, branch deleted). PR #3: all four checks green. **Not done:** GitHub secret scanning/push protection is not enabled on the template (waits for the user's OK).
+- Gotchas: under `set -o pipefail`, `scan | grep -q` fails when the scanner exits 1, so capture output first. The OpenAI `sk-` rule also matched Anthropic keys until it got `(?!ant-)`. Fake-key fixtures must not be committed literally (push protection + self-scan).
+- Follow-ups: merge PR #1 then #3 (user's call, Q4). Enable push protection on the template, and on generated repos in E1/P1/B2. E2 bundles `secret-patterns.json` into `engine:git` and scans before each JGit commit (contract in `topics/secret-scan.md`).
+
 ## Phase summary
 
 _Written when the phase ends. The next phase reads only this block._
 
-- Outcome:
-- What the next phase inherits:
-- Open risks:
+- Outcome: public template `shroud-labs/shroud-template-hello` (two-module KMP: `:composeApp` + `:androidApp`, hand-written `iosApp`, Nivali screen pattern, `shroud.yaml`, subset 0, `shroudId`). CI `CI passed` = Secret scan + Android build/lint + iOS link and simulator build, required on a branch-protected `main` (PRs only, `enforce_admins`). `distribute.yml` uploads to Firebase/TestFlight once secrets exist. Shared secret-scan rules plus scanner, hook and docs.
+- What the next phase inherits: template facts in `topics/template.md`; the required check name `CI passed` and `scripts/protect-main.sh` (E3/B2 apply them to generated repos); `scripts/secret-patterns.json` and the E2 contract in `topics/secret-scan.md`; E1 renames `com.shroudlabs.hello` and reads `shroud.yaml`; E4 bumps `subset` together with the template's `CLAUDE.md`.
+- Open risks: template PRs #1 (CI) and #3 (secrets, stacked) are **open, not merged**, so `main` still has only the T1 commit. E1 should bootstrap from `main` after they merge. Push protection is not enabled yet. Firebase/TestFlight uploads are untested. The iOS app has been built in CI but never launched in a simulator. Xcode isn't installed locally.
