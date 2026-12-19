@@ -57,6 +57,28 @@ class RepoOperationsTest {
     }
 
     @Test
+    fun `find reads default branch and GitHub's spelling`() = runTest {
+        val fake = FakeGitHub {
+            json("""{"name":"App","owner":{"login":"Acme"},"default_branch":"develop","private":false}""")
+        }
+        val found = GitHubRepos(fake.api).find(repo)
+        assertEquals(GitHubResult.Ok(RepoInfo(RepoRef("Acme", "App"), "develop", isPrivate = false)), found)
+        assertEquals("/repos/acme/app", fake.requests.single().url.encodedPath)
+        val missing = FakeGitHub { json("{}", HttpStatusCode.NotFound) }
+        assertEquals(GitHubResult.Failed(GitHubError.NotFound), GitHubRepos(missing.api).find(repo))
+    }
+
+    @Test
+    fun `collaborator gets write access`() = runTest {
+        val fake = FakeGitHub { json("{}", HttpStatusCode.Created) }
+        assertEquals(GitHubResult.Ok(Unit), GitHubRepos(fake.api).addCollaborator(repo, "jane"))
+        val request = fake.requests.single()
+        assertEquals(HttpMethod.Put, request.method)
+        assertEquals("/repos/acme/app/collaborators/jane", request.url.encodedPath)
+        assertEquals("push", Json.parseToJsonElement(request.bodyText).jsonObject["permission"]!!.jsonPrimitive.content)
+    }
+
+    @Test
     fun `protection matches protect-main script`() = runTest {
         val fake = FakeGitHub { json("{}") }
         assertEquals(GitHubResult.Ok(Unit), GitHubRepos(fake.api).protectBranch(repo, "main"))

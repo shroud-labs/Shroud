@@ -31,6 +31,10 @@ class ProjectStorage(
 
     fun workDir(id: ProjectId): File = File(projectDir(id), "work")
 
+    suspend fun projectIds(): List<ProjectId> = withContext(ioDispatcher) {
+        root.listFiles()?.filter { it.isDirectory && SAFE_ID.matches(it.name) }?.map { ProjectId(it.name) }.orEmpty()
+    }
+
     fun preferences(id: ProjectId): DataStore<Preferences> =
         preferenceStores.computeIfAbsent(id) {
             val job = SupervisorJob()

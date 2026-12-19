@@ -17,4 +17,12 @@ val dataModule = module {
     }
     single { ConnectivityMonitor(androidContext()) }
     single { ProjectStorage(androidContext(), Dispatchers.IO) }
+    single {
+        ProjectRepository(
+            dataStore = PreferenceDataStoreFactory.create {
+                androidContext().preferencesDataStoreFile("projects")
+            },
+            storage = get(),
+        )
+    }
 }

@@ -17,10 +17,22 @@ sealed interface CreateRepoResult {
     data class Failed(val error: GitHubError) : CreateRepoResult
 }
 
-/** Creates a new project's public repo and protects its default branch like the template's. */
+/** A repo as GitHub reports it. [ref] carries GitHub's spelling of owner and name. */
+data class RepoInfo(
+    val ref: RepoRef,
+    val defaultBranch: String,
+    val isPrivate: Boolean,
+)
+
+/** Looks repos up, creates a new project's public repo and protects it like the template's. */
 class GitHubRepos(private val api: GitHubApi) {
+    /** [GitHubError.NotFound] also covers private repos the bot token can't see. */
+    suspend fun find(repo: RepoRef): GitHubResult<RepoInfo> =
+        api.callFor<RepoDto>(api.api("repos", repo.owner, repo.name), api.repoToken(repo)).map { it.toInfo() }
+
     /**
-     * Creates an empty public repo in the org `repo.owner` (Q3 may move repos to user accounts).
+     * Creates an empty public repo in the org `repo.owner`. Until B2 generated repos live in the
+     * Shroud org and the user is invited as a collaborator (Q3).
      * Squash merges only, so `main` stays linear as its protection requires.
      */
     suspend fun createInOrg(repo: RepoRef, description: String): CreateRepoResult {
@@ -60,6 +72,16 @@ class GitHubRepos(private val api: GitHubApi) {
         setBody(ProtectionRequest(RequiredChecks(strict = true, contexts = listOf(requiredCheck))))
     }.map { }
 
+    /** Invites [login] with write access; GitHub emails the invitation and the user accepts it there. */
+    suspend fun addCollaborator(repo: RepoRef, login: String): GitHubResult<Unit> = api.call(
+        api.api("repos", repo.owner, repo.name, "collaborators", login),
+        api.repoToken(repo),
+    ) {
+        method = HttpMethod.Put
+        contentType(ContentType.Application.Json)
+        setBody(CollaboratorRequest(permission = "push"))
+    }.map { }
+
     private suspend fun exists(repo: RepoRef): Boolean =
         api.call(api.api("repos", repo.owner, repo.name), api.repoToken(repo)) is GitHubResult.Ok
 
@@ -68,6 +90,22 @@ class GitHubRepos(private val api: GitHubApi) {
         const val REQUIRED_CHECK = "CI passed"
     }
 }
+
+@Serializable
+private data class OwnerDto(val login: String)
+
+@Serializable
+private data class RepoDto(
+    val name: String,
+    val owner: OwnerDto,
+    @SerialName("default_branch") val defaultBranch: String,
+    val private: Boolean,
+) {
+    fun toInfo() = RepoInfo(RepoRef(owner.login, name), defaultBranch, private)
+}
+
+@Serializable
+private data class CollaboratorRequest(val permission: String)
 
 @Serializable
 private data class CreateRepoRequest(

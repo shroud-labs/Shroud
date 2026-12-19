@@ -8,6 +8,7 @@ Created by E1 (2026-12-19). Per-project checkouts, template bootstrap, `shroud.y
 - `NewProjectSpec(appName, packageName, repoName)`, `problems(): Set<SpecProblem>` for P1 field errors. `isValidPackageName` = `[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+`, no keywords, ≤150 chars, so it is valid as an Android applicationId and an iOS bundle ID. App name ≤30 chars, no control chars. Repo name `[A-Za-z0-9][A-Za-z0-9._-]{0,99}`.
 - `BootstrapResult`: `Created(checkout, config, templateCommit)`, `InvalidSpec`, `AlreadyExists` (non-empty checkout), `Offline` (any non-HTTP IOException during download), `TemplateUnusable(detail)` (HTTP error, bad archive, drift, invalid result). `detail` is technical, not user copy.
 - `ShroudConfig(version, subset, preview: PreviewEntry(file, entry), apiSpecs)`; `ConfigResult.Valid/Invalid(diagnostics)`. Only `version: 1` is accepted. Diagnostics carry the line number for syntax errors.
+- `inspect(id): ProjectShape` (P1): KMP / Compose MP / Android / iOS / `shroud.yaml` from build-file text, plus `commonMain` Kotlin files. Used by `CompatibilityChecker` in engine:runtime.
 - `FileIndex(files: List<IndexedFile(path, sizeBytes)>, truncated)`, sorted, skips `.git .gradle .idea .kotlin build xcuserdata DerivedData Pods node_modules`, cap 10 000 files. `interpreted` = `*Content.kt`.
 
 ## Layout on device

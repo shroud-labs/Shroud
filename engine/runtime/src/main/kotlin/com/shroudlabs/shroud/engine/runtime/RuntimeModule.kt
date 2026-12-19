@@ -7,4 +7,5 @@ import org.koin.dsl.module
 
 val runtimeModule = module {
     single { InterpretedPreview(workspace = get(), ioDispatcher = Dispatchers.IO) } bind PreviewEngine::class
+    single { CompatibilityChecker(workspace = get(), ioDispatcher = Dispatchers.IO) }
 }

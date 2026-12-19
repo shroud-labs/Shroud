@@ -5,3 +5,10 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data object Projects : NavKey
+
+/** [resumeProjectId] reopens a project whose GitHub setup didn't finish. */
+@Serializable
+data class CreateProject(val resumeProjectId: String? = null) : NavKey
+
+@Serializable
+data object ImportProject : NavKey

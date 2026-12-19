@@ -10,6 +10,7 @@ data class Project(
     val defaultBranch: String,
     val createdAt: Instant,
     val lastGoodCommit: CommitId?,
+    val status: ProjectStatus = ProjectStatus.Ready,
 )
 
 data class RepoRef(
@@ -20,3 +21,9 @@ data class RepoRef(
 }
 
 enum class ProjectOrigin { Template, Imported }
+
+enum class ProjectStatus {
+    /** Created on the device, but its GitHub repo isn't created, pushed or protected yet. */
+    SettingUp,
+    Ready,
+}

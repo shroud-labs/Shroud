@@ -202,3 +202,29 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **Why.** On the target emulator the on-device recognizer rejects Czech, and the default Google service handles cs and en with partials. A cold flow matches how the Studio ViewModel will combine it and gives cancellation for free. Requesting a permission needs an Activity, which engines must not own.
 
 **Rejected.** `createOnDeviceSpeechRecognizer` (no Czech). A cloud speech API (new dependency, key handling, cost). A `VoiceInput` interface in core:domain (only one implementation; add it if P2 tests need a fake). Driving live-mic tests through host audio playback (fragile, needs mic access on the Mac).
+
+## 2026-12-19: Q3 generated repos live in the Shroud org for now
+
+**Decision.** P1 creates generated repos in `shroud-labs` (`ProjectCreator.GENERATED_REPO_OWNER`) with the bot token and invites the signed-in GitHub user as a collaborator with write access. Moving a repo to the user's account comes later (GitHub App or user token). Projects are saved as `SettingUp` after the first local commit, so the GitHub steps (create repo, push, protect `main`) can be retried. A taken name is checked before any download.
+
+**Why.** It works today with the existing bot PAT; the device-flow user token has no scopes and can't create repos. Saving before the remote steps means a network failure never loses a created app.
+
+**Rejected.** User's account now (needs a `public_repo` user token or the GitHub App first). Shroud org permanently (users never own their repo).
+
+## 2026-12-19: P1 project storage, import rules and compatibility report
+
+**Decision.** `ProjectRepository` (core:data) stores one JSON record per project in a Preferences DataStore and deletes the project folder with it; leftover folders older than the process are cleaned when the list opens. Import clones a public repo, then `CompatibilityChecker` (engine:runtime) reports Kotlin Multiplatform / Compose Multiplatform / Android / iOS / `shroud.yaml` from build-file text and the share of `commonMain` composables the subset checker accepts. Only KMP + Compose MP + Android apps can be added; others are shown and discarded. Form fields use `TextFieldState` owned by the ViewModel and observed with `snapshotFlow`. A dev-flavor, debuggable-only `DevSecretsImporter` moves secrets piped into `files/dev_secrets/` into `SecretStore` at start.
+
+**Why.** String fields round-tripped through `combine`/`stateIn` dropped and reordered fast typing on the device. Text heuristics on build files are enough for a yes/no report and need no Gradle. The importer hook is the only way to get the bot token into the Keystore-backed store before the settings screen (P4).
+
+**Rejected.** Room for a handful of records. Running Gradle/tooling API for the report. `onValueChange` + StateFlow text fields. A temporary token field in the create screen (user-visible, P4's job).
+
+## 2026-12-19: Direction change: run full apps by compiling on the device, no Google Play
+
+**Decision (user).** Shroud must create complex apps and import existing ones, run them end to end inside Shroud, and change and recompile them by voice or text. The user chose **on-device compilation without Google Play distribution** over a cloud build + companion SDK and over keeping the interpreter-first Play plan. `docs/ARCHITECTURE.md` and `docs/EXECUTION_PLAN.md` must be rewritten around this before P2.
+
+**Why.** The interpreter only covers a small UI subset (`*Content.kt`); a real CMP template scored 0% (AnimatedVisibility, compose resources, `expect fun`). The S4 spike showed kotlinc + Compose plugin + D8 running on the device in seconds.
+
+**Rejected.** Cloud Gradle builds + a companion SDK in the wrapped app (needs a build backend, 30–90 s per change). Keeping the Play interpreter plan (can't run real apps).
+
+**Open for the plan rewrite.** Arbitrary dependencies of imported apps (resolve and ship classpath jars/AARs to the device), Android resources and compose resources, KSP/annotation processors, incremental compilation, the `:preview` process sharing Shroud's UID (S4), distribution outside Play, and what remains of the interpreter (maybe instant UI preview only).

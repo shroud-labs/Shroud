@@ -14,7 +14,7 @@ Source of truth for *what to do next*. Design reasons are in `docs/ARCHITECTURE.
 | 1 Foundation | DONE | `phases/phase-1-foundation.md` |
 | 2 Template | DONE | `phases/phase-2-template.md` |
 | 3 Engines | DONE | `phases/phase-3-engines.md` |
-| 4 Features | TODO | `phases/phase-4-features.md` |
+| 4 Features | IN PROGRESS | `phases/phase-4-features.md` |
 | 5 Robustness | TODO | `phases/phase-5-robustness.md` |
 | 6 Backend + release | TODO | `phases/phase-6-backend-release.md` |
 
@@ -150,10 +150,13 @@ Throwaway code lives in `spikes/<id>/`. Its result decides the design. Record ev
 
 ## Phase 4: Features
 
-### P1 Projects: TODO
+### P1 Projects: DONE
 - **Deps:** E1–E3.
 - **Do:** list projects, create from template (public repo; ownership per OPEN_QUESTIONS), import repo, compatibility report ("Shroud can preview X% of this app").
 - **Accept:** both flows work end to end on device.
+- **Result:** create (repo in `shroud-labs`, protected `main`) and import (report, add, cancel, errors) verified on the emulator. Collaborator invite needs sign-in UI (P4); resume after a failed GitHub step not exercised on device.
+
+> **Plan revision pending (user, 2026-12-19):** Shroud must create complex apps and run imported apps end to end inside Shroud, editing and recompiling by voice/text. Chosen direction: **on-device compilation, no Google Play**. Rewrite this plan and `ARCHITECTURE.md` before P2 (see `brain/decisions.md`).
 
 ### P2 Studio: TODO
 - **Deps:** E4–E6, P1.

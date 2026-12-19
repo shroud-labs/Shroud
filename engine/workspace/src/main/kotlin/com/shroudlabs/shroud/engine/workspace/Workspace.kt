@@ -65,4 +65,9 @@ class Workspace internal constructor(
     suspend fun index(id: ProjectId): FileIndex = withContext(ioDispatcher) {
         FileIndexer.index(storage.checkoutDir(id))
     }
+
+    suspend fun inspect(id: ProjectId): ProjectShape = withContext(ioDispatcher) {
+        val root = storage.checkoutDir(id)
+        ProjectShapeReader.read(root, FileIndexer.index(root))
+    }
 }
