@@ -8,7 +8,6 @@ import android.os.Process
 import android.os.RemoteException
 import android.os.SystemClock
 import co.touchlab.kermit.Logger
-import java.util.concurrent.Executors
 
 /**
  * Runs kotlinc + D8 in the `:compiler` process, one compile at a time. This process never starts
@@ -17,26 +16,19 @@ import java.util.concurrent.Executors
 class CompilerService : Service() {
     private val log = Logger.withTag("CompilerService")
 
-    // kotlinc recurses deeply on big expressions; S4 used a 64 MB stack.
-    private val worker = Executors.newSingleThreadExecutor { task -> Thread(null, task, "kotlinc", STACK_BYTES) }
     private var compiler: ProjectCompiler? = null
     /** Toolchain setup time not yet reported; only the first compile in a process pays it. */
     private var unreportedSetupMillis = 0L
 
     private val binder = object : ICompilerService.Stub() {
         override fun compile(request: Bundle, callback: ICompileCallback) {
-            worker.execute { reply(callback, run(request)) }
+            CompilerThread.execute { reply(callback, run(request)) }
         }
 
         override fun pid(): Int = Process.myPid()
     }
 
     override fun onBind(intent: Intent): IBinder = binder
-
-    override fun onDestroy() {
-        worker.shutdownNow()
-        super.onDestroy()
-    }
 
     private fun run(bundle: Bundle): Bundle {
         val t0 = SystemClock.elapsedRealtime()
@@ -61,9 +53,6 @@ class CompilerService : Service() {
     }
 
     private fun compiler(): ProjectCompiler = compiler ?: run {
-        System.setProperty("idea.io.use.nio2", "true")
-        System.setProperty("idea.home.path", cacheDir.path)
-        System.setProperty("java.awt.headless", "true")
         val installed = ToolchainInstaller(this).install()
         unreportedSetupMillis = installed.millis
         log.i { "toolchain ready in ${installed.millis} ms, ${installed.toolchain.libraries.size} jars" }
@@ -79,7 +68,6 @@ class CompilerService : Service() {
     }
 
     private companion object {
-        const val STACK_BYTES = 64L * 1024 * 1024
         const val MAX_DETAIL = 500
     }
 }

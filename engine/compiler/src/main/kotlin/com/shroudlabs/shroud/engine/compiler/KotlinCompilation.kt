@@ -20,6 +20,10 @@ data class Toolchain(
     val androidJar: File?,
     /** kotlinc plugin jars (Compose, kotlinx-serialization); their classes are in Shroud's dex. */
     val plugins: List<File> = emptyList(),
+    /** `resources.arsc` + manifest of the framework, for aapt2 `-I` (APK build). */
+    val androidResources: File? = null,
+    /** Platform AARs' compiled resources, manifests and `R.txt` (APK build). */
+    val libraryResources: File? = null,
 )
 
 /**
@@ -27,7 +31,7 @@ data class Toolchain(
  * and `android` refining it, so `expect`/`actual` pairs resolve inside the module the way the KMP
  * Gradle plugin does it.
  */
-internal object KotlinCompilation {
+object KotlinCompilation {
     class Result(val ok: Boolean, val diagnostics: List<Diagnostic>)
 
     fun run(
@@ -51,7 +55,7 @@ internal object KotlinCompilation {
         return Result(exit == ExitCode.OK && collector.diagnostics.none { it.severity == Severity.Error }, collector.diagnostics)
     }
 
-    internal fun arguments(
+    fun arguments(
         module: SourceModule,
         common: List<File>,
         platform: List<File>,

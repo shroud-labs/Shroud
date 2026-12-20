@@ -31,6 +31,7 @@ val publishModule = module {
         )
     }
     single { CiApkBuilder(projects = get(), access = get(), actions = get(), clock = Clock.System, scope = scope) }
+    single { PhoneApkBuilder(builder = get(), installer = get(), scope = scope) }
     viewModel { params ->
         PublishViewModel(
             projectId = params.get<ProjectId>(),
@@ -38,6 +39,7 @@ val publishModule = module {
             connector = get(),
             publisher = get(),
             apkBuilder = get(),
+            phoneApkBuilder = get(),
             access = get(),
         )
     }

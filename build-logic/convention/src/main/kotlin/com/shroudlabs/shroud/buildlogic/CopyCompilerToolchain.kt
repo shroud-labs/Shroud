@@ -14,6 +14,7 @@ import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -27,13 +28,17 @@ import java.util.zip.ZipOutputStream
 
 /**
  * Writes the `toolchain/` assets: `cp/` (compile jars of the platform closure), `android.jar`,
- * `plugins/` (kotlinc plugins) and `platform.json` (the platform manifest engine:libraries reads).
+ * `plugins/` (kotlinc plugins), `platform.json` (the platform manifest engine:libraries reads),
+ * and for the on-phone APK build (P6) `android-res.jar` (the framework resource table aapt2 links
+ * against) plus `aar/<library>.{flata,xml,txt}`: each platform AAR's resources compiled by the host
+ * aapt2, its manifest and its `R.txt`.
  *
  * The closure is every module reachable in the variant's resolved runtime graph from the platform
  * catalog's libraries, at the versions the variant actually resolved. Jars keep only what kotlinc
  * reads: classes, the `.kotlin_module` files in `META-INF` (from raw AARs; AGP's `android-classes-jar` transform
  * drops them, and without them top-level functions don't resolve), builtins, and `MANIFEST.MF`
- * (the serialization plugin reads the runtime's version from it).
+ * (the serialization plugin reads the runtime's version from it). `META-INF/services` stays too: an
+ * installed app needs it (Dispatchers.Main is found through ServiceLoader).
  */
 @CacheableTask
 abstract class CopyCompilerToolchain : DefaultTask() {
@@ -53,12 +58,19 @@ abstract class CopyCompilerToolchain : DefaultTask() {
     @get:Input
     abstract val aarIds: ListProperty<String>
 
+    /** Same order as [aarIds]; [aars] alone is an unordered set (pairing it with ids mixed them up). */
+    @get:Internal
+    abstract val aarPaths: ListProperty<String>
+
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val jars: ConfigurableFileCollection
 
     @get:Input
     abstract val jarIds: ListProperty<String>
+
+    @get:Internal
+    abstract val jarPaths: ListProperty<String>
 
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -67,6 +79,11 @@ abstract class CopyCompilerToolchain : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
     abstract val compilerPlugins: ConfigurableFileCollection
+
+    /** The host aapt2 of the SDK build tools; its `.flat` output links with the device aapt2. */
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val hostAapt2: RegularFileProperty
 
     /** The R8 rules that keep the platform in release builds; every closure class must be covered. */
     @get:InputFile
@@ -81,20 +98,48 @@ abstract class CopyCompilerToolchain : DefaultTask() {
         val out = File(outputDir.get().asFile.apply { deleteRecursively() }, "toolchain")
         val closure = closure()
         val cp = File(out, "cp").apply { mkdirs() }
-        aars.files.zip(aarIds.get()).filter { (_, id) -> id in closure }.forEach { (aar, id) ->
+        aarPaths.get().map(::File).zip(aarIds.get()).filter { (_, id) -> id in closure }.forEach { (aar, id) ->
             ZipFile(aar).use { zip ->
-                val classes = zip.getEntry("classes.jar") ?: return@use
-                zip.getInputStream(classes).use { strip(it, File(cp, jarName(id)), ::isCompileEntry) }
+                zip.getEntry("classes.jar")?.let { classes ->
+                    zip.getInputStream(classes).use { strip(it, File(cp, jarName(id)), ::isCompileEntry) }
+                }
+                androidResources(zip, File(out, "aar"), jarName(id).removeSuffix(".jar"))
             }
         }
-        jars.files.zip(jarIds.get()).filter { (_, id) -> id in closure }.forEach { (jar, id) ->
+        jarPaths.get().map(::File).zip(jarIds.get()).filter { (_, id) -> id in closure }.forEach { (jar, id) ->
             jar.inputStream().use { strip(it, File(cp, jarName(id)), ::isCompileEntry) }
         }
         androidJar.get().asFile.inputStream().use { strip(it, File(out, "android.jar")) { name -> name.endsWith(".class") } }
+        androidJar.get().asFile.inputStream().use {
+            strip(it, File(out, "android-res.jar")) { name -> name == "resources.arsc" || name == "AndroidManifest.xml" }
+        }
         val plugins = File(out, "plugins").apply { mkdirs() }
         compilerPlugins.files.forEach { it.copyTo(File(plugins, it.name), overwrite = true) }
         File(out, "platform.json").writeText(manifest(closure))
         checkKeepRules(cp)
+    }
+
+    private fun androidResources(aar: ZipFile, dir: File, name: String) {
+        dir.mkdirs()
+        aar.getEntry("AndroidManifest.xml")?.let { entry ->
+            aar.getInputStream(entry).use { input -> File(dir, "$name.xml").outputStream().use { input.copyTo(it) } }
+        }
+        aar.getEntry("R.txt")?.let { entry ->
+            val symbols = aar.getInputStream(entry).use { it.readBytes() }
+            if (symbols.isNotEmpty()) File(dir, "$name.txt").writeBytes(symbols)
+        }
+        val res = aar.entries().asSequence().filter { !it.isDirectory && it.name.startsWith("res/") }.toList()
+        if (res.isEmpty()) return
+        val tmp = File(temporaryDir, name).apply { deleteRecursively() }
+        res.forEach { entry ->
+            aar.getInputStream(entry).use { input -> File(tmp, entry.name).apply { parentFile.mkdirs() }.outputStream().use { input.copyTo(it) } }
+        }
+        val process = ProcessBuilder(hostAapt2.get().asFile.path, "compile", "--dir", File(tmp, "res").path, "-o", File(dir, "$name.flata").path)
+            .redirectErrorStream(true)
+            .start()
+        val output = process.inputStream.bufferedReader().readText()
+        check(process.waitFor() == 0) { "aapt2 could not compile the resources of $name: $output" }
+        tmp.deleteRecursively()
     }
 
     private fun checkKeepRules(cp: File) {
@@ -136,6 +181,7 @@ abstract class CopyCompilerToolchain : DefaultTask() {
 
     private fun isCompileEntry(name: String): Boolean = when {
         name == "META-INF/MANIFEST.MF" -> true
+        name.startsWith("META-INF/services/") -> true
         name.startsWith("META-INF/") -> name.endsWith(".kotlin_module") && name.count { it == '/' } == 1
         name == "module-info.class" -> false
         else -> name.endsWith(".class") || name.endsWith(".kotlin_builtins")

@@ -4,6 +4,7 @@ import android.app.Application
 import com.shroudlabs.shroud.core.data.dataModule
 import com.shroudlabs.shroud.di.buildTypeModule
 import com.shroudlabs.shroud.engine.agent.agentModule
+import com.shroudlabs.shroud.engine.apk.apkModule
 import com.shroudlabs.shroud.engine.compiler.compilerModule
 import com.shroudlabs.shroud.engine.git.gitModule
 import com.shroudlabs.shroud.engine.github.githubModule
@@ -31,6 +32,7 @@ class ShroudApplication : Application() {
                 gitModule,
                 githubModule,
                 compilerModule,
+                apkModule,
                 librariesModule,
                 previewModule,
                 agentModule,

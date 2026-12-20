@@ -39,6 +39,7 @@ Created by the task that first needs them. Add a row when you create one.
 | `topics/studio.md` | feature:studio pieces, StudioCoordinator rules, pipeline → panel mapping, gotchas, device recipe | P2 |
 | `topics/settings.md` | feature:settings sections and sources, developer mode (BuildConfig guard, diff, tokens), key-needed flow, device recipe | P4 |
 | `topics/publish.md` | feature:publish pieces, repo contract (`ci.yml`, `android-apk`, classic bot PAT), gotchas, Nivali device recipe | P5 |
+| `topics/apk.md` | engine:apk pieces (aapt2, manifest merge, R classes, platform dex, signing, PackageInstaller), toolchain additions, gotchas, timings | P6 |
 | `topics/preview.md` | engine:preview pieces, process-per-build and crash/hang rules, SurfaceView gotcha, entry detection, template contract, timings, device test | C3 |
 
 Planned: `bot-backend.md` (B2).

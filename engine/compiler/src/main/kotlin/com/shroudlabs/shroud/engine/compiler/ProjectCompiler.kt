@@ -19,7 +19,8 @@ data class CompileReport(
     val ok: Boolean get() = diagnostics.none { it.severity == Severity.Error }
 }
 
-data class ModuleOutput(val name: String, val dexFiles: List<File>, val fromCache: Boolean)
+/** [classesDir]: the module's compiled classes (null for downloaded libraries). */
+data class ModuleOutput(val name: String, val dexFiles: List<File>, val fromCache: Boolean, val classesDir: File? = null)
 
 /**
  * Compiles every module of a checkout in dependency order and dexes it. A module whose sources,
@@ -49,7 +50,7 @@ class ProjectCompiler(private val toolchain: Toolchain, private val toolchainSta
             val dex = File(cached, "dex")
             val depClasses = deps.map { it.classes } + libraries
             if (File(cached, DONE).isFile) {
-                outputs += ModuleOutput(module.name, DexBuilder.dexFiles(dex), fromCache = true)
+                outputs += ModuleOutput(module.name, DexBuilder.dexFiles(dex), fromCache = true, classesDir = classes)
                 built[module.name] = Built(key, classes)
                 continue
             }
@@ -67,7 +68,7 @@ class ProjectCompiler(private val toolchain: Toolchain, private val toolchainSta
             val files = DexBuilder.run(classes, depClasses, toolchain, dex)
             d8Millis += (System.nanoTime() - t1) / 1_000_000
             File(cached, DONE).writeText(key)
-            outputs += ModuleOutput(module.name, files, fromCache = false)
+            outputs += ModuleOutput(module.name, files, fromCache = false, classesDir = classes)
             built[module.name] = Built(key, classes)
         }
         val app = CompileReport(diagnostics, outputs, kotlincMillis, d8Millis, resources.assetsDir)

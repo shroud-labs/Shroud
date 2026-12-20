@@ -8,6 +8,8 @@ interface PublishContract {
     fun onConnect()
     fun onPublish()
     fun onCreateApk()
+    fun onBuildOnPhone()
+    fun onOpenBuiltApp()
     fun onOpenLink(url: String)
     fun onDone()
 }
@@ -22,6 +24,7 @@ sealed interface PublishUiState {
         val projectName: String,
         val repoFullName: String?,
         val github: GitHubCard,
+        val phoneApk: PhoneApkCard,
         val apk: ApkCard,
     ) : PublishUiState
 }
@@ -54,10 +57,27 @@ sealed interface GitHubCard {
     ) : GitHubCard
 }
 
+/** Create APK on this phone (P6): build, install as its own app, open. */
+sealed interface PhoneApkCard {
+    data object Ready : PhoneApkCard
+
+    /** [total] > 0 when the step counts items (platform libraries on the first build). */
+    data class Working(
+        @param:StringRes val step: Int,
+        val done: Int,
+        val total: Int,
+    ) : PhoneApkCard
+
+    data object Installed : PhoneApkCard
+
+    data class Failed(@param:StringRes val message: Int) : PhoneApkCard
+}
+
+/** Create APK by GitHub's CI, for apps connected to GitHub. */
 sealed interface ApkCard {
     data object Unavailable : ApkCard
 
-    /** Phone-only apps: CI builds need GitHub; the on-phone build is P6. */
+    /** Phone-only apps: CI builds need GitHub. */
     data object NeedsGitHub : ApkCard
 
     data object Ready : ApkCard

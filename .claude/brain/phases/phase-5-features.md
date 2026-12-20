@@ -2,14 +2,14 @@
 
 **Goal:** User-facing flows for non-developers on the compiled runtime: Studio, changes, settings, publish.
 
-**Status:** IN PROGRESS
+**Status:** DONE
 
 ## Tasks
 - [x] P2 Studio
 - [x] P3 Changes
 - [x] P4 Settings + dev mode
 - [x] P5 Publish
-- [ ] P6 On-phone APK build
+- [x] P6 On-phone APK build
 
 ## Journal
 
@@ -55,9 +55,21 @@ Append one entry per finished task:
 - Gotchas: fine-grained PATs can't reach a personal repo as a collaborator nor list invitations → classic PAT. `GET /actions/workflows/ci.yml/runs` is 404 until a PR-added workflow registers. A user can merge on GitHub while Shroud waits (no branch protection on free private repos) → handled as Published. Cold-booted emulator ANRs on input for a minute (load ~25).
 - Follow-ups: push the template PR `ci/apk-artifact` (needs the user's OK); R2 offline queue/resume after process death; R3 combine from the Publish screen instead of "close and reopen"; R4 CI-red auto-fix; remove or reuse unused `createInOrg`/`addCollaborator`/`protectBranch` (B2); Nivali's `LOCAL_PROPERTIES` holds a placeholder contract (user replaces it).
 
+### P6 On-phone APK build (2026-12-20)
+- Done: spike (static AOSP aapt2 37.0.0 runs on the emulator; host-compiled AAR `.flata` link on the device in ~30 ms) → user chose prebuilt aapt2, apksig, on-phone platform dex. New `engine:apk`: `ApkBuildService` in `:compiler` (aapt2 compile/link against `android-res.jar` + platform AAR resources, merged manifest, ASM-written `R`/`BuildConfig`, kotlinc for the app module, cached platform dex, one D8 run for app classes, zip) and main-side `ApkBuilder` (Keystore key per project + apksig v2/v3) and `AppInstaller` (PackageInstaller). Publish screen: "Build and install" → progress → "Open app"; CI build moved below as "Or let GitHub build it".
+- Build-logic: `DownloadAapt2` (SHA-256 pinned, jniLibs arm64/x86_64), toolchain `android-res.jar`, `aar/*.{flata,xml,txt}`, `META-INF/services` kept; fixed the C2 artifact name/id pairing bug. engine:compiler: `CompilerThread` shared, `KotlinCompilation`/`DexBuilder`/`ToolchainInstaller` public, `DexBuilder.merge`, `ModuleOutput.classesDir`.
+- Files/modules: `engine/apk/**` (new), `build-logic/convention/.../{DownloadAapt2,CopyCompilerToolchain}.kt`, `CompilerToolchainConventionPlugin.kt`, `engine/compiler/{CompilerThread,CompilerService,ToolchainInstaller,KotlinCompilation,DexBuilder,ProjectCompiler,ProjectLayout}.kt`, `feature/publish/{PhoneApkBuilder,PublishApkSection,PublishScreen,PublishUiState,PublishViewModel,PublishModule}.kt` + strings, `app/{build.gradle.kts,ShroudApplication.kt}`, `gradle/libs.versions.toml` (apksig 9.5.3), `settings.gradle.kts`.
+- Verified: `:engine:apk:testDebugUnitTest` 9/9 (app module reader, manifest merger, R classes loaded on the JVM, packager) + all module unit tests + `:engine:git` tests, `:app:lintDebug` 0 errors, `:app:assembleRelease` builds (manifest/aapt2 checked statically). Emulator: Publish Demo built (first build 64 s incl. platform dex), permission flow, installed, opened ("Hello, World!"); rebuild updated without Android's "Update?" prompt; **airplane mode: `shroud-template-hello` (with the phone's pink-title change) built in 5.9 s, installed as `com.shroudlabs.hello`, started, Stats tab ran Koin/VM/Ktor (offline error shown)**. Conflict with a differently signed `com.shroudlabs.hello` → "Another version … Uninstall it" (then uninstalled for the test). **Not verified:** physical device, running the R8 release build, apps with downloaded libraries that have `res/`, legacy/KMP app-module layouts, font scale/dark mode of the new card on device.
+- Gotchas: see `topics/apk.md` (dex stored uncompressed by legacy jniLibs packaging, artifact pairing bug, D8 `LambdaMethod` duplicates, package visibility, aborted session after granting install permission, Play Protect prompt). Host disk filled during the release build; removed gitignored `spikes/s2|s3|s4/app/build` (2.8 GB).
+- Follow-ups: link downloaded libraries' resources/manifests (R-phase or later); prune platform dex to the app's closure; delete a project's signing key with the project; KMP app-module support; device instrumentation test for the APK build (R1 fixtures could add one).
+
 ## Phase summary
 
 _Written when the phase ends. The next phase reads only this block._
+
+- Outcome: the user-facing flows exist on the compiled runtime. `feature:studio` (StudioCoordinator drives `PipelineState`: agent → compile → preview → review → keep/try again/go back, crash card, select mode, voice), change history with Go back and the "someone else changed this app" combine flow (P3), `feature:settings` (own Claude key, model, usage, GitHub sign-in, delete apps, debug-only developer mode), `feature:publish` (connect a phone-only app to an empty repo with `shroud-bot`, Publish = push → PR → CI → squash-merge; Create APK by CI artifact; Create APK on the phone with `engine:apk`, offline, installed via PackageInstaller). Creating is local-only.
+- What the next phase inherits: `Publisher`/`CiApkBuilder`/`PhoneApkBuilder` run in a process-wide scope with their own run state (not `PipelineState`); `GitRepository` has history/diff/connect/push/merge/reset; engine:github has PR/Actions/invitations; `CiWorkflow` generates `ci.yml`. Topic notes: `studio.md`, `settings.md`, `publish.md`, `apk.md`.
+- Open risks: nothing verified on a physical device or a running R8 release; B2 bot backend required before other users (classic PAT is dev-only); no offline push queue (R2) or CI-red auto-fix (R4); template `shroud.yaml` v2/`CLAUDE.md` cleanup still pending; host disk is tight.
 
 - Outcome:
 - What the next phase inherits:

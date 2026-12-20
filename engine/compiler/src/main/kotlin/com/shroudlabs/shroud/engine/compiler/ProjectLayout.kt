@@ -49,7 +49,7 @@ object ProjectLayout {
         return order(modules)
     }
 
-    internal fun includes(settings: String): List<String> {
+    fun includes(settings: String): List<String> {
         val text = settings.lineSequence().map { it.substringBefore("//") }.joinToString("\n")
         return INCLUDE.findAll(text).flatMap { call -> QUOTED.findAll(call.groupValues[1]).map { it.groupValues[1] } }
             .map { if (it.startsWith(":")) it else ":$it" }
@@ -74,7 +74,7 @@ object ProjectLayout {
         }
 
     /** `project(":a:b")` and type-safe `projects.a.bC` (accessors are camelCase of kebab-case names). */
-    internal fun projectDependencies(build: String): List<String> {
+    fun projectDependencies(build: String): List<String> {
         val explicit = PROJECT_CALL.findAll(build).map { it.groupValues[1] }
         val accessors = PROJECT_ACCESSOR.findAll(build).map { match ->
             ":" + match.groupValues[1].split('.').joinToString(":") { segment ->

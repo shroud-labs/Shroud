@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Installs the app files built on the phone (Create APK). Fine outside Google Play. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Lets later builds of an app Shroud installed update it without Android's confirmation (API 31+). -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <!-- Opening the installed app needs its launcher intent; Android hides other apps otherwise. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application>
+        <!-- aapt2 + kotlinc + D8 for the APK build share the compiler's process and thread. -->
+        <service
+            android:name=".ApkBuildService"
+            android:exported="false"
+            android:process=":compiler" />
+    </application>
+
+</manifest>

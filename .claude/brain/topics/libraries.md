@@ -18,6 +18,7 @@ Created by C2 (2026-12-19). C5 (downloaded libraries) extends this note.
 - `android.jar` keeps only `.class` entries: 41 MB → 5.7 MB (the SDK jar is mostly `res/`).
 - `toolchain/plugins/`: Compose and kotlinx-serialization compiler plugin jars (their classes are in Shroud's dex through engine:compiler deps; kotlinc gets `-Xplugin=` per jar).
 - `toolchain/platform.json`: `{"kotlin": "...", "libraries": ["group:module:version", ...]}`.
+- **Pairing fix (P6):** jars/AARs are paired with their ids by index from one `artifacts` list (`aarPaths`/`jarPaths`); before, the unordered `artifactFiles` set was zipped with ids, so names were shuffled. `cp/` jars also keep `META-INF/services/**` (installed apps need it). Platform AAR resources for the APK build: `topics/apk.md`.
 - **R8 guard:** the task reads the `-keep class <pkg>.** { *; }` lines of `engine/compiler/consumer-rules.pro` and fails the build if any closure class package isn't covered. A new platform library with a new top-level package needs a keep line there. (AGP 9's variant API has no `proguardFiles`, so the rules can't be generated.)
 
 ## engine:libraries

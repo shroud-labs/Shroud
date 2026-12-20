@@ -25,6 +25,8 @@ Protocol (`CompileProtocol`): Bundles; dex comes back as **file paths** (binder 
 - **Gotcha:** AGP's `android-classes-jar` transform on the runtime classpath strips `META-INF/*.kotlin_module`, so kotlinc can't resolve top-level functions (`Column`, `dp`, `viewModelOf`: "Unresolved reference") while classes still resolve. The task takes raw `aar`/`jar` artifacts (lenient views) and extracts `classes.jar` itself.
 - Engine R8 keeps live in `engine/compiler/consumer-rules.pro` (S4 set + one line per platform package; the toolchain task fails when a platform package is missing). Dev R8 release builds since C2 (static check only: platform classes present by name).
 
+- Since P6: `CompilerThread` (one 64 MB-stack thread) is shared by `CompilerService` and engine:apk's `ApkBuildService`; `ToolchainInstaller` also sets kotlinc's system properties and extracts `android-res.jar` + `aar/`; `KotlinCompilation`, `DexBuilder` (+ `merge`), `ToolchainInstaller` are public; `ModuleOutput.classesDir`. APK build: `topics/apk.md`.
+
 ## Process rules
 
 - `ShroudApplication` starts Koin only in the main process (`getProcessName()` on 28+, `ActivityManager` before). `:compiler` must never use Koin, secrets or network.

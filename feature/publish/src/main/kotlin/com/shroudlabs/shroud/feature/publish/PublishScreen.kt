@@ -99,7 +99,7 @@ fun PublishScreen(
                 verticalArrangement = Arrangement.spacedBy(ShroudSpacing.md),
             ) {
                 GitHubSection(uiState, contract)
-                ApkSection(uiState.apk, contract)
+                ApkSection(uiState.phoneApk, uiState.apk, contract)
             }
         }
     }
@@ -159,42 +159,7 @@ private fun ConnectForm(card: GitHubCard.Connect, contract: PublishContract) {
 }
 
 @Composable
-private fun ApkSection(card: ApkCard, contract: PublishContract) {
-    Section(title = stringResource(R.string.publish_apk_heading)) {
-        when (card) {
-            ApkCard.Unavailable -> Body(stringResource(R.string.publish_apk_unavailable))
-            ApkCard.NeedsGitHub -> Body(stringResource(R.string.publish_apk_needs_github))
-            ApkCard.Ready -> {
-                Body(stringResource(R.string.publish_apk_body))
-                ShroudButton(
-                    text = stringResource(R.string.publish_apk_action),
-                    onClick = contract::onCreateApk,
-                    style = ShroudButtonStyle.Secondary,
-                )
-            }
-            is ApkCard.Working -> {
-                Progress(stringResource(card.step), progress = null)
-                card.runUrl?.let { LinkButton(stringResource(R.string.publish_apk_see_build), it, contract) }
-            }
-            is ApkCard.Done -> {
-                Body(stringResource(R.string.publish_apk_ready), live = true)
-                ShroudButton(text = stringResource(R.string.publish_apk_download), onClick = { contract.onOpenLink(card.downloadUrl) })
-            }
-            is ApkCard.Failed -> {
-                Body(stringResource(card.message), error = true, live = true)
-                ShroudButton(
-                    text = stringResource(R.string.publish_try_again),
-                    onClick = contract::onCreateApk,
-                    style = ShroudButtonStyle.Secondary,
-                )
-                card.runUrl?.let { LinkButton(stringResource(R.string.publish_apk_see_build), it, contract) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Section(
+internal fun Section(
     title: String,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
@@ -211,7 +176,7 @@ private fun Section(
 }
 
 @Composable
-private fun Body(
+internal fun Body(
     text: String,
     modifier: Modifier = Modifier,
     muted: Boolean = false,
@@ -231,7 +196,7 @@ private fun Body(
 }
 
 @Composable
-private fun Progress(label: String, progress: Float?) {
+internal fun Progress(label: String, progress: Float?) {
     Body(label, live = true)
     if (progress == null) {
         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -241,7 +206,7 @@ private fun Progress(label: String, progress: Float?) {
 }
 
 @Composable
-private fun LinkButton(text: String, url: String, contract: PublishContract) {
+internal fun LinkButton(text: String, url: String, contract: PublishContract) {
     ShroudButton(text = text, onClick = { contract.onOpenLink(url) }, style = ShroudButtonStyle.Text)
 }
 
@@ -250,12 +215,18 @@ private val previewContract = object : PublishContract {
     override fun onConnect() = Unit
     override fun onPublish() = Unit
     override fun onCreateApk() = Unit
+    override fun onBuildOnPhone() = Unit
+    override fun onOpenBuiltApp() = Unit
     override fun onOpenLink(url: String) = Unit
     override fun onDone() = Unit
 }
 
-private fun sample(github: GitHubCard, apk: ApkCard, repo: String? = "jane/recipe-box") =
-    PublishUiState.Loaded(projectName = "Recipe Box", repoFullName = repo, github = github, apk = apk)
+private fun sample(
+    github: GitHubCard,
+    apk: ApkCard,
+    repo: String? = "jane/recipe-box",
+    phoneApk: PhoneApkCard = PhoneApkCard.Ready,
+) = PublishUiState.Loaded(projectName = "Recipe Box", repoFullName = repo, github = github, phoneApk = phoneApk, apk = apk)
 
 @ThemePreviews
 @FontScalePreview
@@ -299,6 +270,7 @@ private fun PublishWorkingPreview() {
             uiState = sample(
                 GitHubCard.Working(R.string.publish_step_waiting, 5, 6, checksUrl = "https://github.com"),
                 ApkCard.Working(R.string.publish_apk_step_building, runUrl = "https://github.com"),
+                phoneApk = PhoneApkCard.Working(R.string.publish_phone_step_platform, done = 40, total = 147),
             ),
             contract = previewContract,
         )
@@ -310,7 +282,7 @@ private fun PublishWorkingPreview() {
 private fun PublishDonePreview() {
     ShroudPreview {
         PublishScreen(
-            uiState = sample(GitHubCard.Published("https://github.com"), ApkCard.Done("https://github.com")),
+            uiState = sample(GitHubCard.Published("https://github.com"), ApkCard.Done("https://github.com"), phoneApk = PhoneApkCard.Installed),
             contract = previewContract,
         )
     }
@@ -324,6 +296,7 @@ private fun PublishFailedPreview() {
             uiState = sample(
                 GitHubCard.Failed(R.string.publish_problem_checks_failed, checksUrl = "https://github.com"),
                 ApkCard.Failed(R.string.publish_apk_build_failed, runUrl = null),
+                phoneApk = PhoneApkCard.Failed(R.string.publish_phone_problem_conflict),
             ),
             contract = previewContract,
         )

@@ -32,6 +32,7 @@ dependencies {
     implementation(projects.core.designsystem)
     implementation(projects.core.data)
     implementation(projects.engine.agent)
+    implementation(projects.engine.apk)
     implementation(projects.engine.compiler)
     implementation(projects.engine.git)
     implementation(projects.engine.github)

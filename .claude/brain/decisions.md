@@ -392,3 +392,18 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 - **App secrets are the user's** (e.g. the `LOCAL_PROPERTIES` Actions secret for config kept out of the repo, signing keys, API keys of their app): unavoidable, set in their repo's settings.
 
 **Rejected.** Fork-based PRs for public repos without collaborator access (the user would merge by hand and fork CI may wait for approval). A GitHub App install as the user step (different from the collaborator step the user wants; B2 may still use App-style tokens internally).
+
+## 2026-12-20: P6 On-phone APK build
+
+**Decision.**
+- **Resources: prebuilt static aapt2 for Android** (user's choice): `lzhiyong/android-sdk-tools` 37.0.0 (Apache-2.0, built from AOSP), arm64-v8a + x86_64 only, downloaded at build time with pinned SHA-256 into jniLibs as `libaapt2.so` (the only executable location since W^X). Not committed to git.
+- **Platform AAR resources are compiled on the host** (build-tools aapt2 → `.flata` per AAR in the toolchain) and only linked on the phone; the framework table ships as `android-res.jar`.
+- **Signing: apksig 9.5.3** (user's choice) with a per-project RSA key in the Android Keystore, v2+v3 only; signing runs in the main process (keys never touch `:compiler`).
+- **Platform dex: on the phone, cached** (user's choice): first build ~1 min on the emulator, Shroud's APK unchanged in size.
+- **R and BuildConfig are written as class files with ASM** (shaded inside kotlinc), because there is no Java compiler on the phone.
+- **The phone build uses the phone's saved state** (same checkout and cache as the preview), unlike the CI build of the published version. It installs right after building ("Build and install") and offers "Open app".
+- **The APK build shares the `:compiler` process and thread** (`CompilerThread`) through its own `ApkBuildService`, so a preview compile and an APK build never run kotlinc concurrently.
+- **Publish screen:** the phone build is the main APK action for every app; the CI build sits below as "Or let GitHub build it" for connected apps.
+- Template PR shroud-labs/shroud-template-hello#10 squash-merged with `--admin` (user's choice).
+
+**Rejected.** ARSCLib pure-Java resource compiler (reimplementation risk for AndroidX styleables/themes). Building aapt2 from AOSP in our CI (large extra task). Pre-dexing the platform into Shroud's assets (+15–25 MB APK). BouncyCastle for a self-made certificate (Keystore generates one). Merging separately dexed DEBUG outputs (duplicate synthetic classes).

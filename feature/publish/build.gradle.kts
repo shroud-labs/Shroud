@@ -11,6 +11,7 @@ android {
 
 dependencies {
     implementation(projects.core.data)
+    implementation(projects.engine.apk)
     implementation(projects.engine.github)
     implementation(projects.engine.workspace)
     implementation(libs.kermit)

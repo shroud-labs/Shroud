@@ -9,6 +9,7 @@ jvmTarget = "17"
 
 anthropic-java = "3.17.0"
 r8 = "9.6.3"
+apksig = "9.5.3"
 stax-api = "1.0-2"
 androidx-activity = "1.13.0"
 androidx-core = "1.19.0"
@@ -56,6 +57,7 @@ kotlin-compiler-embeddable = { module = "org.jetbrains.kotlin:kotlin-compiler-em
 kotlin-compose-compiler-plugin-embeddable = { module = "org.jetbrains.kotlin:kotlin-compose-compiler-plugin-embeddable", version.ref = "kotlin" }
 kotlin-serialization-compiler-plugin-embeddable = { module = "org.jetbrains.kotlin:kotlin-serialization-compiler-plugin-embeddable", version.ref = "kotlin" }
 r8 = { module = "com.android.tools:r8", version.ref = "r8" }
+apksig = { module = "com.android.tools.build:apksig", version.ref = "apksig" }
 stax-api = { module = "javax.xml.stream:stax-api", version.ref = "stax-api" }
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }

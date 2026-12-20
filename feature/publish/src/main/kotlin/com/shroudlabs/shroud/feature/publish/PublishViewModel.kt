@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.shroudlabs.shroud.core.data.ProjectRepository
 import com.shroudlabs.shroud.core.domain.Project
 import com.shroudlabs.shroud.core.domain.ProjectId
+import com.shroudlabs.shroud.engine.apk.ApkBuildStep
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -24,6 +25,7 @@ class PublishViewModel(
     private val connector: RepoConnector,
     private val publisher: Publisher,
     private val apkBuilder: CiApkBuilder,
+    private val phoneApkBuilder: PhoneApkBuilder,
     private val access: RepoAccess,
 ) : ViewModel(), PublishContract {
     private val linkField = TextFieldState()
@@ -35,15 +37,14 @@ class PublishViewModel(
 
     val uiState: StateFlow<PublishUiState> = combine(
         projects.projects.map { list -> list.firstOrNull { it.id == projectId } },
-        publisher.run(projectId),
-        apkBuilder.run(projectId),
+        combine(publisher.run(projectId), apkBuilder.run(projectId), phoneApkBuilder.run(projectId), ::Runs),
         connect,
         available,
-    ) { project, publish, apk, input, canPublish ->
+    ) { project, runs, input, canPublish ->
         when {
             canPublish == null -> PublishUiState.Loading
             project == null -> PublishUiState.Missing
-            else -> loaded(project, publish, apk, input, canPublish)
+            else -> loaded(project, runs, input, canPublish)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PublishUiState.Loading)
 
@@ -78,6 +79,14 @@ class PublishViewModel(
         apkBuilder.build(projectId)
     }
 
+    override fun onBuildOnPhone() {
+        phoneApkBuilder.build(projectId)
+    }
+
+    override fun onOpenBuiltApp() {
+        phoneApkBuilder.open(projectId)
+    }
+
     override fun onOpenLink(url: String) {
         viewModelScope.launch { _events.emit(PublishUiEvent.OpenLink(url)) }
     }
@@ -89,8 +98,7 @@ class PublishViewModel(
 
     private fun loaded(
         project: Project,
-        publish: PublishRun,
-        apk: ApkRun,
+        runs: Runs,
         input: ConnectInput,
         canPublish: Boolean,
     ) = PublishUiState.Loaded(
@@ -99,13 +107,20 @@ class PublishViewModel(
         github = when {
             !canPublish -> GitHubCard.Unavailable
             project.repo == null -> GitHubCard.Connect(linkField, input.isChecking, input.problem?.message)
-            else -> publish.toCard()
+            else -> runs.publish.toCard()
         },
+        phoneApk = runs.phoneApk.toCard(),
         apk = when {
             !canPublish -> ApkCard.Unavailable
             project.repo == null -> ApkCard.NeedsGitHub
-            else -> apk.toCard()
+            else -> runs.apk.toCard()
         },
+    )
+
+    private data class Runs(
+        val publish: PublishRun,
+        val apk: ApkRun,
+        val phoneApk: PhoneApkRun,
     )
 
     private data class ConnectInput(
@@ -130,6 +145,36 @@ private fun ApkRun.toCard(): ApkCard = when (this) {
         runUrl,
     )
 }
+
+private fun PhoneApkRun.toCard(): PhoneApkCard = when (this) {
+    PhoneApkRun.Idle -> PhoneApkCard.Ready
+    is PhoneApkRun.Building -> PhoneApkCard.Working(progress.step.label, progress.done, progress.total)
+    PhoneApkRun.Installing -> PhoneApkCard.Working(R.string.publish_phone_step_installing, 0, 0)
+    is PhoneApkRun.Installed -> PhoneApkCard.Installed
+    is PhoneApkRun.Failed -> PhoneApkCard.Failed(problem.message)
+}
+
+private val ApkBuildStep.label: Int
+    @StringRes get() = when (this) {
+        ApkBuildStep.Preparing -> R.string.publish_phone_step_preparing
+        ApkBuildStep.Compiling -> R.string.publish_phone_step_compiling
+        ApkBuildStep.Resources -> R.string.publish_phone_step_resources
+        ApkBuildStep.PlatformLibraries -> R.string.publish_phone_step_platform
+        ApkBuildStep.Packaging -> R.string.publish_phone_step_packaging
+        ApkBuildStep.Signing -> R.string.publish_phone_step_signing
+    }
+
+private val PhoneApkProblem.message: Int
+    @StringRes get() = when (this) {
+        PhoneApkProblem.AppDoesNotBuild -> R.string.publish_phone_problem_does_not_build
+        PhoneApkProblem.UnsupportedDevice -> R.string.publish_phone_problem_unsupported
+        PhoneApkProblem.LibrariesMissing -> R.string.publish_phone_problem_libraries
+        PhoneApkProblem.Crashed -> R.string.publish_phone_problem_crashed
+        PhoneApkProblem.Cancelled -> R.string.publish_phone_problem_cancelled
+        PhoneApkProblem.Conflict -> R.string.publish_phone_problem_conflict
+        PhoneApkProblem.NoSpace -> R.string.publish_phone_problem_space
+        PhoneApkProblem.InstallFailed -> R.string.publish_phone_problem_install
+    }
 
 private val PublishStep.label: Int
     @StringRes get() = when (this) {

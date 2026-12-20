@@ -15,7 +15,7 @@ Source of truth for *what to do next*. Design reasons are in `docs/ARCHITECTURE.
 | 2 Template | DONE | `phases/phase-2-template.md` |
 | 3 Engines | DONE | `phases/phase-3-engines.md` |
 | 4 Compiled runtime | DONE | `phases/phase-4-runtime.md` |
-| 5 Features | IN PROGRESS | `phases/phase-5-features.md` |
+| 5 Features | DONE | `phases/phase-5-features.md` |
 | 6 Robustness | TODO | `phases/phase-6-robustness.md` |
 | 7 Backend + release | TODO | `phases/phase-7-backend-release.md` |
 
@@ -230,7 +230,7 @@ Goal: the wrapped app, compiled on the phone, runs embedded in Shroud, and a bro
 - **Accept:** a local project is published to a test repo in another account with the bot as collaborator, and the PR merges after green CI. A connected project gets an APK link from CI.
 - **Note:** publishing to GitHub uses the bot token from `dev_secrets` until B2. Release builds show it as unavailable.
 
-### P6 On-phone APK build: TODO
+### P6 On-phone APK build: DONE
 - **Deps:** C5, C6, P5.
 - **Do:** spike first (aapt2 for Android arm64 in the APK as a native executable, or a pure-Java resource compiler; manifest merge). Then `engine:apk`: resources + manifest, all code dexed (app + platform + libraries, multidex), apksigner with a per-project key stored on the device, install via `PackageInstaller` (`REQUEST_INSTALL_PACKAGES`, update without prompt where Android allows).
 - **Accept:** Create APK on the phone, offline, installs the template app as its own app and it starts.
