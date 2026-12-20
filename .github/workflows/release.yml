@@ -66,7 +66,8 @@ jobs:
           SHROUD_KEY_PASSWORD: ${{ secrets.SHROUD_KEY_PASSWORD }}
           SHROUD_VERSION_NAME: ${{ steps.version.outputs.name }}
           SHROUD_VERSION_CODE: ${{ steps.version.outputs.code }}
-        run: ./gradlew :app:assembleRelease --stacktrace
+        # R8 over kotlinc + the platform jars ran out of the repo default 4 GB heap on the runner.
+        run: ./gradlew -Dorg.gradle.jvmargs="-Xmx8g -XX:MaxMetaspaceSize=1g" :app:assembleRelease --stacktrace
 
       - name: Remove signing key
         if: always()
