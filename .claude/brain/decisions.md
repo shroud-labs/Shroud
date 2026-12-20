@@ -383,3 +383,12 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 - **A PR merged on GitHub meanwhile counts as Published** (seen on Nivali PR #9).
 
 **Rejected.** Fine-grained PAT per user repo (impossible for collaborator repos). Merging without CI when a repo has none (breaks "only compilable code gets published"). Publishing into a non-empty repo (would need unrelated-history merges). Auto-merging the published branch before pushing. Tying the publish job to the screen's ViewModel (CI takes minutes; leaving would cancel it).
+
+## 2026-12-20: Who handles which credential (user rule)
+
+**Decision.**
+- **Users never enter, choose or manage Shroud's tokens.** The bot credential (and whether it is a classic PAT, fine-grained PAT or App token) is entirely ours: debug builds use the developer token entry, release builds get it from the B2 backend. No user-facing screen ever mentions a bot token.
+- **The user's only GitHub step for Shroud is adding `shroud-bot` as a collaborator**: needed to import a private repo, and to publish to any repo (pushing and merging need write access). Importing a public repo needs nothing. Shroud asks for the collaborator step when it is needed (first publish, or a private import).
+- **App secrets are the user's** (e.g. the `LOCAL_PROPERTIES` Actions secret for config kept out of the repo, signing keys, API keys of their app): unavoidable, set in their repo's settings.
+
+**Rejected.** Fork-based PRs for public repos without collaborator access (the user would merge by hand and fork CI may wait for approval). A GitHub App install as the user step (different from the collaborator step the user wants; B2 may still use App-style tokens internally).

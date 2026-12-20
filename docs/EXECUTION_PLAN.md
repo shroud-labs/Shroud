@@ -252,7 +252,7 @@ Goal: the wrapped app, compiled on the phone, runs embedded in Shroud, and a bro
 
 | ID | Task | Deps | Accept |
 |---|---|---|---|
-| B2 | Bot credential backend: pushes/PRs/merges for repos where `shroud-bot` is a collaborator (or GitHub App token minting). **Required before Shroud goes to other users.** | E3, P5 | Release build publishes to GitHub; no bot credential on the device |
+| B2 | Bot credential backend: pushes/PRs/merges, invitation accept and workflow dispatch for repos where `shroud-bot` is a collaborator. The token kind (classic PAT needed for collaborator repos today) is backend-internal; users never see or choose a token. **Required before Shroud goes to other users.** | E3, P5 | Release build publishes to GitHub; no bot credential on the device |
 | B3 | Release distribution: signed release APK on GitHub Releases per tag (key in CI secrets), in-app update check | C4 | A tagged release produces an installable signed APK |
 | B1 | LLM proxy backend + `BackendCodeAgent` (optional; users keep their own key until then) | E5, R5 | Eval pass rate ≥ the direct-SDK baseline; no key needed on the device |
 
