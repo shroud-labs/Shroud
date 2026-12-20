@@ -492,3 +492,12 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **Decision** (user's choice 2026-12-20). B1 (LLM proxy backend + `BackendCodeAgent`) is not built. Users keep entering their own Anthropic key in Settings; `AnthropicCodeAgent` calling the API directly stays the only path. Q5 (per-user budget/pricing) is parked with it. Phase 7 closes with B2 and B3.
 
 **Rejected.** Building the proxy now (needs hosting, per-user auth and a paid budget decision that the user doesn't want yet). Deferring it as an open TODO in phase 7 (would keep the phase open with nothing actionable).
+
+## 2026-12-20: Phase 8 scope
+
+**Decision** (user's choices 2026-12-20). Phase 8 "Agent quality + hardening" covers every candidate from the phase 7 summary plus a new requirement:
+- **Project rules first, always.** The agent follows the wrapped repo's own conventions (`CLAUDE.md`, `AGENTS.md`, `.claude/skills/*/SKILL.md`) and reuses its design system (theme, colors, typography, shared components) whenever one exists. Where the repo has no rules, it falls back to Shroud's default app patterns (Contract + sealed UiState + UiEvent + ViewModel, one `combine` + `stateIn`, Koin, Nav3), which also ship in the template as a skill. It never hardcodes colors when a theme exists. It writes code like an expert Android/Compose engineer. (A2)
+- **On-phone storage: DataStore Preferences KMP** (A3). kotlinx-datetime is already in the catalog; the agent declined dates only because it isn't told which libraries exist.
+- Also in scope: `shroud.yaml` v2 (A1), backend CI + deploy on tag + rate limiting (H1), Studio refresh / APK watchdog / update retry (H2).
+
+**Rejected.** multiplatform-settings (third party; DataStore is Google's own and Flow-based). Room (needs KSP, which can't run on the phone). Shipping both storage libraries (two ways to do the same thing confuse the agent).

@@ -18,6 +18,7 @@ Source of truth for *what to do next*. Design reasons are in `docs/ARCHITECTURE.
 | 5 Features | DONE | `phases/phase-5-features.md` |
 | 6 Robustness | DONE | `phases/phase-6-robustness.md` |
 | 7 Backend + release | DONE | `phases/phase-7-backend-release.md` |
+| 8 Agent quality + hardening | IN PROGRESS | `phases/phase-8-agent-quality.md` |
 
 **Plan revised 2026-12-19:** on-device compilation, no Google Play, interpreter removed (see `brain/decisions.md`, ARCHITECTURE §1).
 
@@ -257,3 +258,18 @@ Goal: the wrapped app, compiled on the phone, runs embedded in Shroud, and a bro
 | B1 | LLM proxy backend + `BackendCodeAgent` (optional; users keep their own key until then). **DROPPED 2026-12-20** (user: keep bring-your-own-key for now; revisit together with Q5) | E5, R5 | Eval pass rate ≥ the direct-SDK baseline; no key needed on the device |
 
 Dropped 2026-12-19: old B3 "dev-flavor compiled preview" (now C1/C3), B4 "Play release checklist" (no Google Play).
+
+---
+
+## Phase 8: Agent quality + hardening
+
+Added 2026-12-20 from the user's choices (decisions "Phase 8 scope"). A1–A3 change the agent's prompt or the template, so each ends with an eval run against the R5 baseline (`topics/agent-evals.md`, ~$4 per full run). H1 and H2 do not depend on the A tasks.
+
+| ID | Task | Deps | Accept |
+|---|---|---|---|
+| A1 | `shroud.yaml` v2 + `ShroudConfig`: top-level `entry:` (file + function), drop `subset`/`preview`, still read v1. A repo without `shroud.yaml` falls back to `EntryFinder` instead of being refused (no "check your internet" card). Template `CLAUDE.md`/README lose the interpreter text and describe on-device compilation. Bump `templateRef` in `cases.json`, re-baseline. Topics: `workspace.md`, `template.md`, `preview.md`, `agent-evals.md` | R5 | `dark-mode-switch` and `loading-spinner` pass; JetBrains `compose-multiplatform-template` imports and runs; eval pass rate ≥ 38/40 |
+| A2 | Project conventions + design system in the agent context. The agent reads the wrapped repo's own rules (root and module `CLAUDE.md`, `AGENTS.md`, `.claude/skills/*/SKILL.md`) and a scan of its design system (theme/`MaterialTheme` setup, color schemes and tokens, typography, shapes, shared components such as `*Button`/`*Card` under a designsystem/ui/theme package), and gets them in the cached project block. Precedence, stated in `AgentPrompt.ROLE`: **project rules > Shroud default app patterns > generic Compose**. ROLE asks for expert-level Android/CMP code (state hoisting, stable params, `Modifier` first optional param, theme tokens, accessibility). Shroud's default app patterns (Contract + sealed UiState + UiEvent + ViewModel, one `combine` + `stateIn`, Koin constructor injection, Nav3; adapted from `shroud-architecture` to wrapped apps) ship in the template as `.claude/skills/app-architecture/SKILL.md` and are injected for imported repos that have no rules of their own. Size budget for the block; no secrets read (respect the secret scan rules). New eval cases | A1 | New eval cases: a snapshot with its own theme + components → the agent uses `MaterialTheme.colorScheme`/the project's components, no new hardcoded `Color(0x…)`; a snapshot whose skill contradicts the default pattern → the project's skill wins; a new screen in the template follows Contract/UiState/ViewModel. Pass rate ≥ baseline |
+| A3 | Platform catalog: add DataStore Preferences KMP (`androidx.datastore:datastore-preferences` + `datastore-preferences-core`, user choice 2026-12-20) with its closure (okio), `-keep` in `engine/compiler/consumer-rules.pro`, platform sample + `PlatformDeviceTest`. Tell the agent which libraries the platform provides (kotlinx-datetime is already there but the agent declines dates), e.g. a generated list in the project block or via `read_api_spec`. Update the eval cases "today's date" and "remember the count" from declined to expected changes. Topic: `libraries.md` | A2 | The sample app saves and reads a value with DataStore and shows today's date on the device; both eval cases pass with a change; pass rate ≥ baseline |
+| H1 | Backend CI + deploy on tag + rate limiting: a `backend` job in Shroud CI (`npm ci && npm test && npm run typecheck`), a deploy workflow on `backend-vX.Y.Z` tags (Cloudflare API token as an Actions secret, entered by the user), per-user token-mint rate limit in the Worker. Topic: `bot-backend.md` | B2 | CI runs the backend tests on PRs; a tag deploys; over-limit requests get 429 and the phone shows a friendly retry message |
+| H2 | Robustness follow-ups: Studio reloads the checkout after Publisher commits a CI fix; `ApkBuildService` OOM/hang watchdog mapped to a failure with Retry; keep the verified update APK in the cache so a failed or cancelled install can be retried without downloading it again. Topics: `studio.md`, `apk.md`, `release.md` | P5, P6, B3 | Each case reproduced on the emulator before and after the fix |
+

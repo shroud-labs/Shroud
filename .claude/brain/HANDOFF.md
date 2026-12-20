@@ -2,14 +2,10 @@
 
 Overwrite this file at the end of every task. It must be enough to resume from a cold context.
 
-- **Updated:** 2026-12-20 (phase 7 closed)
-- **Current phase:** none. **All plan phases 0–7 are DONE**; `docs/EXECUTION_PLAN.md` has no phase 8 yet. Read only the "Phase summary" blocks of the phase journals.
-- **Last finished task:** phase 7 close-out. B1 (LLM proxy) was **dropped by the user** (keep bring-your-own-key; Q5 parked; decisions "B1 LLM proxy dropped").
-- **Next task: ask the user what comes next, then add it to the plan as phase 8** before coding. Candidates from the phase summaries (most urgent first):
-  1. `shroud.yaml` v2 + `ShroudConfig` + template `CLAUDE.md` without interpreter text (`topics/workspace.md`); fixes both R5 eval failures and the refusal of templates without `shroud.yaml`. Bump `templateRef` in `cases.json` and re-baseline.
-  2. Product question: libraries for dates and on-phone storage (kotlinx-datetime, DataStore/settings) in the platform catalog.
-  3. Backend CI + deploy-on-tag, rate limiting (`topics/bot-backend.md`).
-  4. Studio refresh after Publisher commits a CI fix; `ApkBuildService` OOM watchdog; keep the verified update APK for an install retry.
+- **Updated:** 2026-12-20 (phase 8 planned)
+- **Current phase:** 8 Agent quality + hardening (`phases/phase-8-agent-quality.md`). Phases 0–7 DONE: read only their "Phase summary" blocks.
+- **Last finished task:** phase 8 planning (user picked all candidates plus "agent follows the project's own rules and design system first"; decisions "Phase 8 scope").
+- **Next task: A1** `shroud.yaml` v2 + `ShroudConfig` + template docs without interpreter text (`docs/EXECUTION_PLAN.md` phase 8). Then A2 (project conventions + design system in the agent context), A3 (DataStore + tell the agent the platform libraries), H1 (backend CI/deploy/rate limit), H2 (Studio refresh, APK watchdog, update retry).
 - **Releases:** `v0.1.1` is the current one (fixes the Import crash in `v0.1.0`). Cutting the next: `topics/release.md`.
 - **Blockers:**
   - **Host disk is tight** (≈3 GB free on 2026-12-20). A release build needs ~1.5 GB extra: after it, delete `app/build/outputs/mapping/release`, `app/build/intermediates/{mapping,unmerged_obfuscation_mapping_file,unmerged_obfuscation_mapping_partition_file}/release`. If `adb devices` shows `offline`, `adb kill-server` and cold-boot (`emulator -avd Pixel_10_Pro -no-snapshot-load`).

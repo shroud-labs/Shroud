@@ -14,6 +14,7 @@ Engineering memory that survives `/clear`. Read `HANDOFF.md` first, then this in
 | `phases/phase-5-features.md` | studio, changes, settings, publish, on-phone APK |
 | `phases/phase-6-robustness.md` | crash isolation, offline, conflicts, CI auto-fix, evals |
 | `phases/phase-7-backend-release.md` | bot credential backend, GitHub Releases, optional LLM proxy |
+| `phases/phase-8-agent-quality.md` | shroud.yaml v2, project conventions + design system for the agent, DataStore, backend CI, robustness follow-ups |
 
 ## Topic notes (`topics/`)
 
