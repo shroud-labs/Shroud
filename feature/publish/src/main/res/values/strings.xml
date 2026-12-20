@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="publish_title">Publish</string>
+    <string name="publish_back">Back</string>
+    <string name="publish_loading">Checking how this app can be published</string>
+    <string name="publish_missing">This app is no longer on this phone.</string>
+
+    <string name="publish_github_heading">Publish to GitHub</string>
+    <string name="publish_github_body">Sends your saved changes to github.com/%1$s. Shroud waits until GitHub has checked that the app builds, then adds the changes to the app.</string>
+    <string name="publish_github_unavailable">Publishing to GitHub isn\'t available in this version of Shroud yet.</string>
+    <string name="publish_github_action">Publish</string>
+    <string name="publish_connect_intro">Your app is only on this phone. To publish it, put it in a GitHub project of your own:</string>
+    <string name="publish_connect_step_1">1. On github.com, create a new, empty project (a repository). Don\'t add a README.</string>
+    <string name="publish_connect_step_2">2. In the project\'s Settings, open Collaborators and add shroud-bot.</string>
+    <string name="publish_connect_step_3">3. Copy the project\'s link and paste it here.</string>
+    <string name="publish_connect_label">Link to your GitHub project</string>
+    <string name="publish_connect_placeholder">github.com/yourname/myapp</string>
+    <string name="publish_connect_action">Connect and publish</string>
+    <string name="publish_step_access">Checking that Shroud can publish</string>
+    <string name="publish_step_checks">Adding build checks</string>
+    <string name="publish_step_uploading">Uploading your changes</string>
+    <string name="publish_step_request">Asking GitHub to add your changes</string>
+    <string name="publish_step_waiting">GitHub is checking that the app builds. This can take several minutes, and you can leave this screen.</string>
+    <string name="publish_step_merging">Adding your changes to the app</string>
+    <string name="publish_step_progress">Step %1$d of %2$d</string>
+    <string name="publish_see_checks">See the checks on GitHub</string>
+    <string name="publish_published">Published. Your changes are now part of the app on GitHub.</string>
+    <string name="publish_open_github">Open on GitHub</string>
+    <string name="publish_done">Done</string>
+    <string name="publish_try_again">Try again</string>
+
+    <string name="publish_apk_heading">Create app file (APK)</string>
+    <string name="publish_apk_body">GitHub builds an app file of the published version that you can install on Android phones.</string>
+    <string name="publish_apk_needs_github">Publish to GitHub first. Building the app file on this phone is coming later.</string>
+    <string name="publish_apk_unavailable">Creating an app file isn\'t available in this version of Shroud yet.</string>
+    <string name="publish_apk_action">Create APK</string>
+    <string name="publish_apk_step_starting">Starting the build on GitHub</string>
+    <string name="publish_apk_step_building">GitHub is building the app file. This can take several minutes.</string>
+    <string name="publish_apk_step_collecting">Getting the app file</string>
+    <string name="publish_apk_see_build">See the build on GitHub</string>
+    <string name="publish_apk_ready">Your app file is ready. GitHub asks you to sign in before downloading it.</string>
+    <string name="publish_apk_download">Download app file</string>
+    <string name="publish_apk_build_failed">The app file couldn\'t be built. The build on GitHub shows what went wrong.</string>
+
+    <string name="publish_problem_not_available">Publishing to GitHub isn\'t available in this version of Shroud yet.</string>
+    <string name="publish_problem_invalid_link">That doesn\'t look like a GitHub project link. It should look like github.com/yourname/myapp.</string>
+    <string name="publish_problem_not_found">No project was found at that link. Check the link, and that shroud-bot is invited as a collaborator.</string>
+    <string name="publish_problem_not_invited">shroud-bot isn\'t a collaborator on that project yet. Add it in the project\'s Settings, under Collaborators.</string>
+    <string name="publish_problem_cannot_push">shroud-bot can see the project but can\'t change it. Give it Write access in the project\'s Settings, under Collaborators.</string>
+    <string name="publish_problem_not_empty">That project already has files. Create a new, empty project for this app.</string>
+    <string name="publish_problem_already_used">Another app on this phone already uses that project.</string>
+    <string name="publish_problem_not_connected">Connect this app to a GitHub project first.</string>
+    <string name="publish_problem_nothing">There are no new changes to publish.</string>
+    <string name="publish_problem_change_in_progress">You\'re in the middle of a change. Keep it or go back in your app first, then publish.</string>
+    <string name="publish_problem_someone_else">Someone else published changes in the meantime. Close this app and open it again to combine them, then publish.</string>
+    <string name="publish_problem_offline">You\'re offline. Connect to the internet and try again.</string>
+    <string name="publish_problem_busy">GitHub isn\'t answering right now. Try again in a few minutes.</string>
+    <string name="publish_problem_checks_failed">GitHub found that the app doesn\'t build, so your changes weren\'t added. The checks show what went wrong.</string>
+    <string name="publish_problem_no_checks">GitHub didn\'t start checking the app. Check that GitHub Actions is turned on for the project, then try again.</string>
+    <string name="publish_problem_merge">GitHub didn\'t allow adding the changes yet. Try again in a moment.</string>
+    <string name="publish_problem_no_apk">This project\'s build on GitHub can\'t make an app file. Publish once from Shroud so it adds its build checks, then try again.</string>
+    <string name="publish_problem_unexpected">Something went wrong. Try again.</string>
+</resources>

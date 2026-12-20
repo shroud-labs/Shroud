@@ -70,4 +70,9 @@ class Workspace internal constructor(
         val root = storage.checkoutDir(id)
         ProjectShapeReader.read(root, FileIndexer.index(root))
     }
+
+    /** Adds Shroud's build check (`ci.yml`) when the checkout has none; returns whether it was added. */
+    suspend fun addCiWorkflowIfMissing(id: ProjectId): Boolean = withContext(ioDispatcher) {
+        CiWorkflow.addIfMissing(storage.checkoutDir(id))
+    }
 }

@@ -76,7 +76,7 @@ class SettingsViewModel(
 
     val uiState: StateFlow<SettingsUiState> = combine(stored, local) { stored, local ->
         val showDev = isDebugBuild && stored.devMode
-        val apps = stored.apps.map { AppItem(it.id, it.name, it.repo.fullName) }
+        val apps = stored.apps.map { AppItem(it.id, it.name, it.repo?.fullName) }
         SettingsUiState.Loaded(
             apiKey = ApiKeyUi(
                 isSaved = stored.keySaved,

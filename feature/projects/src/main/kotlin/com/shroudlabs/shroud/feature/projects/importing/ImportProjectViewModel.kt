@@ -96,7 +96,7 @@ private fun ImportOutcome.Checked.toReport(): ImportProjectUiState.Report {
     val shape = report.shape
     val blockers = report.blockers
     return ImportProjectUiState.Report(
-        repoFullName = project.repo.fullName,
+        repoFullName = project.repo?.fullName.orEmpty(),
         isSupported = report.isSupported,
         canRun = report.canRun,
         checks = listOf(

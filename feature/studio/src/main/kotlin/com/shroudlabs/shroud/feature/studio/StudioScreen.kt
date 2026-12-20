@@ -56,6 +56,7 @@ fun StudioRoute(
     projectId: ProjectId,
     onClose: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenPublish: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: StudioViewModel = koinViewModel { parametersOf(projectId) },
 ) {
@@ -68,6 +69,7 @@ fun StudioRoute(
             StudioUiEvent.Close -> onClose()
             StudioUiEvent.RequestMicPermission -> micPermission.launch(Manifest.permission.RECORD_AUDIO)
             StudioUiEvent.OpenSettings -> onOpenSettings()
+            StudioUiEvent.OpenPublish -> onOpenPublish()
         }
     }
     StudioScreen(uiState = uiState, contract = viewModel, modifier = modifier)
@@ -94,6 +96,7 @@ fun StudioScreen(
             actions = {
                 if (uiState is StudioUiState.Loaded) {
                     HistoryButton(uiState, contract)
+                    PublishButton(uiState, contract)
                     AppStatusPill(uiState)
                 }
             },
@@ -183,6 +186,19 @@ private fun HistoryButton(state: StudioUiState.Loaded, contract: StudioContract)
 }
 
 @Composable
+private fun PublishButton(state: StudioUiState.Loaded, contract: StudioContract) {
+    // Publishing pushes saved changes only. It stays possible when the app can't run here (problem
+    // card), since CI decides whether it builds; the publisher refuses while edits are unsaved.
+    IconButton(
+        onClick = contract::onOpenPublish,
+        enabled = (state.panel is StudioPanel.Ready || state.panel is StudioPanel.Problem) && state.history == null,
+        modifier = Modifier.testTag("studio_publish_button"),
+    ) {
+        Icon(imageVector = ShroudIcons.Publish, contentDescription = stringResource(R.string.studio_publish_open))
+    }
+}
+
+@Composable
 private fun AppStatusPill(state: StudioUiState.Loaded) {
     val saved = (state.panel as? StudioPanel.Ready)?.saved == true
     val (label, tone) = when {
@@ -214,6 +230,7 @@ private object PreviewStudioContract : StudioContract {
     override fun onUndo() {}
     override fun onFix() {}
     override fun onOpenSettings() {}
+    override fun onOpenPublish() {}
     override fun onDismissNotice() {}
     override fun onOpenHistory() {}
     override fun onCloseHistory() {}

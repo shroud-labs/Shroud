@@ -15,6 +15,7 @@ import com.shroudlabs.shroud.core.domain.MergeState
 import com.shroudlabs.shroud.core.domain.PipelineState
 import com.shroudlabs.shroud.core.domain.ProjectId
 import com.shroudlabs.shroud.core.domain.RemoteStatus
+import com.shroudlabs.shroud.core.domain.SESSION_SLUG
 import java.util.UUID
 import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
@@ -56,7 +57,7 @@ internal class PublishedChanges(
                 val branch = git.currentBranch(projectId)
                 // A published (e.g. squash-merged) session is not a conflict: continue on a new one.
                 if (branch != null && git.mergeState(projectId, branch) == MergeState.Merged) {
-                    git.startSession(projectId, StudioCoordinator.SESSION_SLUG)
+                    git.startSession(projectId, SESSION_SLUG)
                     Outcome.Moved(git.head(projectId), gotLatest = false)
                 } else {
                     Outcome.Conflict(PipelineState.Conflict(status.localHead, status.remoteHead))

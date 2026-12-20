@@ -43,10 +43,14 @@ internal class RemoteOps(private val tokens: GitHubTokenSource) {
         return FetchResult.Fetched(status(git.repository))
     }
 
-    suspend fun push(git: Git): PushResult {
+    suspend fun push(git: Git, branchName: String?): PushResult {
         val repo = git.repository
-        val branch = repo.fullBranch?.takeIf { it.startsWith(Constants.R_HEADS) } ?: error("HEAD is not on a branch")
-        val local = repo.resolve(Constants.HEAD) ?: error("Branch has no commits")
+        val branch = if (branchName != null) {
+            Constants.R_HEADS + branchName
+        } else {
+            repo.fullBranch?.takeIf { it.startsWith(Constants.R_HEADS) } ?: error("HEAD is not on a branch")
+        }
+        val local = repo.resolve(branch) ?: error("Branch $branch has no commits")
         val fetched = fetch(git)
         if (fetched is FetchResult.Failed) return PushResult.Failed(fetched.reason)
         val remote = repo.resolve(trackingRef(Repository.shortenRefName(branch)))

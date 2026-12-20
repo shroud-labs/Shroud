@@ -98,7 +98,8 @@ sealed interface GitHubUi {
 data class AppItem(
     val id: ProjectId,
     val name: String,
-    val repoFullName: String,
+    /** Null while the app is only on this phone. */
+    val repoFullName: String?,
 )
 
 data class DevUi(

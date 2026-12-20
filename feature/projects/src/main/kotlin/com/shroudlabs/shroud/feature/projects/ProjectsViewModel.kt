@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shroudlabs.shroud.core.data.ProjectRepository
 import com.shroudlabs.shroud.core.domain.ProjectId
-import com.shroudlabs.shroud.core.domain.ProjectStatus
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,9 +29,8 @@ class ProjectsViewModel(
                         ProjectItem(
                             id = it.id,
                             name = it.name,
-                            repoFullName = it.repo.fullName,
+                            repoFullName = it.repo?.fullName,
                             origin = it.origin,
-                            isSettingUp = it.status == ProjectStatus.SettingUp,
                         )
                     },
                 )
@@ -57,9 +55,6 @@ class ProjectsViewModel(
     }
 
     override fun onOpenProject(id: ProjectId) {
-        viewModelScope.launch {
-            val item = (uiState.value as? ProjectsUiState.Loaded)?.projects?.firstOrNull { it.id == id } ?: return@launch
-            _events.emit(if (item.isSettingUp) ProjectsUiEvent.ResumeSetup(id) else ProjectsUiEvent.OpenProject(id))
-        }
+        viewModelScope.launch { _events.emit(ProjectsUiEvent.OpenProject(id)) }
     }
 }

@@ -71,6 +71,31 @@ class GitScenarioTest {
     }
 
     @Test
+    fun phoneOnlyAppIsConnectedAndPublishedLater(): Unit = runBlocking {
+        Git.init().setBare(true).setInitialBranch("main").setDirectory(remoteDir).call().close()
+        val git = repository()
+        val local = project("local").copy(repo = null)
+        checkout(local).write("settings.gradle.kts", "rootProject.name = \"Scenario\"\n")
+        assertIs<CommitResult.Committed>(git.initialize(local, "Create app"))
+        Git.open(checkout(local)).use { assertTrue(it.repository.config.getSubsections("remote").isEmpty()) }
+
+        // Studio works without a remote: a session branch from the local default branch.
+        val session = git.startSession(local.id, "changes")
+        checkout(local).write("Greeting.kt", "val greeting = \"Hello\"\n")
+        val change = assertIs<CommitResult.Committed>(git.commit(local.id, "Add greeting"))
+
+        git.connect(local.id, RepoRef("someone", "empty"), "main")
+        assertIs<PushResult.Pushed>(git.push(local.id, "main"))
+        assertEquals(change.commit, assertIs<PushResult.Pushed>(git.push(local.id, session)).commit)
+        assertEquals(session, git.currentBranch(local.id))
+        Git.open(remoteDir).use { remote ->
+            assertEquals(change.commit.value, remote.repository.resolve("refs/heads/$session").name)
+            assertTrue(remote.repository.resolve("refs/heads/main") != null)
+        }
+        assertEquals(RemoteStatus.Ahead(1), git.defaultBranchStatus(local.id))
+    }
+
+    @Test
     fun fullSessionAgainstThrowawayRemote() = runBlocking {
         Git.init().setBare(true).setInitialBranch("main").setDirectory(remoteDir).call().close()
         val git = repository()

@@ -363,3 +363,23 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 - **GitHub sign-in copies the code and opens the browser in one tap**; polling continues in the ViewModel until approve/deny/expire/cancel.
 
 **Rejected.** A dev section supplied by `app/src/debug` through a slot (more plumbing for the same result as the constant guard). Validating the key with a real Messages call (costs tokens). Storing per-request usage history (a monthly total per model is all the screen needs). Showing tokens to all users (meaningless to non-developers).
+
+## 2026-12-19: P5 Publish
+
+**Decision.**
+- **Test repo is the user's own private `koubicl/Nivali`** (user's choice, after being told it is private, real code, default branch `develop`, no CI, no branch protection on a free plan). The P5 test PR merges into its `develop`.
+- **Bot reaches user repos with a classic PAT** (`repo` + `workflow`; user's choice). Fine-grained PATs can't reach a personal repo where the bot is only a collaborator, and can't list or accept its invitations (seen: 404 on Nivali, empty invitation list). Still dev-only (`dev_secrets`/Settings → Developer); B2 replaces it.
+- **Private repos are allowed** for import and publishing once `shroud-bot` can see them (user's choice). Import accepts a pending invitation and looks again when GitHub answers 404.
+- **Shroud adds `.github/workflows/ci.yml` when a repo has none** (user's choice): Android-only (`./gradlew assembleDebug`, JDK 21), `workflow_dispatch`, artifact `android-apk`, aggregator job `CI passed`. It is committed on the session branch ("Add build checks for Shroud") and arrives with the first PR. An existing `ci.yml` is never touched.
+- **Creating is local-only:** `Project.repo` is nullable (null = "Only on this phone"); no remote until `GitRepository.connect`. `ProjectStatus`/"Not finished"/resume are gone; old `SettingUp` records load as phone-only. The create form lost the GitHub name field (the Gradle root name is derived from the app name).
+- **Connecting a phone-only app requires an empty repo** (no branches), so nothing of the user's is overwritten; the first publish pushes the default branch, then the session branch.
+- **Publish = Publisher in a process-wide scope** (`feature:publish`): access check (accept invitation, `permissions.push`) → add checks → fetch → nothing new / someone else changed → push → find or open PR (title = the single change or "Update <app> (n changes)", body credits the signed-in login) → poll `ci.yml` runs for the pushed sha (3 min to start) → squash-merge with the expected head (5 tries for GitHub's mergeability lag) → fetch + new session branch. Leaving the screen doesn't stop it; Publish again resumes (push no-op, PR found).
+- **Diverged with the published branch → "close and reopen to combine"**, not an automatic merge: ARCHITECTURE forbids pushing a merge without preview, and Studio's P3 conflict flow runs on open.
+- **Publish does not drive `PipelineState`** (`Pushing`/`Synced(build)` stay unused): it runs on its own screen with its own `PublishRun` state, and the coordinator stays the only writer of the Studio pipeline.
+- **Create APK (CI)** dispatches `ci.yml` on the default branch (the published version), finds the run created after the dispatch (30 s clock skew), polls it and links the `android-apk` artifact on github.com (browser sign-in needed for downloads). Phone-only apps are told to publish first (P6 builds on the phone).
+
+- **Generated `ci.yml` writes `local.properties` from an optional `LOCAL_PROPERTIES` Actions secret** (user's choice after Nivali's CI failed for missing chain config): generic for apps whose build needs config kept out of the repo. Nivali's secret holds the public Sepolia RPC, chainId 11155111 and a placeholder contract (user said the RPC is public).
+- **Publish is reachable from Studio's problem card**: apps that can't run embedded (Nivali) can still publish, CI decides. The publisher refuses while `git.diff` shows unsaved edits, because committing the checks stages everything.
+- **A PR merged on GitHub meanwhile counts as Published** (seen on Nivali PR #9).
+
+**Rejected.** Fine-grained PAT per user repo (impossible for collaborator repos). Merging without CI when a repo has none (breaks "only compilable code gets published"). Publishing into a non-empty repo (would need unrelated-history merges). Auto-merging the published branch before pushing. Tying the publish job to the screen's ViewModel (CI takes minutes; leaving would cancel it).

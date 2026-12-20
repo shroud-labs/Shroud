@@ -499,7 +499,9 @@ private class FakeGit : GitRepository {
 
     override suspend fun fetch(projectId: ProjectId): FetchResult = FetchResult.Fetched(RemoteStatus.UpToDate)
 
-    override suspend fun push(projectId: ProjectId) = error("not used")
+    override suspend fun connect(projectId: ProjectId, repo: RepoRef, defaultBranch: String) = error("not used")
+
+    override suspend fun push(projectId: ProjectId, branch: String?) = error("not used")
 
     override suspend fun revert(projectId: ProjectId, commit: CommitId): RevertResult = revertResult
 

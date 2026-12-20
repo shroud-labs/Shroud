@@ -224,7 +224,7 @@ Goal: the wrapped app, compiled on the phone, runs embedded in Shroud, and a bro
 - **Accept:** a user with no `dev_secrets` can enter a key and run the agent. Dev-only fields are absent from the release build.
 - **Result:** `feature:settings` (`brain/topics/settings.md`). On the emulator, with the key removed, Studio showed "Add your Claude key"; the key typed in Settings was checked and saved, and Try again ran the real agent to a review card. Settings showed the estimated cost ($0.07). Models: Opus 5.5 (default), Sonnet 5.5, Fable 5.2. The release APK contains no developer strings or test tags. Not verified: completing GitHub sign-in (needs a browser approval), deleting a project on device, physical device.
 
-### P5 Publish: TODO
+### P5 Publish: DONE
 - **Deps:** P2, P4.
 - **Do:** Publish screen with two choices. **Publish to GitHub:** connect a repo (paste link, explain "add `shroud-bot` as a collaborator", check and accept the invitation as the bot), push the session branch, open the PR, poll CI, squash-merge when green. **Create APK:** CI artifact for connected projects (workflow dispatch + artifact link), on-phone build once P6 lands. Make P1's create flow local-only (no `shroud-labs` repo).
 - **Accept:** a local project is published to a test repo in another account with the bot as collaborator, and the PR merges after green CI. A connected project gets an APK link from CI.

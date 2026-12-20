@@ -31,6 +31,8 @@ interface StudioContract {
 
     fun onOpenSettings()
 
+    fun onOpenPublish()
+
     fun onDismissNotice()
 
     fun onOpenHistory()
@@ -130,4 +132,6 @@ sealed interface StudioUiEvent {
     data object RequestMicPermission : StudioUiEvent
 
     data object OpenSettings : StudioUiEvent
+
+    data object OpenPublish : StudioUiEvent
 }

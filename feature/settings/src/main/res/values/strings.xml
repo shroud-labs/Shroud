@@ -57,6 +57,7 @@
 
     <string name="settings_apps_heading">Your apps</string>
     <string name="settings_apps_empty">You have no apps yet.</string>
+    <string name="settings_app_only_on_phone">Only on this phone</string>
     <string name="settings_apps_delete">Delete</string>
     <string name="settings_apps_delete_label">Delete %1$s</string>
     <string name="settings_delete_title">Delete %1$s?</string>

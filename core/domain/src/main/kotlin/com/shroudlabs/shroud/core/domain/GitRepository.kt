@@ -10,8 +10,14 @@ interface GitRepository {
     /** Clones the project's repo into its empty checkout (imports). */
     suspend fun clone(project: Project): CloneResult
 
-    /** Turns a freshly bootstrapped checkout (no `.git`) into a repo with one commit on the default branch. */
+    /**
+     * Turns a freshly bootstrapped checkout (no `.git`) into a repo with one commit on the default
+     * branch. A project without a repo gets no remote until [connect].
+     */
     suspend fun initialize(project: Project, message: String): CommitResult
+
+    /** Points the checkout at [repo] on GitHub, e.g. when a phone-only app is published for the first time. */
+    suspend fun connect(projectId: ProjectId, repo: RepoRef, defaultBranch: String)
 
     /**
      * Creates and checks out `shroud/<yyyyMMdd>-<slug>` from the last fetched default branch
@@ -32,8 +38,11 @@ interface GitRepository {
     /** Compares the current branch with its remote branch, or with the default branch before the first push. */
     suspend fun fetch(projectId: ProjectId): FetchResult
 
-    /** Pushes the current branch. Fetches first; a moved remote branch is [PushResult.Rejected], not an overwrite. */
-    suspend fun push(projectId: ProjectId): PushResult
+    /**
+     * Pushes [branch], or the current branch when null. Fetches first; a moved remote branch is
+     * [PushResult.Rejected], not an overwrite.
+     */
+    suspend fun push(projectId: ProjectId, branch: String? = null): PushResult
 
     /** Adds a commit that undoes [commit]. The working tree must be clean. */
     suspend fun revert(projectId: ProjectId, commit: CommitId): RevertResult
@@ -63,6 +72,9 @@ interface GitRepository {
     /** Uncommitted edits against HEAD as a unified diff, cut at [maxChars]. For developer mode. */
     suspend fun diff(projectId: ProjectId, maxChars: Int): String
 }
+
+/** Slug of Shroud's working branches, `shroud/<yyyyMMdd>-changes`. */
+const val SESSION_SLUG = "changes"
 
 /** How to combine the user's version with the one others published. */
 enum class MergeResolution {

@@ -276,7 +276,7 @@ internal fun AppsSection(apps: List<AppItem>, contract: SettingsContract) {
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(app.name, style = ShroudTheme.typography.bodyLarge)
-                        Body(app.repoFullName)
+                        Body(app.repoFullName ?: stringResource(R.string.settings_app_only_on_phone))
                     }
                     val label = stringResource(R.string.settings_apps_delete_label, app.name)
                     ShroudButton(

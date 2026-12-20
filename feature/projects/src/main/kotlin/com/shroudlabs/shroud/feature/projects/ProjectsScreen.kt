@@ -30,8 +30,6 @@ import com.shroudlabs.shroud.core.designsystem.component.ShroudButton
 import com.shroudlabs.shroud.core.designsystem.component.ShroudButtonStyle
 import com.shroudlabs.shroud.core.designsystem.component.ShroudIcons
 import com.shroudlabs.shroud.core.designsystem.component.ShroudTopBar
-import com.shroudlabs.shroud.core.designsystem.component.StatusPill
-import com.shroudlabs.shroud.core.designsystem.component.StatusTone
 import com.shroudlabs.shroud.core.designsystem.preview.FontScalePreview
 import com.shroudlabs.shroud.core.designsystem.preview.ShroudPreview
 import com.shroudlabs.shroud.core.designsystem.preview.ThemePreviews
@@ -47,7 +45,6 @@ fun ProjectsRoute(
     onCreateApp: () -> Unit,
     onImportApp: () -> Unit,
     onOpenProject: (ProjectId) -> Unit,
-    onResumeSetup: (ProjectId) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProjectsViewModel = koinViewModel(),
@@ -58,7 +55,6 @@ fun ProjectsRoute(
             ProjectsUiEvent.CreateApp -> onCreateApp()
             ProjectsUiEvent.ImportApp -> onImportApp()
             is ProjectsUiEvent.OpenProject -> onOpenProject(event.id)
-            is ProjectsUiEvent.ResumeSetup -> onResumeSetup(event.id)
             ProjectsUiEvent.OpenSettings -> onOpenSettings()
         }
     }
@@ -162,7 +158,7 @@ private fun ProjectCard(
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ShroudSpacing.xs)) {
                 Text(text = item.name, style = ShroudTheme.typography.titleMedium)
                 Text(
-                    text = item.repoFullName,
+                    text = item.repoFullName ?: stringResource(R.string.projects_only_on_phone),
                     style = ShroudTheme.typography.bodyMedium,
                     color = ShroudTheme.colors.onSurfaceVariant,
                 )
@@ -177,9 +173,6 @@ private fun ProjectCard(
                     color = ShroudTheme.colors.onSurfaceVariant,
                 )
             }
-            if (item.isSettingUp) {
-                StatusPill(label = stringResource(R.string.projects_status_setting_up), tone = StatusTone.Warning)
-            }
         }
     }
 }
@@ -192,9 +185,9 @@ private val previewContract = object : ProjectsContract {
 }
 
 private val sampleProjects = listOf(
-    ProjectItem(ProjectId("a"), "Recipe Box", "shroud-labs/recipe-box", ProjectOrigin.Template, isSettingUp = false),
-    ProjectItem(ProjectId("b"), "Habit Tracker", "shroud-labs/habits", ProjectOrigin.Template, isSettingUp = true),
-    ProjectItem(ProjectId("c"), "kmp-weather", "someone/kmp-weather", ProjectOrigin.Imported, isSettingUp = false),
+    ProjectItem(ProjectId("a"), "Recipe Box", "jane/recipe-box", ProjectOrigin.Template),
+    ProjectItem(ProjectId("b"), "Habit Tracker", null, ProjectOrigin.Template),
+    ProjectItem(ProjectId("c"), "kmp-weather", "someone/kmp-weather", ProjectOrigin.Imported),
 )
 
 @ThemePreviews

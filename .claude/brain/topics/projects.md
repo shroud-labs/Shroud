@@ -4,9 +4,9 @@ Created by P1 (2026-12-19). Listing, creating and importing apps.
 
 ## Flows
 
-- **Create** (`ProjectCreator`): spec check → bot token present → `GitHubRepos.find` must be NotFound → `Workspace.createFromTemplate` → `GitRepository.initialize` ("Create <name> from Shroud template <sha>") → save `SettingUp` → `finish`: `createInOrg` (AlreadyExists tolerated) → `push` (Rejected = name taken) → `protectBranch(main)` → invite signed-in user (non-fatal) → save `Ready`. Local failures delete the project; GitHub failures keep it for "Try again" (list item "Not finished" reopens `CreateProject(resumeProjectId)`).
-- **Import** (`ProjectImporter`): `GitHubRepoLink.parse` (github.com links, `owner/repo`) → `find` (private = not found) → not already added → `clone` → `CompatibilityChecker.check` → report. "Add" saves the project; Cancel/Close/back deletes the clone.
-- Owner of generated repos: `shroud-labs` (Q3).
+- **Create** (`ProjectCreator`, local-only since P5): spec check → `Workspace.createFromTemplate` → `GitRepository.initialize` (no remote) → save with `repo = null` ("Only on this phone"). Failures delete the project. GitHub comes later through Publish (`topics/publish.md`).
+- **Import** (`ProjectImporter`): `GitHubRepoLink.parse` (github.com links, `owner/repo`) → `find` (404 → accept the bot's invitation → find again; private repos allowed since P5) → not already added → `clone` → `CompatibilityChecker.check` → report. "Add" saves the project; Cancel/Close/back deletes the clone.
+- Generated repos in `shroud-labs` are gone (P5); old `SettingUp` records load as phone-only.
 
 ## Compatibility report
 

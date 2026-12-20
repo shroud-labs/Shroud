@@ -174,6 +174,10 @@ class StudioViewModel(
         viewModelScope.launch { _events.emit(StudioUiEvent.OpenSettings) }
     }
 
+    override fun onOpenPublish() {
+        viewModelScope.launch { _events.emit(StudioUiEvent.OpenPublish) }
+    }
+
     override fun onDismissNotice() {
         input.update { it.copy(notice = null) }
     }

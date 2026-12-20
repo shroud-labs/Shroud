@@ -9,7 +9,6 @@ import com.shroudlabs.shroud.core.domain.CommitId
 import com.shroudlabs.shroud.core.domain.Project
 import com.shroudlabs.shroud.core.domain.ProjectId
 import com.shroudlabs.shroud.core.domain.ProjectOrigin
-import com.shroudlabs.shroud.core.domain.ProjectStatus
 import com.shroudlabs.shroud.core.domain.RepoRef
 import java.util.UUID
 import kotlin.time.Instant
@@ -83,36 +82,37 @@ class ProjectRepository(
 private data class ProjectRecord(
     val id: String,
     val name: String,
-    val owner: String,
-    val repo: String,
+    val owner: String? = null,
+    val repo: String? = null,
     val origin: String,
     val defaultBranch: String,
     val createdAtMillis: Long,
     val lastGoodCommit: String? = null,
-    val status: String = ProjectStatus.Ready.name,
+    /** Written before P5 made creating local-only; "SettingUp" means the GitHub repo was never finished. */
+    val status: String? = null,
 ) {
     fun toProject() = Project(
         id = ProjectId(id),
         name = name,
-        repo = RepoRef(owner, repo),
+        repo = if (owner != null && repo != null && status != LEGACY_SETTING_UP) RepoRef(owner, repo) else null,
         origin = ProjectOrigin.valueOf(origin),
         defaultBranch = defaultBranch,
         createdAt = Instant.fromEpochMilliseconds(createdAtMillis),
         lastGoodCommit = lastGoodCommit?.let(::CommitId),
-        status = ProjectStatus.valueOf(status),
     )
 
     companion object {
+        const val LEGACY_SETTING_UP = "SettingUp"
+
         fun of(project: Project) = ProjectRecord(
             id = project.id.value,
             name = project.name,
-            owner = project.repo.owner,
-            repo = project.repo.name,
+            owner = project.repo?.owner,
+            repo = project.repo?.name,
             origin = project.origin.name,
             defaultBranch = project.defaultBranch,
             createdAtMillis = project.createdAt.toEpochMilliseconds(),
             lastGoodCommit = project.lastGoodCommit?.value,
-            status = project.status.name,
         )
     }
 }

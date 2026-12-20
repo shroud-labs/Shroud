@@ -7,12 +7,14 @@ import com.shroudlabs.shroud.core.domain.GitRepository
 import com.shroudlabs.shroud.core.domain.Project
 import com.shroudlabs.shroud.core.domain.ProjectId
 import com.shroudlabs.shroud.core.domain.ProjectOrigin
-import com.shroudlabs.shroud.core.domain.ProjectStatus
+import com.shroudlabs.shroud.core.domain.RepoRef
 import com.shroudlabs.shroud.core.domain.RemoteFailure
 import com.shroudlabs.shroud.engine.github.GitHubError
 import com.shroudlabs.shroud.engine.github.GitHubRepoLink
 import com.shroudlabs.shroud.engine.github.GitHubRepos
 import com.shroudlabs.shroud.engine.github.GitHubResult
+import com.shroudlabs.shroud.engine.github.InvitationResult
+import com.shroudlabs.shroud.engine.github.RepoInfo
 import com.shroudlabs.shroud.engine.libraries.CompatibilityChecker
 import com.shroudlabs.shroud.engine.libraries.CompatibilityReport
 import kotlin.coroutines.cancellation.CancellationException
@@ -30,7 +32,7 @@ sealed interface ImportOutcome {
     data class Failed(val failure: ImportFailure) : ImportOutcome
 }
 
-/** Clones a public GitHub repo and reports how much of it Shroud can work with (ARCHITECTURE §5). */
+/** Clones a GitHub repo (public, or private with `shroud-bot` invited) and reports how much of it Shroud can work with (ARCHITECTURE §5). */
 class ProjectImporter(
     private val projects: ProjectRepository,
     private val git: GitRepository,
@@ -44,12 +46,11 @@ class ProjectImporter(
         val ref = GitHubRepoLink.parse(link) ?: return ImportOutcome.Failed(ImportFailure.InvalidLink)
 
         onStep(ImportStep.FindingRepo)
-        val info = when (val found = repos.find(ref)) {
+        val info = when (val found = findAcceptingInvitation(ref)) {
             is GitHubResult.Ok -> found.value
             is GitHubResult.Failed -> return ImportOutcome.Failed(found.error.toImportFailure())
         }
-        if (info.isPrivate) return ImportOutcome.Failed(ImportFailure.NotFound)
-        val known = projects.projects.first().any { it.repo.fullName.equals(info.ref.fullName, ignoreCase = true) }
+        val known = projects.projects.first().any { it.repo?.fullName.equals(info.ref.fullName, ignoreCase = true) }
         if (known) return ImportOutcome.Failed(ImportFailure.AlreadyAdded)
 
         val project = Project(
@@ -60,7 +61,6 @@ class ProjectImporter(
             defaultBranch = info.defaultBranch,
             createdAt = clock.now(),
             lastGoodCommit = null,
-            status = ProjectStatus.Ready,
         )
         onStep(ImportStep.Downloading)
         val head = when (val cloned = guarded(project.id) { git.clone(project) }) {
@@ -73,6 +73,17 @@ class ProjectImporter(
         val report = guarded(project.id) { compatibility.check(project.id) }
             ?: return discard(project.id, ImportFailure.Unexpected)
         return ImportOutcome.Checked(project.copy(lastGoodCommit = head), report)
+    }
+
+    /**
+     * A private repo is visible only to accounts with access, so a repo the bot was invited to but
+     * hasn't joined looks missing: accept the invitation and look again.
+     */
+    private suspend fun findAcceptingInvitation(ref: RepoRef): GitHubResult<RepoInfo> {
+        val found = repos.find(ref)
+        if (found !is GitHubResult.Failed || found.error != GitHubError.NotFound) return found
+        val accepted = repos.acceptInvitation(ref)
+        return if (accepted == GitHubResult.Ok(InvitationResult.Accepted)) repos.find(ref) else found
     }
 
     suspend fun add(project: Project) {

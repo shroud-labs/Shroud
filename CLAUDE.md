@@ -23,7 +23,7 @@ Work follows `docs/EXECUTION_PLAN.md` phase by phase.
 - **A wrapped app must never crash Shroud.** kotlinc + D8 run in a `:compiler` process and the app runs in a `:preview` process (same UID: never load secrets, Koin or networking there). Every failure maps to `PipelineState.Failed` with Fix/Undo.
 - **Only compilable code gets published:** the on-device compiler validates before preview, CI on the PR is required, and `main` is branch-protected.
 - **No secrets in any repo or APK.** No API keys, SSH keys, bot tokens, `google-services.json` or keystores. Personal SSH keys may be used only from the dev machine for local git work, never bundled.
-- Wrapped-app repos are public: the template ships secret-safe `.gitignore` rules, and commits pass a secret scan.
+- Wrapped-app repos may be public (private ones work once `shroud-bot` is a collaborator): the template ships secret-safe `.gitignore` rules, and commits pass a secret scan.
 - Stay inside the task's scope. Note later work in the relevant brain note instead of doing it.
 - Ask the user before adding a dependency or changing user-visible behaviour that the plan doesn't cover.
 

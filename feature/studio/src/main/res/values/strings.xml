@@ -70,6 +70,7 @@
     <string name="studio_conflict_theirs">Keep theirs</string>
 
     <string name="studio_history_open">Your changes</string>
+    <string name="studio_publish_open">Publish</string>
     <string name="studio_history_title">Your changes</string>
     <string name="studio_history_close">Done</string>
     <string name="studio_history_empty">No changes yet.</string>

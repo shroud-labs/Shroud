@@ -23,6 +23,7 @@ import com.shroudlabs.shroud.core.domain.PreviewLoadResult
 import com.shroudlabs.shroud.core.domain.TokenUsage
 import com.shroudlabs.shroud.core.domain.ProjectId
 import com.shroudlabs.shroud.core.domain.RevertResult
+import com.shroudlabs.shroud.core.domain.SESSION_SLUG
 import com.shroudlabs.shroud.core.domain.hasErrors
 import com.shroudlabs.shroud.engine.voice.VoiceEvent
 import java.util.UUID
@@ -458,7 +459,6 @@ class StudioCoordinator(
     private fun failed(reason: FailureReason) = PipelineState.Failed(reason, lastGood)
 
     internal companion object {
-        const val SESSION_SLUG = "changes"
         const val FIX_INSTRUCTION = "The app stopped working. Find the cause and fix it, keeping everything else as it is."
         val AFTER_SNAPSHOT_DELAY = 1.seconds
         const val MAX_DIFF_CHARS = 60_000

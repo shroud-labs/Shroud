@@ -40,6 +40,7 @@ dependencies {
     implementation(projects.engine.voice)
     implementation(projects.engine.workspace)
     implementation(projects.feature.projects)
+    implementation(projects.feature.publish)
     implementation(projects.feature.settings)
     implementation(projects.feature.studio)
     implementation(libs.androidx.activity.compose)

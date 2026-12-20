@@ -59,17 +59,19 @@ class JGitRepository internal constructor(
     private val remotes = RemoteOps(tokens)
 
     override suspend fun clone(project: Project): CloneResult = locked(project.id) {
+        val repo = requireNotNull(project.repo) { "Only a project with a repo can be cloned" }
         val dir = checkouts(project.id)
         if (dir.list()?.isNotEmpty() == true) return@locked CloneResult.AlreadyExists
         try {
             Git.cloneRepository()
-                .setURI(remoteUrl(project.repo))
+                .setURI(remoteUrl(repo))
                 .setDirectory(dir)
                 .setBranch(Constants.R_HEADS + project.defaultBranch)
-                .setCredentialsProvider(remotes.credentials(project.repo))
+                .setCredentialsProvider(remotes.credentials(repo))
                 .call()
                 .use { git ->
                     configure(git.repository, project)
+                    setRemote(git.repository, repo)
                     CloneResult.Cloned(CommitId(git.repository.resolve(Constants.HEAD).name))
                 }
         } catch (e: CancellationException) {
@@ -87,13 +89,17 @@ class JGitRepository internal constructor(
         check(dir.isDirectory && !File(dir, Constants.DOT_GIT).exists()) { "Checkout is missing or already a repository" }
         Git.init().setDirectory(dir).setInitialBranch(project.defaultBranch).call().use { git ->
             configure(git.repository, project)
-            git.repository.config.apply {
-                setString("remote", REMOTE, "url", remoteUrl(project.repo))
-                setString("remote", REMOTE, "fetch", "+refs/heads/*:refs/remotes/$REMOTE/*")
-                save()
-            }
+            project.repo?.let { setRemote(git.repository, it) }
             commitAll(git, message)
         }
+    }
+
+    override suspend fun connect(projectId: ProjectId, repo: RepoRef, defaultBranch: String) = withGit(projectId) { git ->
+        git.repository.config.apply {
+            setString(SECTION, null, "defaultBranch", defaultBranch)
+            save()
+        }
+        setRemote(git.repository, repo)
     }
 
     override suspend fun startSession(projectId: ProjectId, slug: String): String = withGit(projectId) { git ->
@@ -133,8 +139,8 @@ class JGitRepository internal constructor(
         remotes.fetch(git)
     }
 
-    override suspend fun push(projectId: ProjectId): PushResult = withGit(projectId) { git ->
-        remotes.push(git)
+    override suspend fun push(projectId: ProjectId, branch: String?): PushResult = withGit(projectId) { git ->
+        remotes.push(git, branch)
     }
 
     override suspend fun revert(projectId: ProjectId, commit: CommitId): RevertResult = withGit(projectId) { git ->
@@ -226,11 +232,19 @@ class JGitRepository internal constructor(
         }
     }
 
+    private fun setRemote(repo: Repository, ref: RepoRef) {
+        repo.config.apply {
+            setString(SECTION, null, "owner", ref.owner)
+            setString(SECTION, null, "repo", ref.name)
+            setString("remote", REMOTE, "url", remoteUrl(ref))
+            setString("remote", REMOTE, "fetch", "+refs/heads/*:refs/remotes/$REMOTE/*")
+            save()
+        }
+    }
+
     private fun configure(repo: Repository, project: Project) {
         repo.config.apply {
             setString(SECTION, null, "defaultBranch", project.defaultBranch)
-            setString(SECTION, null, "owner", project.repo.owner)
-            setString(SECTION, null, "repo", project.repo.name)
             // Revert commits take their identity from the repo config.
             setString("user", null, "name", identity.name)
             setString("user", null, "email", identity.email)

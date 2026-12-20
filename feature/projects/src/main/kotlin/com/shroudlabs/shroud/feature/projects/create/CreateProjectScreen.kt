@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -31,9 +30,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.shroudlabs.shroud.core.designsystem.component.LoadingState
 import com.shroudlabs.shroud.core.designsystem.component.ShroudButton
-import com.shroudlabs.shroud.core.designsystem.component.ShroudButtonStyle
 import com.shroudlabs.shroud.core.designsystem.component.ShroudTopBar
 import com.shroudlabs.shroud.core.designsystem.component.TopBarBack
 import com.shroudlabs.shroud.core.designsystem.preview.FontScalePreview
@@ -45,15 +42,13 @@ import com.shroudlabs.shroud.core.designsystem.util.ObserveAsEvents
 import com.shroudlabs.shroud.core.domain.ProjectId
 import com.shroudlabs.shroud.feature.projects.R
 import org.koin.compose.viewmodel.koinViewModel
-import org.koin.core.parameter.parametersOf
 
 @Composable
 fun CreateProjectRoute(
-    resumeId: ProjectId?,
     onCreated: (ProjectId) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: CreateProjectViewModel = koinViewModel { parametersOf(resumeId?.value) },
+    viewModel: CreateProjectViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     ObserveAsEvents(viewModel.events) { event ->
@@ -71,7 +66,7 @@ fun CreateProjectScreen(
     contract: CreateProjectContract,
     modifier: Modifier = Modifier,
 ) {
-    // Leaving mid-way would cancel a half-done GitHub step; the screen stays until the step ends.
+    // Leaving mid-way would leave a half-made checkout; the screen stays until the step ends.
     BackHandler(onBack = contract::onBack)
     Scaffold(
         modifier = modifier,
@@ -88,10 +83,8 @@ fun CreateProjectScreen(
             .padding(innerPadding)
             .consumeWindowInsets(innerPadding)
         when (uiState) {
-            CreateProjectUiState.Loading -> LoadingState(label = stringResource(R.string.create_loading), modifier = contentModifier)
             is CreateProjectUiState.Form -> CreateForm(uiState, contract, contentModifier)
             is CreateProjectUiState.Working -> WorkingView(uiState, contentModifier)
-            is CreateProjectUiState.Failed -> FailedView(uiState, contract, contentModifier)
         }
     }
 }
@@ -123,17 +116,6 @@ private fun CreateForm(
             help = stringResource(R.string.create_package_help),
             error = state.packageNameError?.let { stringResource(it) },
             placeholder = stringResource(R.string.create_package_placeholder),
-            keyboardOptions = KeyboardOptions(
-                autoCorrectEnabled = false,
-                keyboardType = KeyboardType.Uri,
-                imeAction = ImeAction.Next,
-            ),
-        )
-        FormField(
-            state = state.repoName,
-            label = stringResource(R.string.create_repo_label),
-            help = stringResource(R.string.create_repo_help, state.repoOwner, state.repoName.text.ifEmpty { "…" }),
-            error = state.repoNameError?.let { stringResource(it) },
             keyboardOptions = KeyboardOptions(
                 autoCorrectEnabled = false,
                 keyboardType = KeyboardType.Uri,
@@ -212,52 +194,16 @@ private fun WorkingView(
     }
 }
 
-@Composable
-private fun FailedView(
-    state: CreateProjectUiState.Failed,
-    contract: CreateProjectContract,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.padding(ShroudSpacing.lg),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(ShroudSpacing.md, Alignment.CenterVertically),
-    ) {
-        Text(
-            text = stringResource(R.string.create_failed_title),
-            style = ShroudTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { heading() },
-        )
-        Text(
-            text = stringResource(state.message),
-            style = ShroudTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        ShroudButton(text = stringResource(R.string.create_retry), onClick = contract::onRetry)
-        ShroudButton(
-            text = stringResource(R.string.create_back),
-            onClick = contract::onBack,
-            style = ShroudButtonStyle.Text,
-        )
-    }
-}
-
 private val previewContract = object : CreateProjectContract {
     override fun onCreate() = Unit
-    override fun onRetry() = Unit
     override fun onBack() = Unit
 }
 
 private val sampleForm = CreateProjectUiState.Form(
     appName = TextFieldState("Recipe Box"),
     packageName = TextFieldState("com.jane.recipes"),
-    repoName = TextFieldState("recipe-box"),
-    repoOwner = "shroud-labs",
     appNameError = null,
     packageNameError = null,
-    repoNameError = null,
     failureMessage = null,
     isOnline = true,
 )
@@ -277,7 +223,6 @@ private fun CreateFormErrorsPreview() {
             uiState = sampleForm.copy(
                 packageName = TextFieldState("Recipes"),
                 packageNameError = R.string.create_error_package,
-                repoNameError = R.string.create_error_repo_taken,
                 isOnline = false,
             ),
             contract = previewContract,
@@ -290,18 +235,7 @@ private fun CreateFormErrorsPreview() {
 private fun CreateWorkingPreview() {
     ShroudPreview {
         CreateProjectScreen(
-            uiState = CreateProjectUiState.Working(R.string.create_step_uploading, 5, 6),
-            contract = previewContract,
-        )
-    }
-}
-
-@ThemePreviews
-@Composable
-private fun CreateFailedPreview() {
-    ShroudPreview {
-        CreateProjectScreen(
-            uiState = CreateProjectUiState.Failed(R.string.failure_offline),
+            uiState = CreateProjectUiState.Working(R.string.create_step_preparing, 2, 2),
             contract = previewContract,
         )
     }

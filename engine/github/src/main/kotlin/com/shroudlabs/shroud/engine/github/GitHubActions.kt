@@ -5,6 +5,10 @@ import com.shroudlabs.shroud.core.domain.BuildStatus
 import com.shroudlabs.shroud.core.domain.CommitId
 import com.shroudlabs.shroud.core.domain.RepoRef
 import io.ktor.client.request.get
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.HttpMethod
+import io.ktor.http.contentType
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
@@ -17,6 +21,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+
+/** A file a CI run kept, e.g. the debug APK. [url] opens it on github.com (the browser needs a signed-in user). */
+data class BuildArtifact(
+    val id: Long,
+    val name: String,
+    val url: String,
+    val expired: Boolean,
+)
 
 data class BuildJob(
     val id: Long,
@@ -61,6 +73,60 @@ class GitHubActions(private val api: GitHubApi) {
         }
     }
 
+    /** Starts [workflow] on [ref] by hand (`workflow_dispatch`). GitHub answers without the run's id. */
+    suspend fun dispatch(repo: RepoRef, ref: String, workflow: String = CI_WORKFLOW): GitHubResult<Unit> = api.call(
+        api.api("repos", repo.owner, repo.name, "actions", "workflows", workflow, "dispatches"),
+        api.repoToken(repo),
+    ) {
+        method = HttpMethod.Post
+        contentType(ContentType.Application.Json)
+        setBody(DispatchRequest(ref))
+    }.map { }
+
+    /** The newest hand-started run of [workflow] on [branch] created at or after [since], once GitHub lists it. */
+    suspend fun dispatchedRun(
+        repo: RepoRef,
+        branch: String,
+        since: Instant,
+        workflow: String = CI_WORKFLOW,
+    ): GitHubResult<BuildRun?> {
+        val url = api.api(
+            "repos", repo.owner, repo.name, "actions", "workflows", workflow, "runs",
+            query = mapOf("event" to "workflow_dispatch", "branch" to branch, "per_page" to "5"),
+        )
+        return api.callFor<RunsDto>(url, api.repoToken(repo)).map { dto ->
+            dto.runs.firstOrNull { run -> run.createdAt?.let(Instant::parse)?.let { it >= since } == true }?.toBuildRun()
+        }
+    }
+
+    /** Emits [runId] every [interval] until it finishes; same retry rules as [watch]. */
+    fun watchRun(repo: RepoRef, runId: Long, interval: Duration = POLL_INTERVAL): Flow<GitHubResult<BuildRun>> = flow {
+        while (true) {
+            val url = api.api("repos", repo.owner, repo.name, "actions", "runs", "$runId")
+            val result = api.callFor<RunDto>(url, api.repoToken(repo)).map { it.toBuildRun() }
+            emit(result)
+            when (result) {
+                is GitHubResult.Ok -> if (result.value.status.isFinished) return@flow
+                is GitHubResult.Failed -> if (result.error !in RETRYABLE) return@flow
+            }
+            delay(interval)
+        }
+    }
+
+    suspend fun artifacts(repo: RepoRef, runId: Long): GitHubResult<List<BuildArtifact>> {
+        val url = api.api("repos", repo.owner, repo.name, "actions", "runs", "$runId", "artifacts")
+        return api.callFor<ArtifactsDto>(url, api.repoToken(repo)).map { dto ->
+            dto.artifacts.map {
+                BuildArtifact(
+                    id = it.id,
+                    name = it.name,
+                    url = "${api.webUrl}/${repo.owner}/${repo.name}/actions/runs/$runId/artifacts/${it.id}",
+                    expired = it.expired,
+                )
+            }
+        }
+    }
+
     suspend fun jobs(repo: RepoRef, runId: Long): GitHubResult<List<BuildJob>> {
         val url = api.api("repos", repo.owner, repo.name, "actions", "runs", "$runId", "jobs")
         return api.callFor<JobsDto>(url, api.repoToken(repo)).map { dto -> dto.jobs.map { it.toBuildJob() } }
@@ -92,6 +158,9 @@ class GitHubActions(private val api: GitHubApi) {
 
     companion object {
         const val CI_WORKFLOW = "ci.yml"
+
+        /** Name of the debug APK artifact in the template's and Shroud's generated `ci.yml`. */
+        const val APK_ARTIFACT = "android-apk"
         val POLL_INTERVAL: Duration = 15.seconds
         private val RETRYABLE = setOf(GitHubError.Offline, GitHubError.RateLimited, GitHubError.ServerError)
 
@@ -120,6 +189,7 @@ private data class RunDto(
     val conclusion: String? = null,
     @SerialName("html_url") val htmlUrl: String,
     @SerialName("run_started_at") val runStartedAt: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
 ) {
     fun toBuildRun() = BuildRun(
         id = id,
@@ -129,6 +199,19 @@ private data class RunDto(
         startedAt = runStartedAt?.let(Instant::parse),
     )
 }
+
+@Serializable
+private data class DispatchRequest(val ref: String)
+
+@Serializable
+private data class ArtifactDto(
+    val id: Long,
+    val name: String,
+    val expired: Boolean = false,
+)
+
+@Serializable
+private data class ArtifactsDto(val artifacts: List<ArtifactDto>)
 
 @Serializable
 private data class JobsDto(val jobs: List<JobDto>)
