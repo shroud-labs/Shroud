@@ -4,6 +4,7 @@ import com.shroudlabs.shroud.core.data.Secret
 import com.shroudlabs.shroud.core.data.SecretStore
 import com.shroudlabs.shroud.core.domain.GitHubTokenSource
 import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.coroutines.Dispatchers
 import org.koin.dsl.binds
 import org.koin.dsl.module
 
@@ -25,4 +26,5 @@ val githubModule = module {
     single { GitHubRepos(get()) }
     single { GitHubPullRequests(get()) }
     single { GitHubActions(get()) }
+    single { ShroudReleases(api = get(), downloadEngine = OkHttp.create(), ioDispatcher = Dispatchers.IO) }
 }

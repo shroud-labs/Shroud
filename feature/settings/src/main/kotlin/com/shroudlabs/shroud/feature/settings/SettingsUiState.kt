@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import com.shroudlabs.shroud.core.domain.AgentModel
 import com.shroudlabs.shroud.core.domain.ProjectId
 import com.shroudlabs.shroud.core.domain.TokenUsage
+import com.shroudlabs.shroud.engine.apk.UpdateState
 
 interface SettingsContract {
     fun onBack()
@@ -31,6 +32,12 @@ interface SettingsContract {
 
     fun onSignOut()
 
+    fun onCheckForUpdate()
+
+    fun onInstallUpdate()
+
+    fun onOpenReleasePage()
+
     fun onDeleteApp(id: ProjectId)
 
     fun onConfirmDelete()
@@ -52,6 +59,7 @@ sealed interface SettingsUiState {
         val model: AgentModel,
         val usage: UsageUi,
         val github: GitHubUi,
+        val update: UpdateUi,
         val apps: List<AppItem>,
         /** The app waiting for the user to confirm its deletion. */
         val confirmDelete: AppItem?,
@@ -94,6 +102,11 @@ sealed interface GitHubUi {
     /** Signed in earlier, but GitHub couldn't be reached to check. */
     data object Unverified : GitHubUi
 }
+
+data class UpdateUi(
+    val currentVersion: String,
+    val state: UpdateState,
+)
 
 data class AppItem(
     val id: ProjectId,

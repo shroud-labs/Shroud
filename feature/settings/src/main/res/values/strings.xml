@@ -73,4 +73,23 @@
     <string name="settings_dev_bot_label">Dev GitHub token (overrides the backend)</string>
     <string name="settings_dev_bot_save">Save token</string>
     <string name="settings_dev_bot_remove">Remove token</string>
+
+    <string name="settings_update_heading">Shroud updates</string>
+    <string name="settings_update_current">You have Shroud %1$s.</string>
+    <string name="settings_update_checking">Checking for a new version…</string>
+    <string name="settings_update_up_to_date">This is the latest version.</string>
+    <string name="settings_update_check">Check for updates</string>
+    <string name="settings_update_available">Shroud %1$s is ready to install (%2$s).</string>
+    <string name="settings_update_install">Update now</string>
+    <string name="settings_update_downloading">Downloading Shroud %1$s… %2$d%%</string>
+    <string name="settings_update_installing">Installing. Shroud closes when it\'s done. Open it again from your home screen.</string>
+    <string name="settings_update_try_again">Try again</string>
+    <string name="settings_update_open_page">Open the download page</string>
+    <string name="settings_update_error_offline">No internet connection. Try again when you\'re online.</string>
+    <string name="settings_update_error_check">GitHub didn\'t answer. Try again in a few minutes.</string>
+    <string name="settings_update_error_corrupt">The download was damaged. Try again.</string>
+    <string name="settings_update_error_cancelled">The update didn\'t install. The first time, Android asks you to allow installs from Shroud.</string>
+    <string name="settings_update_error_signature">This copy of Shroud can\'t update itself. Uninstall it, then install the latest version from the download page. Unpublished changes on this phone are lost.</string>
+    <string name="settings_update_error_space">Your phone is out of space. Free some up and try again.</string>
+    <string name="settings_update_error_install">Android couldn\'t install the update. Try again.</string>
 </resources>

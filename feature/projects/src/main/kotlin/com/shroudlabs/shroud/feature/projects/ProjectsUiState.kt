@@ -5,8 +5,9 @@ import com.shroudlabs.shroud.core.domain.ProjectOrigin
 
 sealed interface ProjectsUiState {
     data object Loading : ProjectsUiState
-    data object Empty : ProjectsUiState
-    data class Loaded(val projects: List<ProjectItem>) : ProjectsUiState
+    // [updateVersion] is a newer Shroud ready to install from Settings.
+    data class Empty(val updateVersion: String? = null) : ProjectsUiState
+    data class Loaded(val projects: List<ProjectItem>, val updateVersion: String? = null) : ProjectsUiState
 }
 
 data class ProjectItem(

@@ -43,4 +43,5 @@ Created by the task that first needs them. Add a row when you create one.
 | `topics/agent-evals.md` | R5 eval set: case format, snapshots, grading, how to run, baseline pointer, writing cases | R5 |
 | `topics/bot-backend.md` | Worker API and flow, AppTokenBroker/RepoCredentials, App + Cloudflare IDs, key handling, gotchas, verification | B2 |
 | `topics/preview.md` | engine:preview pieces, process-per-build and crash/hang rules, SurfaceView gotcha, entry detection, template contract, timings, device test | C3 |
+| `topics/release.md` | Cutting a release, release workflow, signing env vars, ShroudReleases/ShroudUpdater, local signed build, gotchas | B3 |
 

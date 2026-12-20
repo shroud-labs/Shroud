@@ -38,6 +38,8 @@ import com.shroudlabs.shroud.core.designsystem.util.ObserveAsEvents
 import com.shroudlabs.shroud.core.domain.AgentModel
 import com.shroudlabs.shroud.core.domain.ProjectId
 import com.shroudlabs.shroud.core.domain.TokenUsage
+import com.shroudlabs.shroud.engine.apk.UpdateProblem
+import com.shroudlabs.shroud.engine.apk.UpdateState
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -107,6 +109,8 @@ private fun LoadedSettings(
             .padding(ShroudSpacing.md)
             .testTag("settings_content"),
     ) {
+        UpdateSection(state.update, contract)
+        HorizontalDivider()
         ApiKeySection(state.apiKey, contract)
         HorizontalDivider()
         ModelSection(state.model, contract)
@@ -163,6 +167,9 @@ private val previewContract = object : SettingsContract {
     override fun onOpenGitHub() = Unit
     override fun onCancelSignIn() = Unit
     override fun onSignOut() = Unit
+    override fun onCheckForUpdate() = Unit
+    override fun onInstallUpdate() = Unit
+    override fun onOpenReleasePage() = Unit
     override fun onDeleteApp(id: ProjectId) = Unit
     override fun onConfirmDelete() = Unit
     override fun onDismissDelete() = Unit
@@ -181,6 +188,7 @@ private val firstRun = SettingsUiState.Loaded(
     model = AgentModel.Opus,
     usage = UsageUi(requests = 0, estimatedCostUsd = 0.0, tokens = null),
     github = GitHubUi.SignedOut(error = null),
+    update = UpdateUi("0.1.0", UpdateState.UpToDate),
     apps = emptyList(),
     confirmDelete = null,
     dev = null,
@@ -233,6 +241,31 @@ private fun SettingsSignInCodePreview() {
     ShroudPreview {
         SettingsScreen(
             uiState = configured.copy(github = GitHubUi.WaitingForApproval("WDJB-MJHT", "https://github.com/login/device")),
+            contract = previewContract,
+        )
+    }
+}
+
+@ThemePreviews
+@FontScalePreview
+@Composable
+private fun SettingsUpdateAvailablePreview() {
+    ShroudPreview {
+        SettingsScreen(
+            uiState = configured.copy(
+                update = UpdateUi("0.1.0", UpdateState.Available("0.2.0", "Faster previews and a new Publish screen.", 98_000_000)),
+            ),
+            contract = previewContract,
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun SettingsUpdateFailedPreview() {
+    ShroudPreview {
+        SettingsScreen(
+            uiState = configured.copy(update = UpdateUi("0.1.0", UpdateState.Failed(UpdateProblem.SignatureMismatch, "0.2.0"))),
             contract = previewContract,
         )
     }

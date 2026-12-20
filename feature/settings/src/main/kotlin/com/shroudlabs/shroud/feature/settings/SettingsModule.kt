@@ -12,6 +12,7 @@ val settingsModule = module {
             usage = get(),
             auth = get(),
             projects = get(),
+            updater = get(),
         )
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,14 +71,17 @@ fun ProjectsScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            ShroudTopBar(
-                title = stringResource(R.string.projects_title),
-                actions = {
-                    IconButton(onClick = contract::onOpenSettings, modifier = Modifier.testTag("projects_settings")) {
-                        Icon(imageVector = ShroudIcons.Settings, contentDescription = stringResource(R.string.projects_settings))
-                    }
-                },
-            )
+            Column {
+                ShroudTopBar(
+                    title = stringResource(R.string.projects_title),
+                    actions = {
+                        IconButton(onClick = contract::onOpenSettings, modifier = Modifier.testTag("projects_settings")) {
+                            Icon(imageVector = ShroudIcons.Settings, contentDescription = stringResource(R.string.projects_settings))
+                        }
+                    },
+                )
+                uiState.updateVersion()?.let { UpdateBanner(version = it, onClick = contract::onOpenSettings) }
+            }
         },
         bottomBar = {
             if (uiState is ProjectsUiState.Loaded) {
@@ -102,7 +106,7 @@ fun ProjectsScreen(
                 label = stringResource(R.string.projects_loading),
                 modifier = contentModifier,
             )
-            ProjectsUiState.Empty -> Column(modifier = contentModifier.padding(ShroudSpacing.md)) {
+            is ProjectsUiState.Empty -> Column(modifier = contentModifier.padding(ShroudSpacing.md)) {
                 EmptyState(
                     title = stringResource(R.string.projects_empty_title),
                     body = stringResource(R.string.projects_empty_body),
@@ -121,6 +125,46 @@ fun ProjectsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun UpdateBanner(
+    version: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = ShroudTheme.colors.primaryContainer),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = ShroudSpacing.md, vertical = ShroudSpacing.xs)
+            .testTag("projects_update_banner"),
+    ) {
+        Row(
+            modifier = Modifier.padding(ShroudSpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ShroudSpacing.sm),
+        ) {
+            Text(
+                text = stringResource(R.string.projects_update_ready, version),
+                style = ShroudTheme.typography.bodyMedium,
+                color = ShroudTheme.colors.onPrimaryContainer,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(R.string.projects_update_action),
+                style = ShroudTheme.typography.labelLarge,
+                color = ShroudTheme.colors.onPrimaryContainer,
+            )
+        }
+    }
+}
+
+private fun ProjectsUiState.updateVersion(): String? = when (this) {
+    ProjectsUiState.Loading -> null
+    is ProjectsUiState.Empty -> updateVersion
+    is ProjectsUiState.Loaded -> updateVersion
 }
 
 @Composable
@@ -200,12 +244,12 @@ private fun ProjectsScreenLoadingPreview() {
 @FontScalePreview
 @Composable
 private fun ProjectsScreenEmptyPreview() {
-    ShroudPreview { ProjectsScreen(uiState = ProjectsUiState.Empty, contract = previewContract) }
+    ShroudPreview { ProjectsScreen(uiState = ProjectsUiState.Empty(), contract = previewContract) }
 }
 
 @ThemePreviews
 @FontScalePreview
 @Composable
 private fun ProjectsScreenLoadedPreview() {
-    ShroudPreview { ProjectsScreen(uiState = ProjectsUiState.Loaded(sampleProjects), contract = previewContract) }
+    ShroudPreview { ProjectsScreen(uiState = ProjectsUiState.Loaded(sampleProjects, updateVersion = "0.2.0"), contract = previewContract) }
 }

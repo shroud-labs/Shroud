@@ -15,6 +15,8 @@ import com.shroudlabs.shroud.core.domain.Project
 import com.shroudlabs.shroud.core.domain.ProjectId
 import com.shroudlabs.shroud.engine.agent.ApiKeyVerifier
 import com.shroudlabs.shroud.engine.agent.KeyCheck
+import com.shroudlabs.shroud.engine.apk.ShroudUpdater
+import com.shroudlabs.shroud.engine.apk.UpdateState
 import com.shroudlabs.shroud.engine.github.GitHubAuth
 import com.shroudlabs.shroud.engine.github.GitHubError
 import com.shroudlabs.shroud.engine.github.GitHubResult
@@ -57,6 +59,7 @@ class SettingsViewModel(
     usage: UsageRepository,
     private val auth: GitHubAuth,
     private val projects: ProjectRepository,
+    private val updater: ShroudUpdater,
     private val isDebugBuild: Boolean = BuildConfig.DEBUG,
 ) : ViewModel(), SettingsContract {
     private val keyField = TextFieldState()
@@ -74,7 +77,7 @@ class SettingsViewModel(
         Stored(keySaved, model, summary, apps, devMode, botSaved)
     }
 
-    val uiState: StateFlow<SettingsUiState> = combine(stored, local) { stored, local ->
+    val uiState: StateFlow<SettingsUiState> = combine(stored, local, updater.state) { stored, local, update ->
         val showDev = isDebugBuild && stored.devMode
         val apps = stored.apps.map { AppItem(it.id, it.name, it.repo?.fullName) }
         SettingsUiState.Loaded(
@@ -92,6 +95,7 @@ class SettingsViewModel(
                 tokens = stored.usage.total.takeIf { showDev },
             ),
             github = local.github,
+            update = UpdateUi(updater.installedVersion, update),
             apps = apps,
             confirmDelete = apps.firstOrNull { it.id == local.confirmDelete },
             dev = if (isDebugBuild) DevUi(stored.devMode, stored.botTokenSaved, botTokenField) else null,
@@ -100,6 +104,7 @@ class SettingsViewModel(
 
     init {
         viewModelScope.launch { refreshGitHub() }
+        if (updater.state.value == UpdateState.NotChecked) updater.check()
     }
 
     override fun onBack() {
@@ -195,6 +200,18 @@ class SettingsViewModel(
         }
     }
 
+    override fun onCheckForUpdate() {
+        updater.check()
+    }
+
+    override fun onInstallUpdate() {
+        updater.install()
+    }
+
+    override fun onOpenReleasePage() {
+        viewModelScope.launch { _events.emit(SettingsUiEvent.OpenUrl(RELEASES_URL)) }
+    }
+
     override fun onDeleteApp(id: ProjectId) {
         local.update { it.copy(confirmDelete = id) }
     }
@@ -246,5 +263,6 @@ class SettingsViewModel(
     internal companion object {
         const val KEYS_URL = "https://platform.claude.com/settings/keys"
         const val USAGE_URL = "https://platform.claude.com/usage"
+        const val RELEASES_URL = "https://github.com/shroud-labs/Shroud/releases/latest"
     }
 }
