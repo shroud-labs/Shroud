@@ -2,6 +2,7 @@ package com.shroudlabs.shroud.feature.publish
 
 import co.touchlab.kermit.Logger
 import com.shroudlabs.shroud.core.data.ProjectRepository
+import com.shroudlabs.shroud.core.domain.BuildRun
 import com.shroudlabs.shroud.core.domain.BuildStatus
 import com.shroudlabs.shroud.core.domain.CommitId
 import com.shroudlabs.shroud.core.domain.CommitResult
@@ -44,6 +45,8 @@ data class PublishTimings(
     val checksStartTimeout: Duration = 3.minutes,
     val mergeRetryDelay: Duration = 3.seconds,
     val mergeAttempts: Int = 5,
+    /** Red check runs Shroud tries to fix by itself per publish before giving up (R4). */
+    val ciFixAttempts: Int = 2,
 )
 
 /**
@@ -52,7 +55,8 @@ data class PublishTimings(
  * Runs in [scope], which outlives the Publish screen, so leaving it doesn't stop a publish.
  * Offline or with GitHub busy, the publish goes into [queue] and runs again once the phone is
  * online, even after a process death (R2). Running again resumes: the push is a no-op and the
- * open pull request is found again.
+ * open pull request is found again. A red check run goes to [fixer], whose repair is pushed and
+ * checked again, up to [PublishTimings.ciFixAttempts] times (R4).
  */
 class Publisher(
     private val projects: ProjectRepository,
@@ -62,6 +66,7 @@ class Publisher(
     private val repos: GitHubRepos,
     private val pulls: GitHubPullRequests,
     private val actions: GitHubActions,
+    private val fixer: CiFixer,
     private val queue: PublishQueue,
     /** The user's GitHub login when signed in (P4), credited in the pull request. */
     private val signedInLogin: suspend () -> String?,
@@ -155,7 +160,7 @@ class Publisher(
 
         set(id, PublishRun.Working(PublishStep.Uploading))
         if (emptyRepo) push(id, project.defaultBranch).let { if (it !is PushResult.Pushed) return pushFailure(it) }
-        val head = when (val pushed = push(id, branch)) {
+        var head = when (val pushed = push(id, branch)) {
             is PushResult.Pushed -> pushed.commit
             else -> return pushFailure(pushed)
         }
@@ -167,9 +172,32 @@ class Publisher(
         }
 
         set(id, PublishRun.Working(PublishStep.WaitingForChecks))
-        val checksUrl = when (val checks = awaitChecks(id, repo, head)) {
-            is Checks.Green -> checks.url
-            is Checks.NotGreen -> return checks.failure
+        var fixes = 0
+        val checksUrl: String
+        while (true) {
+            when (val checks = awaitChecks(id, repo, head)) {
+                is Checks.Green -> {
+                    checksUrl = checks.url
+                    break
+                }
+                is Checks.NotGreen -> return checks.failure
+                is Checks.Red -> {
+                    val failed = PublishRun.Failed(PublishProblem.ChecksFailed, checks.run.url)
+                    if (fixes >= timings.ciFixAttempts) return failed
+                    fixes++
+                    set(id, PublishRun.Working(PublishStep.FixingChecks, checks.run.url))
+                    log.i { "Checks failed on ${head.value}; fix attempt $fixes" }
+                    when (fixer.fix(id, repo, checks.run)) {
+                        is CiFixer.Outcome.Fixed -> Unit
+                        CiFixer.Outcome.CannotFix -> return failed
+                    }
+                    head = when (val pushed = push(id, branch)) {
+                        is PushResult.Pushed -> pushed.commit
+                        else -> return pushFailure(pushed)
+                    }
+                    set(id, PublishRun.Working(PublishStep.WaitingForChecks))
+                }
+            }
         }
 
         set(id, PublishRun.Working(PublishStep.Merging, checksUrl))
@@ -221,6 +249,9 @@ class Publisher(
     private sealed interface Checks {
         data class Green(val url: String) : Checks
 
+        /** The checks ran and failed: the code may be fixable. */
+        data class Red(val run: BuildRun) : Checks
+
         data class NotGreen(val failure: PublishRun) : Checks
     }
 
@@ -244,7 +275,8 @@ class Publisher(
                         set(id, PublishRun.Working(PublishStep.WaitingForChecks, run.url))
                         when (run.status) {
                             BuildStatus.Succeeded -> return Checks.Green(run.url)
-                            BuildStatus.Failed, BuildStatus.Cancelled ->
+                            BuildStatus.Failed -> return Checks.Red(run)
+                            BuildStatus.Cancelled ->
                                 return Checks.NotGreen(PublishRun.Failed(PublishProblem.ChecksFailed, run.url))
                             BuildStatus.Queued, BuildStatus.Running -> Unit
                         }

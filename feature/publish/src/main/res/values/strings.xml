@@ -21,6 +21,7 @@
     <string name="publish_step_uploading">Uploading your changes</string>
     <string name="publish_step_request">Asking GitHub to add your changes</string>
     <string name="publish_step_waiting">GitHub is checking that the app builds. This can take several minutes, and you can leave this screen.</string>
+    <string name="publish_step_fixing">GitHub found a problem in the app\'s code. Shroud is fixing it and will check again. You can leave this screen.</string>
     <string name="publish_step_merging">Adding your changes to the app</string>
     <string name="publish_step_progress">Step %1$d of %2$d</string>
     <string name="publish_see_checks">See the checks on GitHub</string>

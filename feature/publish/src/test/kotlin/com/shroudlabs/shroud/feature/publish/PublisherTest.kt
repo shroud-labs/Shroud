@@ -6,6 +6,13 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import com.shroudlabs.shroud.core.data.ProjectRepository
 import com.shroudlabs.shroud.core.data.ProjectStorage
+import com.shroudlabs.shroud.core.domain.AgentEvent
+import com.shroudlabs.shroud.core.domain.ChangeRequest
+import com.shroudlabs.shroud.core.domain.ChangeSet
+import com.shroudlabs.shroud.core.domain.CodeAgent
+import com.shroudlabs.shroud.core.domain.FailureReason
+import com.shroudlabs.shroud.core.domain.FileChange
+import com.shroudlabs.shroud.core.domain.FileChangeKind
 import com.shroudlabs.shroud.core.domain.CloneResult
 import com.shroudlabs.shroud.core.domain.CommitId
 import com.shroudlabs.shroud.core.domain.CommitResult
@@ -50,10 +57,13 @@ import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
@@ -71,6 +81,7 @@ class PublisherTest {
     private val git = FakeGit()
     private val github = ScriptedGitHub()
     private val queue = FakeQueue()
+    private val agent = FakeAgent(git)
 
     @AfterTest
     fun tearDown() {
@@ -96,6 +107,7 @@ class PublisherTest {
             repos = repos,
             pulls = GitHubPullRequests(api),
             actions = GitHubActions(api),
+            fixer = CiFixer(GitHubActions(api), agent, git, Clock.System),
             queue = queue,
             signedInLogin = { "jane" },
             clock = Clock.System,
@@ -139,6 +151,91 @@ class PublisherTest {
 
         assertEquals(PublishRun.Failed(PublishProblem.ChecksFailed, "https://github.com/run/1"), publisher.finished())
         assertTrue(github.requests.none { it.url.encodedPath.endsWith("/merge") })
+    }
+
+    @Test
+    fun redChecksAreFixedByTheAgentAndPublished() = runBlocking<Unit> {
+        saveProject()
+        github.runs = ArrayDeque(listOf(run("completed", "failure"), run("queued", null), run("completed", "success")))
+        agent.fixes = true
+        val publisher = publisher()
+        val steps = mutableListOf<PublishStep>()
+        val watcher = scope.launch { publisher.run(projectId).collect { if (it is PublishRun.Working) steps += it.step } }
+
+        publisher.publish(projectId)
+
+        assertEquals(PublishRun.Published("https://github.com/koubicl/Nivali/pull/5"), publisher.finished())
+        watcher.cancel()
+        assertEquals(listOf(Publisher.ADD_CHECKS_MESSAGE, "Fix the iOS build"), git.commits)
+        assertEquals(2, git.pushes.size)
+        assertTrue(PublishStep.FixingChecks in steps)
+        val failure = assertIs<FailureReason.BuildFailed>(agent.failures.single())
+        val log = failure.log.orEmpty()
+        assertTrue("Job \"iOS\" failed at step \"Link the shared framework\"." in log, log)
+        assertTrue("e: composeApp/src/iosMain/kotlin/MainViewController.kt:6:40 No parameter with name 'title' found." in log, log)
+        assertTrue("CI passed" !in log, log)
+        assertTrue("runner/work" !in log, log)
+        assertTrue(github.requests.single { it.url.host == "logs.test" }.url.toString().startsWith("https://logs.test/"))
+    }
+
+    @Test
+    fun theFixLoopGivesUpAfterTwoAttempts() = runBlocking<Unit> {
+        saveProject()
+        github.runs = ArrayDeque(listOf(run("completed", "failure")))
+        agent.fixes = true
+        val publisher = publisher()
+
+        publisher.publish(projectId)
+
+        assertEquals(PublishRun.Failed(PublishProblem.ChecksFailed, "https://github.com/run/1"), publisher.finished())
+        assertEquals(2, agent.failures.size)
+        assertEquals(3, git.pushes.size)
+        assertTrue(github.requests.none { it.url.encodedPath.endsWith("/merge") })
+    }
+
+    @Test
+    fun anAgentThatChangesNothingEndsTheFixLoop() = runBlocking<Unit> {
+        saveProject()
+        github.runs = ArrayDeque(listOf(run("completed", "failure")))
+        agent.fixes = false
+        val publisher = publisher()
+
+        publisher.publish(projectId)
+
+        assertEquals(PublishRun.Failed(PublishProblem.ChecksFailed, "https://github.com/run/1"), publisher.finished())
+        assertEquals(1, agent.failures.size)
+        assertEquals(1, git.pushes.size)
+        assertTrue("discard" in git.calls)
+    }
+
+    @Test
+    fun cancelledChecksAreNotFixed() = runBlocking<Unit> {
+        saveProject()
+        github.runs = ArrayDeque(listOf(run("completed", "cancelled")))
+        agent.fixes = true
+        val publisher = publisher()
+
+        publisher.publish(projectId)
+
+        assertEquals(PublishRun.Failed(PublishProblem.ChecksFailed, "https://github.com/run/1"), publisher.finished())
+        assertTrue(agent.failures.isEmpty())
+    }
+
+    @Test
+    fun aChangeUnderReviewInStudioIsNotMixedIntoAFix() = runBlocking<Unit> {
+        saveProject()
+        github.runs = ArrayDeque(listOf(run("completed", "failure")))
+        agent.fixes = true
+        agent.onRun = null
+        val publisher = publisher()
+        // Studio starts a change while GitHub checks the published one.
+        github.onRunsPolled = { git.uncommitted = "diff --git a/App.kt" }
+
+        publisher.publish(projectId)
+
+        assertEquals(PublishRun.Failed(PublishProblem.ChecksFailed, "https://github.com/run/1"), publisher.finished())
+        assertTrue(agent.failures.isEmpty())
+        assertTrue("discard" !in git.calls)
     }
 
     @Test
@@ -336,6 +433,7 @@ private class ScriptedGitHub {
     var visible = true
     var unregisteredPolls = 0
     var mergedElsewhere = false
+    var onRunsPolled: (() -> Unit)? = null
     var invitations = """[{"id":9,"repository":{"full_name":"koubicl/Nivali"}}]"""
 
     data class Recorded(val method: HttpMethod, val url: io.ktor.http.Url, val text: String)
@@ -345,6 +443,10 @@ private class ScriptedGitHub {
             if (offline) throw java.net.UnknownHostException("api.test")
             requests += Recorded(request.method, request.url, request.text())
             val path = request.url.encodedPath
+            if (request.url.host == "logs.test") return@MockEngine respond(IOS_LOG)
+            if (path.endsWith("/logs")) {
+                return@MockEngine respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://logs.test/signed?job=${path.split('/')[6]}"))
+            }
             val (status, body) = when {
                 path == "/repos/koubicl/Nivali" -> if (visible) HttpStatusCode.OK to REPO else HttpStatusCode.NotFound to "{}"
                 path == "/user/repository_invitations" -> HttpStatusCode.OK to invitations
@@ -361,7 +463,9 @@ private class ScriptedGitHub {
                     unregisteredPolls--
                     HttpStatusCode.NotFound to "{}"
                 }
+                path.endsWith("/runs/1/jobs") -> HttpStatusCode.OK to JOBS
                 path.endsWith("/runs") -> {
+                    onRunsPolled?.invoke()
                     val next = if (runs.size > 1) runs.removeFirst() else runs.firstOrNull()
                     HttpStatusCode.OK to """{"workflow_runs":[${next.orEmpty()}]}"""
                 }
@@ -377,6 +481,20 @@ private class ScriptedGitHub {
     private fun HttpRequestData.text(): String = (body as? OutgoingContent.ByteArrayContent)?.bytes()?.decodeToString().orEmpty()
 
     companion object {
+        const val JOBS = """{"jobs":[
+            {"id":11,"name":"Android","status":"completed","conclusion":"success","steps":[]},
+            {"id":12,"name":"iOS","status":"completed","conclusion":"failure","steps":[
+                {"name":"Set up job","conclusion":"success"},{"name":"Link the shared framework","conclusion":"failure"}]},
+            {"id":13,"name":"CI passed","status":"completed","conclusion":"failure","steps":[{"name":"Check all jobs succeeded","conclusion":"failure"}]}]}"""
+        val IOS_LOG = """
+            2026-12-20T10:00:00.0000000Z ##[group]Run ./gradlew :composeApp:linkDebugFrameworkIosSimulatorArm64
+            2026-12-20T10:00:01.0000000Z > Task :composeApp:compileKotlinIosSimulatorArm64 FAILED
+            2026-12-20T10:00:01.1000000Z e: file:///Users/runner/work/shroud-p1-demo/shroud-p1-demo/composeApp/src/iosMain/kotlin/MainViewController.kt:6:40 No parameter with name 'title' found.
+            2026-12-20T10:00:02.0000000Z FAILURE: Build failed with an exception.
+            2026-12-20T10:00:02.1000000Z * What went wrong:
+            2026-12-20T10:00:02.2000000Z Execution failed for task ':composeApp:compileKotlinIosSimulatorArm64'.
+            2026-12-20T10:00:03.0000000Z ##[error]Process completed with exit code 1.
+        """.trimIndent()
         const val REPO = """{"name":"Nivali","owner":{"login":"koubicl"},"default_branch":"develop","private":true,"permissions":{"push":true}}"""
         const val PULL = """{"number":5,"html_url":"https://github.com/koubicl/Nivali/pull/5","title":"t","state":"open",
             "head":{"ref":"shroud/20261219-changes","sha":"h1"},"base":{"ref":"develop","sha":"b1"}}"""
@@ -406,10 +524,15 @@ private class FakeGit : GitRepository {
 
     override suspend fun commit(projectId: ProjectId, message: String): CommitResult {
         commits += message
+        uncommitted = ""
         return CommitResult.Committed(CommitId("h1"))
     }
 
-    override suspend fun discardChanges(projectId: ProjectId) = Unit
+    override suspend fun discardChanges(projectId: ProjectId) {
+        calls += "discard"
+        uncommitted = ""
+    }
+
     override suspend fun fetch(projectId: ProjectId): FetchResult = FetchResult.Fetched(status)
 
     override suspend fun push(projectId: ProjectId, branch: String?): PushResult {
@@ -432,6 +555,21 @@ private class FakeGit : GitRepository {
     var uncommitted = ""
 
     override suspend fun diff(projectId: ProjectId, maxChars: Int) = uncommitted
+}
+
+/** Edits nothing on disk; [fixes] says whether its run ends with changed files. */
+private class FakeAgent(private val git: FakeGit) : CodeAgent {
+    val failures = mutableListOf<FailureReason?>()
+    var fixes = false
+    var onRun: (() -> Unit)? = { git.uncommitted = "diff --git a/composeApp/src/iosMain/kotlin/MainViewController.kt" }
+
+    override fun run(request: ChangeRequest, previousFailure: FailureReason?): Flow<AgentEvent> = flow {
+        failures += previousFailure
+        onRun?.invoke()
+        delay(50) // long enough for the Publish screen's flow to see the fixing step
+        val files = if (fixes) listOf(FileChange("composeApp/src/iosMain/kotlin/MainViewController.kt", FileChangeKind.Modified)) else emptyList()
+        emit(AgentEvent.Completed(ChangeSet(request.id, "Fixed the iOS build.", "Fix the iOS build", files, null)))
+    }
 }
 
 private class MemoryDataStore : DataStore<Preferences> {

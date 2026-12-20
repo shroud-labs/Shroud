@@ -439,3 +439,15 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 - **A re-shown Studio re-renders the app on its new SurfaceView** (fresh preview process). Found during R3 verification: after Publish → back the app area stayed blank.
 
 **Rejected.** Letting the agent see the full diff of each side (token cost; subjects plus the conflicted files were enough in both real runs). Auto-resolving trivial conflicts without review (rule: the user sees every result before it's saved). Polling for published changes while Studio is open (network and battery; coming back from Publish is the moment it matters). Reparenting the running preview's SurfaceControlViewHost onto the new surface instead of restarting it (more protocol, same visible result).
+
+## 2026-12-20: R4 CI-red auto-fix loop
+
+**Decision.**
+- **The fix loop lives in Publisher, not Studio:** a red run during Publish goes straight to `CiFixer` (agent + commit), then push and wait again. The user doesn't have to come back to Studio, and the queued publish (WorkManager) gets it too.
+- **Up to 2 fixes per publish** (user choice 2026-12-20): each try costs a full CI run and API tokens.
+- **The agent gets an excerpt, not the raw log:** failed jobs except the "CI passed" aggregator, error lines (`e: `, `error:`, `What went wrong`, `FAILURE:`) first, then the end of the log. Timestamps, colours and `/home|Users/runner/work/<repo>/<repo>/` are stripped so paths match the repo's files. 7,500 characters fits the prompt's failure detail.
+- **No fix while Studio has unsaved edits**, and cancelled runs aren't fixed. An agent run that changes nothing ends the loop (an outage or a missing secret isn't the code's fault).
+- **The fix is its own commit on the session branch**, with the agent's commit message, so the PR shows what Shroud changed.
+
+**Rejected.** Fixing from Studio as a `PipelineState` (the user would have to be in Studio while CI runs, minutes after leaving it). Giving the agent the full raw log (iOS logs run to hundreds of KB). Retrying until green (unbounded cost). Amending or force-pushing the broken commit (rule: never force-push).
+

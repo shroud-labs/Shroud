@@ -161,6 +161,9 @@ class GitHubActions(private val api: GitHubApi) {
 
         /** Name of the debug APK artifact in the template's and Shroud's generated `ci.yml`. */
         const val APK_ARTIFACT = "android-apk"
+
+        /** The aggregator job of the template's and Shroud's `ci.yml`; it fails whenever another job did. */
+        const val CHECKS_JOB = "CI passed"
         val POLL_INTERVAL: Duration = 15.seconds
         private val RETRYABLE = setOf(GitHubError.Offline, GitHubError.RateLimited, GitHubError.ServerError)
 

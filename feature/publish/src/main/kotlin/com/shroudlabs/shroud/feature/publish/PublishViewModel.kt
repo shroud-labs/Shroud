@@ -141,7 +141,7 @@ class PublishViewModel(
 private fun PublishRun.toCard(online: Boolean): GitHubCard = when (this) {
     PublishRun.Idle -> GitHubCard.Ready(offline = !online)
     PublishRun.Queued -> GitHubCard.Queued
-    is PublishRun.Working -> GitHubCard.Working(step.label, step.ordinal + 1, PublishStep.entries.size, checksUrl)
+    is PublishRun.Working -> GitHubCard.Working(step.label, step.number, PublishStep.entries.size - 1, checksUrl)
     is PublishRun.Published -> GitHubCard.Published(pullRequestUrl)
     is PublishRun.Failed -> GitHubCard.Failed(problem.message, checksUrl)
 }
@@ -194,7 +194,12 @@ private val PublishStep.label: Int
         PublishStep.OpeningRequest -> R.string.publish_step_request
         PublishStep.WaitingForChecks -> R.string.publish_step_waiting
         PublishStep.Merging -> R.string.publish_step_merging
+        PublishStep.FixingChecks -> R.string.publish_step_fixing
     }
+
+/** Fixing a red check is part of waiting for the checks, so it keeps that step's number. */
+private val PublishStep.number: Int
+    get() = if (this == PublishStep.FixingChecks) PublishStep.WaitingForChecks.ordinal + 1 else ordinal + 1
 
 private val ApkStep.label: Int
     @StringRes get() = when (this) {

@@ -23,6 +23,7 @@ val publishModule = module {
     }
     workerOf(::PublishWorker)
     single { RepoConnector(projects = get(), git = get(), repos = get(), access = get()) }
+    single { CiFixer(actions = get(), agent = get(), git = get(), clock = Clock.System) }
     single {
         val auth: GitHubAuth = get()
         Publisher(
@@ -33,6 +34,7 @@ val publishModule = module {
             repos = get(),
             pulls = get(),
             actions = get(),
+            fixer = get(),
             queue = get(),
             signedInLogin = { (auth.currentUser() as? UserState.SignedIn)?.user?.login },
             clock = Clock.System,

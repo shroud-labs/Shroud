@@ -1,6 +1,7 @@
 package com.shroudlabs.shroud.feature.publish
 
-enum class PublishStep { CheckingAccess, AddingChecks, Uploading, OpeningRequest, WaitingForChecks, Merging }
+/** [FixingChecks] only happens when the checks fail; it is shown as part of waiting for them. */
+enum class PublishStep { CheckingAccess, AddingChecks, Uploading, OpeningRequest, WaitingForChecks, Merging, FixingChecks }
 
 enum class ApkStep { Starting, Building, Collecting }
 
