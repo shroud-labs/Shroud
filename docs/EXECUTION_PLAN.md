@@ -16,7 +16,7 @@ Source of truth for *what to do next*. Design reasons are in `docs/ARCHITECTURE.
 | 3 Engines | DONE | `phases/phase-3-engines.md` |
 | 4 Compiled runtime | DONE | `phases/phase-4-runtime.md` |
 | 5 Features | DONE | `phases/phase-5-features.md` |
-| 6 Robustness | IN PROGRESS | `phases/phase-6-robustness.md` |
+| 6 Robustness | DONE | `phases/phase-6-robustness.md` |
 | 7 Backend + release | TODO | `phases/phase-7-backend-release.md` |
 
 **Plan revised 2026-12-19:** on-device compilation, no Google Play, interpreter removed (see `brain/decisions.md`, ARCHITECTURE §1).
@@ -246,7 +246,7 @@ Goal: the wrapped app, compiled on the phone, runs embedded in Shroud, and a bro
 | R2 | Offline queue: WorkManager push queue, offline UI states. **DONE** | E2, P5 | Airplane-mode flow compiles, commits locally and pushes later |
 | R3 | AI conflict resolution with preview + confirm. **DONE** | P3, E5 | Conflicting remote change merged via agent, previewed, confirmed |
 | R4 | CI-red auto-fix loop (CI log → agent → new commit). **DONE** | E3, E5, P5 | A deliberately broken PR turns green without user code edits |
-| R5 | Agent eval set: 30–50 recorded requests on fixed snapshots | E5, C1 | Script reports pass rate; baseline logged in decisions |
+| R5 | Agent eval set: 30–50 recorded requests on fixed snapshots. **DONE** | E5, C1 | Script reports pass rate; baseline logged in decisions |
 
 ## Phase 7: Backend + release
 

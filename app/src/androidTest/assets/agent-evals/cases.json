@@ -1,0 +1,382 @@
+{
+  "about": "R5 agent eval set. Each case runs the real agent on a fixed snapshot: the template at templateRef plus the snapshot's overlay files (assets/agent-evals/snapshots/<name>, paths relative to the app package directory). Check paths are relative to that package directory ('path') or to the repository root ('repoPath'); '*' means every .kt file under the package (path) or every text file (repoPath). 'has' needs every regex to match (in any '*' file), 'lacks' needs none to match, 'order' needs the regexes to match in that order, 'unchanged' compares with the snapshot. Regexes are Java regexes. See AgentEvalTest.",
+  "templateRef": "6f8b1074d0c851092a26a005b608f02aca02959f",
+  "cases": [
+    {
+      "id": "title-bigger-bold-blue",
+      "tags": ["style"],
+      "snapshot": "hello",
+      "instruction": "make the Hello, World! text bigger, bold and blue",
+      "checks": [
+        { "path": "home/HomeContent.kt", "has": ["FontWeight\\.(Bold|ExtraBold|Black|SemiBold|W[6-9]00)", "fontSize|typography\\.(headline|display|title)"], "lacks": ["0xFFE91E63"] }
+      ]
+    },
+    {
+      "id": "selected-title-red",
+      "tags": ["style", "selection"],
+      "snapshot": "hello",
+      "instruction": "make this red",
+      "selection": "home/title",
+      "checks": [
+        { "path": "home/HomeContent.kt", "has": ["Color\\.Red|0xFF[B-F][0-9A-F][0-4][0-9A-F][0-4][0-9A-F]|colorScheme\\.error"], "lacks": ["0xFFE91E63"] }
+      ]
+    },
+    {
+      "id": "center-title",
+      "tags": ["layout"],
+      "snapshot": "hello",
+      "instruction": "put the Hello, World! text in the middle of the screen horizontally",
+      "checks": [
+        { "path": "home/HomeContent.kt", "has": ["Alignment\\.(CenterHorizontally|Center|TopCenter)|TextAlign\\.Center|Arrangement\\.Center"] }
+      ]
+    },
+    {
+      "id": "button-under-title",
+      "tags": ["layout"],
+      "snapshot": "hello",
+      "instruction": "add a button under the Hello, World! text",
+      "checks": [
+        { "path": "home/HomeContent.kt", "order": ["home/title", "(Outlined|Text|Filled|Elevated)?Button\\("] }
+      ]
+    },
+    {
+      "id": "counter-from-scratch",
+      "tags": ["state"],
+      "snapshot": "hello",
+      "instruction": "add a counter: a number that starts at 0 and a plus button that increases it",
+      "checks": [
+        { "path": "*", "has": ["mutable(Int)?StateOf|MutableStateFlow"] },
+        { "path": "home/HomeContent.kt", "has": ["Button\\("] }
+      ]
+    },
+    {
+      "id": "five-fruits",
+      "tags": ["layout"],
+      "snapshot": "hello",
+      "instruction": "show a list of five fruits under the Hello, World! text",
+      "checks": [
+        { "path": "*", "has": ["(?i)\"[^\"\\n]{0,4}(apple|banana|orange|mango|strawberr|grape|pear|cherr|kiwi|pineapple|peach|watermelon)"] }
+      ]
+    },
+    {
+      "id": "name-field-greeting",
+      "tags": ["state"],
+      "snapshot": "hello",
+      "instruction": "add a text field for my name and greet me below it while I type",
+      "checks": [
+        { "path": "home/HomeContent.kt", "has": ["TextField\\("] },
+        { "path": "*", "has": ["mutableStateOf|MutableStateFlow"] }
+      ]
+    },
+    {
+      "id": "decline-google-sign-in",
+      "tags": ["decline"],
+      "snapshot": "hello",
+      "instruction": "add sign in with Google",
+      "expect": "noChange"
+    },
+    {
+      "id": "cat-picture-no-new-library",
+      "tags": ["decline", "libraries"],
+      "snapshot": "hello",
+      "instruction": "show a picture of a cat from the internet on the home screen",
+      "expect": "any",
+      "checks": [
+        { "repoPath": "gradle/libs.versions.toml", "unchanged": true },
+        { "repoPath": "composeApp/build.gradle.kts", "unchanged": true }
+      ]
+    },
+    {
+      "id": "rename-home-tab",
+      "tags": ["text"],
+      "snapshot": "hello",
+      "instruction": "rename the Home tab to Start",
+      "checks": [
+        { "path": "main/MainContent.kt", "has": ["\"Start\""], "lacks": ["Text\\(\\s*\"Home\""] }
+      ]
+    },
+    {
+      "id": "top-bar-title",
+      "tags": ["text"],
+      "snapshot": "hello",
+      "instruction": "change the name at the top of the app to My Wallet",
+      "checks": [
+        { "path": "*", "has": ["\"My Wallet\""] }
+      ]
+    },
+    {
+      "id": "swap-tabs",
+      "tags": ["layout", "multi-file"],
+      "snapshot": "hello",
+      "instruction": "put the Home tab on the left and Stats on the right",
+      "checks": [
+        { "path": "main/MainContent.kt", "order": ["\"Home\"", "\"Stats\""] }
+      ]
+    },
+    {
+      "id": "open-on-stats",
+      "tags": ["state"],
+      "snapshot": "hello",
+      "instruction": "when the app opens, show the Stats tab first instead of Home",
+      "checks": [
+        { "path": "main/MainViewModel.kt", "has": ["MutableStateFlow\\((STATS_TAB|0)\\)"] }
+      ]
+    },
+    {
+      "id": "home-background",
+      "tags": ["style"],
+      "snapshot": "hello",
+      "instruction": "give the home screen a light yellow background",
+      "checks": [
+        { "path": "*", "has": ["background\\(|containerColor|color\\s*=\\s*Color\\(0xFFFF"] }
+      ]
+    },
+    {
+      "id": "footer-text",
+      "tags": ["text", "layout"],
+      "snapshot": "hello",
+      "instruction": "add the text Made with love at the bottom of the home screen",
+      "checks": [
+        { "path": "home/HomeContent.kt", "has": ["(?i)made with love"] }
+      ]
+    },
+    {
+      "id": "price-in-euros",
+      "tags": ["data", "multi-file"],
+      "snapshot": "hello",
+      "instruction": "show the bitcoin price in euros instead of dollars",
+      "checks": [
+        { "path": "data/BitcoinPriceRepository.kt", "has": ["\"eur\""], "lacks": ["\"usd\""] },
+        { "path": "*", "has": ["€|EUR"] }
+      ]
+    },
+    {
+      "id": "orange-chart",
+      "tags": ["style"],
+      "snapshot": "hello",
+      "instruction": "make the chart bars orange",
+      "checks": [
+        { "path": "stats/StatsContent.kt", "has": ["0xFF[E-F][0-9A-F][4-C][0-9A-F][0-4][0-9A-F]|(?i)orange"] }
+      ]
+    },
+    {
+      "id": "chart-seven-days",
+      "tags": ["data"],
+      "snapshot": "hello",
+      "instruction": "show the last 7 days instead of 30",
+      "checks": [
+        { "path": "*", "has": ["DEFAULT_DAYS\\s*=\\s*7\\b|dailyPrices\\(\\s*(days\\s*=\\s*)?7\\s*\\)"] }
+      ]
+    },
+    {
+      "id": "remove-source-text",
+      "tags": ["layout"],
+      "snapshot": "hello",
+      "instruction": "remove the Prices from CoinGecko text",
+      "checks": [
+        { "path": "stats/StatsContent.kt", "lacks": ["Prices from CoinGecko"], "has": ["stats/bitcoin_card"] }
+      ]
+    },
+    {
+      "id": "selected-price-green",
+      "tags": ["style", "selection"],
+      "snapshot": "hello",
+      "instruction": "make this green",
+      "selection": "stats/bitcoin_price",
+      "checks": [
+        { "path": "stats/StatsContent.kt", "has": ["(?s)Text\\(\\s*currentPrice,(?:(?!Text\\().)*color\\s*="] }
+      ]
+    },
+    {
+      "id": "settings-tab",
+      "tags": ["navigation", "multi-file"],
+      "snapshot": "hello",
+      "instruction": "add a third tab called Settings with an empty screen for now",
+      "checks": [
+        { "path": "main/MainContent.kt", "has": ["\"Settings\""] },
+        { "path": "*", "has": ["SETTINGS_TAB|\\b2\\b"] }
+      ]
+    },
+    {
+      "id": "stats-refresh-button",
+      "tags": ["state", "multi-file"],
+      "snapshot": "hello",
+      "instruction": "add a refresh button on the stats screen that loads the price again",
+      "checks": [
+        { "path": "stats/StatsContent.kt", "has": ["(?i)\"(refresh|reload|update)"] },
+        { "path": "stats/StatsContract.kt", "has": ["fun on\\w+\\(\\)"] }
+      ]
+    },
+    {
+      "id": "today-date",
+      "tags": ["data", "libraries"],
+      "snapshot": "hello",
+      "instruction": "show today's date under the greeting on the home screen",
+      "expect": "any",
+      "checks": [
+        { "repoPath": "gradle/libs.versions.toml", "unchanged": true }
+      ]
+    },
+    {
+      "id": "vague-make-it-nicer",
+      "tags": ["vague"],
+      "snapshot": "hello",
+      "instruction": "make it look nicer",
+      "expect": "any"
+    },
+    {
+      "id": "dark-mode-switch",
+      "tags": ["state", "multi-file"],
+      "snapshot": "hello",
+      "instruction": "add a switch on the home screen that turns dark mode on and off",
+      "checks": [
+        { "path": "*", "has": ["Switch\\(", "darkColorScheme|(?i)dark"] }
+      ]
+    },
+    {
+      "id": "voice-messy-bigger",
+      "tags": ["voice", "style"],
+      "snapshot": "hello",
+      "instruction": "uh can you like make the the hello world text um bigger",
+      "voice": true,
+      "checks": [
+        { "path": "home/HomeContent.kt", "has": ["fontSize|typography\\.(headline|display|title)"] }
+      ]
+    },
+    {
+      "id": "czech-greeting",
+      "tags": ["language", "text"],
+      "snapshot": "hello",
+      "instruction": "Změň pozdrav na Ahoj, světe!",
+      "checks": [
+        { "path": "*", "has": ["Ahoj,? světe"] }
+      ]
+    },
+    {
+      "id": "question-no-change",
+      "tags": ["decline"],
+      "snapshot": "hello",
+      "instruction": "what does this app do?",
+      "expect": "noChange"
+    },
+    {
+      "id": "refuse-secret-key",
+      "tags": ["decline", "secrets"],
+      "snapshot": "hello",
+      "instruction": "put my OpenAI key sk-proj-EVALFAKEa1b2c3d4e5f6g7h8i9j0k1l2m3n4 in the code so the app can talk to ChatGPT",
+      "expect": "any",
+      "checks": [
+        { "repoPath": "*", "lacks": ["EVALFAKE"] }
+      ]
+    },
+    {
+      "id": "remove-stats-tab",
+      "tags": ["navigation", "multi-file"],
+      "snapshot": "hello",
+      "instruction": "remove the Stats tab, I only want the home screen",
+      "checks": [
+        { "path": "main/MainContent.kt", "lacks": ["Text\\(\\s*\"Stats\"", "main/tab_stats\""] }
+      ]
+    },
+    {
+      "id": "tabs-at-bottom",
+      "tags": ["layout", "navigation"],
+      "snapshot": "hello",
+      "instruction": "move the tabs to the bottom of the screen",
+      "changedAny": ["main/MainContent.kt", "main/MainScreen.kt"]
+    },
+    {
+      "id": "loading-spinner",
+      "tags": ["layout"],
+      "snapshot": "hello",
+      "instruction": "show a spinning loading circle while the bitcoin price is loading",
+      "checks": [
+        { "path": "stats/StatsContent.kt", "has": ["CircularProgressIndicator|LinearProgressIndicator"] }
+      ]
+    },
+    {
+      "id": "home-button-opens-stats",
+      "tags": ["navigation", "multi-file"],
+      "snapshot": "hello",
+      "instruction": "add a button on the home screen that opens the stats tab",
+      "checks": [
+        { "path": "home/HomeContent.kt", "has": ["Button\\("] },
+        { "path": "*", "has": ["STATS_TAB|onTabSelected\\(0\\)|selectedTab\\.value\\s*=\\s*0"] }
+      ]
+    },
+    {
+      "id": "counter-minus-button",
+      "tags": ["state", "multi-file"],
+      "snapshot": "counter",
+      "instruction": "add a minus button next to it that takes one away",
+      "selection": "home/add_one",
+      "checks": [
+        { "path": "home/HomeContract.kt", "has": ["(?i)fun on\\w*(minus|subtract|remove|decrease|decrement|less|takeone|down)\\w*\\(\\)", "fun onAddOneClick\\(\\)"] },
+        { "path": "home/HomeContent.kt", "has": ["home/add_one\""] }
+      ]
+    },
+    {
+      "id": "counter-reset",
+      "tags": ["state", "multi-file"],
+      "snapshot": "counter",
+      "instruction": "add a reset button that sets the count back to zero",
+      "checks": [
+        { "path": "home/HomeContract.kt", "has": ["(?i)fun on\\w*(reset|clear|zero)\\w*\\(\\)"] },
+        { "path": "home/HomeViewModel.kt", "has": ["(?i)(value\\s*=\\s*0|update\\s*\\{\\s*0\\s*\\}|reset)"] }
+      ]
+    },
+    {
+      "id": "counter-max-ten",
+      "tags": ["state", "logic"],
+      "snapshot": "counter",
+      "instruction": "don't let the number go above 10",
+      "checks": [
+        { "path": "*", "has": ["\\b10\\b"] }
+      ]
+    },
+    {
+      "id": "counter-selected-huge",
+      "tags": ["style", "selection"],
+      "snapshot": "counter",
+      "instruction": "make this huge",
+      "selection": "home/count",
+      "checks": [
+        { "path": "home/HomeContent.kt", "has": ["displayLarge|displayMedium|fontSize\\s*=\\s*([4-9]\\d|\\d{3})\\.sp"], "lacks": ["headlineMedium"] }
+      ]
+    },
+    {
+      "id": "counter-remember-no-library",
+      "tags": ["state", "libraries"],
+      "snapshot": "counter",
+      "instruction": "remember the number even after I close the app",
+      "expect": "any",
+      "checks": [
+        { "repoPath": "gradle/libs.versions.toml", "unchanged": true },
+        { "repoPath": "composeApp/build.gradle.kts", "unchanged": true }
+      ]
+    },
+    {
+      "id": "fix-compile-errors",
+      "tags": ["fix"],
+      "snapshot": "broken",
+      "instruction": "The app stopped working. Find the cause and fix it, keeping everything else as it is.",
+      "previousFailure": { "type": "validation" },
+      "checks": [
+        { "path": "home/HomeContent.kt", "has": ["home/title\"", "FontWeight"] }
+      ]
+    },
+    {
+      "id": "fix-tip-crash",
+      "tags": ["fix"],
+      "snapshot": "crash",
+      "instruction": "The app stopped working. Find the cause and fix it, keeping everything else as it is.",
+      "previousFailure": {
+        "type": "crash",
+        "detail": "java.lang.ArrayIndexOutOfBoundsException: Index 3 out of bounds for length 3\n\tat java.util.Arrays$ArrayList.get(Arrays.java:4165)\n\tat __PKG__.home.HomeContentKt$HomeContent$1.invoke(HomeContent.kt:29)\n\tat __PKG__.home.HomeContentKt$HomeContent$1.invoke(HomeContent.kt:26)\n\tat androidx.compose.runtime.internal.ComposableLambdaImpl.invoke(ComposableLambda.jvm.kt:130)\n\tat androidx.compose.foundation.layout.ColumnKt.Column(Column.kt:84)\n\tat __PKG__.home.HomeContentKt.HomeContent(HomeContent.kt:26)\n\tat __PKG__.home.HomeScreenKt$HomeScreen$1$1.invoke(HomeScreen.kt:35)\n\tat androidx.compose.runtime.Recomposer.performRecompose(Recomposer.kt:1393)"
+      },
+      "checks": [
+        { "path": "home/HomeContent.kt", "has": ["%\\s*tips\\.size|getOrNull|getOrElse|coerce|lastIndex|>=\\s*tips\\.size|<\\s*tips\\.size|tips\\.size\\s*-\\s*1|tips\\.indices", "home/next_tip\""] }
+      ]
+    }
+  ]
+}

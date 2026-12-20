@@ -451,3 +451,14 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 
 **Rejected.** Fixing from Studio as a `PipelineState` (the user would have to be in Studio while CI runs, minutes after leaving it). Giving the agent the full raw log (iOS logs run to hundreds of KB). Retrying until green (unbounded cost). Amending or force-pushing the broken commit (rule: never force-push).
 
+## 2026-12-20: R5 Agent eval set
+
+**Decision.**
+- **40 cases, ~$25 budget** (user's choice 2026-12-20). Spent ≈ $7 (shakedown, 1 full run, 1 run cut short by the credit).
+- **Evals run on the device through the app's Koin graph**, with the real `AnthropicCodeAgent` and the on-device compiler as validator: the same path users get, so the baseline includes the compiler's diagnostics and the agent's tool loop.
+- **Fixed snapshots = pinned template commit + overlay files**, built once per run and copied per case. Each snapshot is checked to build (`broken`: to fail) before use. Bumping `templateRef` means re-baselining.
+- **Grading is deterministic and loose:** completion, change/no change, final checkout compiles, a summary without developer jargon, and per-case regexes that any reasonable implementation passes. No LLM judge (cost, noise, and a second model to trust).
+- **The runner never fails on a case**: it writes results after every case and stops only on account errors (no credit / rejected key), marking the run incomplete.
+- **Baseline: 38/40 = 95 % on Opus 5.5 (effort high), template `6f8b107`**, $3.80 and 15 min per full run. Second run: 30/31 on the cases it reached, the one difference a grader bug (fixed). B1's gate: ≥ 95 % on the same set and `templateRef`.
+
+**Rejected.** Host-side (JVM) eval with a desktop kotlinc (not the path users get, and validation differs). An LLM judge or screenshot comparison for grading (cost and flakiness; the render check stays a later idea). Running each case several times for a pass@k (doubles the cost; one rerun of the failures is enough to separate noise). Recording API responses for replay (the point is to measure the live model and prompt).

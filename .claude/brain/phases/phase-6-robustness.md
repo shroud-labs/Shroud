@@ -2,14 +2,14 @@
 
 **Goal:** Shroud survives broken apps, offline use, conflicts and red CI; agent quality is measured.
 
-**Status:** IN PROGRESS
+**Status:** DONE
 
 ## Tasks
 - [x] R1 Crash-isolation fixtures
 - [x] R2 Offline queue
 - [x] R3 AI conflict resolution
 - [x] R4 CI-red auto-fix loop
-- [ ] R5 Agent eval set
+- [x] R5 Agent eval set
 
 ## Journal
 
@@ -55,10 +55,19 @@ Append one entry per finished task:
 - Gotchas: the agent changes the checkout under Studio while it may be open; Studio's running build isn't refreshed after a fix commit (follow-up). The squash of PR #5 is a net no-op on `main` (broken + fix).
 - Follow-ups: Studio should reload or show the fix commit when Publisher commits one (R5/B-phase); tell the user what was fixed (`ChangeSet.summary` is only logged now; the Publish card could show it); `ApkBuildService` / CI APK card don't use the fixer; block Studio changes while a fix runs instead of refusing the fix (R5 or later).
 
+### R5 Agent eval set (2026-12-20)
+- Done: 40 recorded requests (`app/src/androidTest/assets/agent-evals/cases.json`) on 4 fixed snapshots: template `shroud-template-hello@6f8b107` (`hello`) plus overlays (`counter`, `broken` with 2 compile errors, `crash` with an index-out-of-bounds stack trace). Tags cover style, layout, text, state, multi-file, navigation, data, selection, voice, Czech, vague, declines (Google sign-in, question, new library, secret key) and fixes (`previousFailure` validation/crash). `AgentEvalTest` runs the real agent + on-device compiler, grades each case (completed, expected change or no change, compiles, summary without jargon, loose regex checks per case) and writes `files/agent-evals/results.json` after every case. `scripts/agent-eval.sh` pipes the key, runs it and prints per-case/per-tag/overall pass rate + cost (`--cases`, `--tags`, `--no-build`, `--report`).
+- **Baseline (Opus 5.5, effort high): 38/40 = 95 %**, $3.80, 15 min, median 22 s/case, max 73 s / $0.29. Both failures have the same cause: the template CLAUDE.md still lists the interpreter subset, so the agent keeps `Switch` (`dark-mode-switch`: hand-built a switch from Boxes) and `CircularProgressIndicator` (`loading-spinner`: put it in StatsScreen) out of `*Content.kt`, and tells the user the preview can't show them. Run 2: 30/31 on the cases it reached (credit ran out); the only new failure was a grader bug, now fixed. So run-to-run noise was 0 cases on 31.
+- The runner stops on an account error (no credit, rejected key) and marks the run INCOMPLETE (script exits 3) instead of failing every later case. Found when the credit ran out during run 2 (9 cases recorded as failures).
+- Files/modules: `app/src/androidTest/kotlin/.../AgentEvalTest.kt`, `app/src/androidTest/assets/agent-evals/` (cases + snapshots), `scripts/agent-eval.sh`, `topics/agent-evals.md`.
+- Verified: shakedown (4 cases, $0.29), full run 1 (40, 38 pass), run 2 (31 valid, 30 pass, then the credit ran out), abort path (stopped at case 1 with no credit, $0), `:app:lintDebug` clean. Total API spend ≈ $7 of the agreed $25. **Not verified:** that the app renders correctly (nothing renders the app: a layout that compiles but looks wrong still passes); other models (only Opus 5.5 ran); iOS compile of the agent's edits (the validator compiles Android/common only).
+- Gotchas: "the title" is ambiguous since the template got a top bar ("Hello") above Home's "Hello, World!". In the shakedown the agent restyled the top bar and said so, which was fair, so the instructions now name the text. Write graders for decorated strings (`"• Apple"`). Account errors arrive as `AgentFailed("Anthropic API error 400: … credit balance is too low …")`.
+- Follow-ups: shroud.yaml v2 + template CLAUDE.md without interpreter text should turn the 2 failing cases green (re-baseline after bumping `templateRef`); dates (`today-date`) and saving on the phone (`counter-remember-no-library`) are declined for lack of a library. Users will ask for both, so a product decision is needed (platform catalog: kotlinx-datetime, DataStore/settings); B1 must reach ≥ 95 % on this set; a render check (screenshot of the preview per case) would catch visual regressions (later).
+
 ## Phase summary
 
 _Written when the phase ends. The next phase reads only this block._
 
-- Outcome:
-- What the next phase inherits:
-- Open risks:
+- Outcome: Shroud survives broken apps (R1: 6 crash fixtures, 4 production bugs fixed incl. compiler OOM and stale preview hangs), offline use (R2: WorkManager publish queue, offline Studio states), conflicts (R3: agent combines both sides with their intent, before picture, review), and red CI (R4: `CiFixer` reads failed job logs, max 2 fixes per publish, verified on a real PR). Agent quality is measured (R5: 40-case eval, baseline 38/40 on Opus 5.5).
+- What the next phase inherits: `AgentEvalTest` + `scripts/agent-eval.sh` as the B1 acceptance gate (pass rate ≥ 95 % on the same `templateRef`); `CrashIsolationDeviceTest`, `CiFixDeviceTest` (real GitHub + API, run by name); `PublishQueue`/`PublishWorker` and `CiFixer` all run inside `Publisher`, which B2 must keep working when bot operations move to the backend; test repo `shroud-labs/shroud-p1-demo`.
+- Open risks: the bot credential is still on dev devices (B2 is required before other users); template docs still describe the interpreter (both R5 failures, misleading "preview can't show" summaries, refusal of templates without `shroud.yaml`); no R8 release build with WorkManager yet (B3); Studio isn't refreshed when Publisher commits a CI fix; `ApkBuildService` has no OOM watchdog; dates and on-phone storage need libraries the catalog lacks; host disk is tight (≈3 GB free).

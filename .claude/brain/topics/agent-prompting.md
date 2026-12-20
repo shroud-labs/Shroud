@@ -50,3 +50,7 @@ adb shell am instrument -w -e class com.shroudlabs.shroud.AgentScenarioTest[#nam
 `engine:agent`'s own `AgentLoopDeviceTest` uses a scripted model and a scripted `CodeValidator` (`Unknown(` = error).
 
 The test deletes the file on first read. All 7 cost roughly $1–2.
+
+## Measuring changes
+
+Since R5, measure any prompt, model or effort change with the eval set (`topics/agent-evals.md`, `scripts/agent-eval.sh`). Baseline: 38/40 on Opus 5.5.
