@@ -52,6 +52,9 @@ object KotlinCompilation {
             collector.internal("The compiler ran out of stack: ${e.javaClass.simpleName}")
             ExitCode.INTERNAL_ERROR
         }
+        // kotlinc catches its own OutOfMemoryError and reports it as an exception message; it is
+        // not a mistake in the code, so it must not go back to the agent as a compile error.
+        if (collector.outOfMemory) throw OutOfMemoryError("kotlinc ran out of memory")
         return Result(exit == ExitCode.OK && collector.diagnostics.none { it.severity == Severity.Error }, collector.diagnostics)
     }
 
@@ -83,6 +86,7 @@ object KotlinCompilation {
 
     private class Collector(private val checkout: File) : MessageCollector {
         val diagnostics = mutableListOf<Diagnostic>()
+        var outOfMemory = false
 
         override fun clear() = diagnostics.clear()
 
@@ -94,6 +98,7 @@ object KotlinCompilation {
                 CompilerMessageSeverity.WARNING, CompilerMessageSeverity.STRONG_WARNING -> Severity.Warning
                 else -> return
             }
+            if (severity == CompilerMessageSeverity.EXCEPTION && OUT_OF_MEMORY in message) outOfMemory = true
             // Android's NIO has no direct-buffer unmapping; kotlinc warns once per run (S4 gotcha 9).
             if (location == null && mapped == Severity.Warning) return
             val text = if (severity == CompilerMessageSeverity.EXCEPTION) message.lineSequence().take(MAX_TRACE_LINES).joinToString("\n") else message
@@ -118,4 +123,5 @@ object KotlinCompilation {
     }
 
     private const val MAX_TRACE_LINES = 20
+    private const val OUT_OF_MEMORY = "OutOfMemoryError"
 }

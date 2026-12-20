@@ -16,7 +16,7 @@ Source of truth for *what to do next*. Design reasons are in `docs/ARCHITECTURE.
 | 3 Engines | DONE | `phases/phase-3-engines.md` |
 | 4 Compiled runtime | DONE | `phases/phase-4-runtime.md` |
 | 5 Features | DONE | `phases/phase-5-features.md` |
-| 6 Robustness | TODO | `phases/phase-6-robustness.md` |
+| 6 Robustness | IN PROGRESS | `phases/phase-6-robustness.md` |
 | 7 Backend + release | TODO | `phases/phase-7-backend-release.md` |
 
 **Plan revised 2026-12-19:** on-device compilation, no Google Play, interpreter removed (see `brain/decisions.md`, ARCHITECTURE §1).
@@ -242,7 +242,7 @@ Goal: the wrapped app, compiled on the phone, runs embedded in Shroud, and a bro
 
 | ID | Task | Deps | Accept |
 |---|---|---|---|
-| R1 | Crash-isolation fixtures as instrumented tests (throw, onClick, coroutine, hang, OOM, compiler OOM) | C3, P2 | All fixtures pass; Fix/Undo offered |
+| R1 | Crash-isolation fixtures as instrumented tests (throw, onClick, coroutine, hang, OOM, compiler OOM). **DONE** | C3, P2 | All fixtures pass; Fix/Undo offered |
 | R2 | Offline queue: WorkManager push queue, offline UI states | E2, P5 | Airplane-mode flow compiles, commits locally and pushes later |
 | R3 | AI conflict resolution with preview + confirm | P3, E5 | Conflicting remote change merged via agent, previewed, confirmed |
 | R4 | CI-red auto-fix loop (CI log → agent → new commit) | E3, E5, P5 | A deliberately broken PR turns green without user code edits |

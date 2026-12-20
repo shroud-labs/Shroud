@@ -407,3 +407,13 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 - Template PR shroud-labs/shroud-template-hello#10 squash-merged with `--admin` (user's choice).
 
 **Rejected.** ARSCLib pure-Java resource compiler (reimplementation risk for AndroidX styleables/themes). Building aapt2 from AOSP in our CI (large extra task). Pre-dexing the platform into Shroud's assets (+15–25 MB APK). BouncyCastle for a self-made certificate (Keystore generates one). Merging separately dexed DEBUG outputs (duplicate synthetic classes).
+
+## 2026-12-20: R1 Crash isolation
+
+**Decision.**
+- **Compiler out of memory is a compiler failure, not a code error.** kotlinc's own OOM report is rethrown; a heap that stays ≥ 90 % full for 10 s during a compile counts as OOM too (`MemoryWatchdog`). Both end as `CompileOutcome.Failed` ("Something went wrong", Fix + Go back), and the client restarts `:compiler` so the next compile has a clean heap.
+- **While a new build compiles, the outgoing build's failures are ignored** (heartbeat paused, crash reports dropped, restored if the load ends early). Crashes of the new build while starting are still reported.
+- **A superseded render reports the newer render's outcome** instead of timing out and killing the current process.
+- **R1 fixtures run through the real Studio UI with a scripted agent** (offline, deterministic), not through the engines alone, so "Fix/Go back offered" is checked on screen.
+
+**Rejected.** Raising the client's 3-min compile timeout handling only (users would wait minutes on GC thrash). Killing `:compiler` from the service itself right after the oneway reply (races the reply; the client kills it after receiving). Compose UI test rule / UiAutomator (new dependencies; `UiAutomation` accessibility is enough).

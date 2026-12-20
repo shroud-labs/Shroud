@@ -41,4 +41,8 @@ Runtime crashes are applied only while the app is what the user sees (Idle, Sync
 
 - JVM: `:feature:studio:testDebugUnitTest` (`StudioCoordinatorTest`: session start, accept → commit + lastGoodCommit, undo, agent failure → fix, runtime crash → fix instruction, secrets block, listening). Uses an in-memory `DataStore` and `unitTests.isReturnDefaultValues` for the `ProjectStorage` Context stub.
 - Emulator (P2): import `github.com/shroud-labs/shroud-template-hello`, open it, Point at something → tap title (`home/title`, violet outline), type "make this red" → review card → Keep it → commit `Make home title text pink` on `shroud/20261219-changes`. A crash button change → tap → crash card → Go back restores the saved version; Shroud pid unchanged. Mic: permission dialog → Listening… → stop → "didn't catch that" (no emulator mic input).
+- R1 crash fixtures through the real UI (offline, scripted agent): `CrashIsolationDeviceTest` (throw, onClick, coroutine, hang, app OOM, compiler OOM, Fix). ~2 min. Drives Compose via `UiAutomation.rootInActiveWindow` (tree walk that skips `SurfaceView`; Compose ignores `findAccessibilityNodeInfosByText`), types with field click + `input text oneword` (`ACTION_SET_TEXT` was unreliable). Screenshots `/sdcard/Download/r1-*.png`.
+  ```
+  adb shell am instrument -w -e class com.shroudlabs.shroud.CrashIsolationDeviceTest com.shroudlabs.shroud.test/androidx.test.runner.AndroidJUnitRunner
+  ```
 - Timings on the emulator: open (cold compiler) ~30 s when the host was loaded, 3.4 s compile when not; agent change 20–40 s end to end.

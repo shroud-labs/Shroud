@@ -31,6 +31,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -91,6 +92,9 @@ class CompiledPreview(
         data object Shown : RenderOutcome
 
         data class Failed(val reason: FailureReason) : RenderOutcome
+
+        /** A newer render took over (e.g. the surface arrived while a load was rendering). */
+        data object Superseded : RenderOutcome
     }
 
     private val service = MutableStateFlow<IPreviewService?>(null)
@@ -111,8 +115,32 @@ class CompiledPreview(
     private var selectMode = false
     private var processUsed = false
     private var recycling: CompletableDeferred<Unit>? = null
+    /** A new build is compiling; the old one's failures are not reported. */
+    private var replacing = false
 
     override suspend fun load(projectId: ProjectId): PreviewLoadResult {
+        // The running build is about to be replaced. While the new one compiles, a crash or a
+        // missed heartbeat of the old one (a compile under memory pressure starves it) must not
+        // fail the change being loaded (R1).
+        withContext(mainDispatcher) {
+            replacing = true
+            stopHeartbeat()
+        }
+        var starting = false
+        try {
+            return compileAndStart(projectId) { starting = true }
+        } finally {
+            if (!starting) withContext(NonCancellable + mainDispatcher) { keepOldBuild() }
+        }
+    }
+
+    /** The load stopped before the new build started: the old one is still what the user sees. */
+    private fun keepOldBuild() {
+        replacing = false
+        if (_status.value is PreviewStatus.Running) startHeartbeat()
+    }
+
+    private suspend fun compileAndStart(projectId: ProjectId, onStart: () -> Unit): PreviewLoadResult {
         val compiled = when (val outcome = compiler.compile(projectId)) {
             is CompileOutcome.Errors -> return PreviewLoadResult.Invalid(outcome.diagnostics)
             is CompileOutcome.Failed -> return PreviewLoadResult.Failed(outcome.reason)
@@ -129,7 +157,11 @@ class CompiledPreview(
         } catch (e: IOException) {
             return PreviewLoadResult.Failed(FailureReason.Unexpected("Could not prepare the app to run: ${e.message}"))
         } ?: return PreviewLoadResult.Failed(FailureReason.Unexpected("No entry composable found to run"))
-        return withContext(mainDispatcher) { start(Session(projectId, snapshot, staged = true, generation = ++generation)) }
+        return withContext(mainDispatcher) {
+            onStart()
+            replacing = false
+            start(Session(projectId, snapshot, staged = true, generation = ++generation))
+        }
     }
 
     /** Runs the last build that drew and stayed up (or the newest one if none did) in a fresh process. */
@@ -225,6 +257,11 @@ class CompiledPreview(
         val svc = connect() ?: return stopped(FailureReason.Unexpected("The preview process did not start"))
         val view = surface ?: return PreviewLoadResult.Ready.also { renderOnSurface = true }
         val result = CompletableDeferred<RenderOutcome>()
+        // An older render still waiting would otherwise time out later and kill this one's process (R1).
+        pending?.let { (gen, deferred) ->
+            log.i { "render of generation $gen superseded by ${target.generation}" }
+            deferred.complete(RenderOutcome.Superseded)
+        }
         pending = target.generation to result
         val request = PreviewProtocol.RenderRequest(
             generation = target.generation,
@@ -243,8 +280,14 @@ class CompiledPreview(
         withContext(ioDispatcher) { svc.call { render(PreviewProtocol.encode(request)) } }
             ?: result.complete(RenderOutcome.Failed(crashed()))
         val outcome = withTimeoutOrNull(RENDER_TIMEOUT) { result.await() }
-        if (pending?.first == target.generation) pending = null
+        if (pending?.second === result) pending = null
         return when (outcome) {
+            // The render that took over decides; report its outcome.
+            RenderOutcome.Superseded -> when (val next = withTimeoutOrNull(RENDER_TIMEOUT) { status.first { it is PreviewStatus.Running || it is PreviewStatus.Stopped } }) {
+                is PreviewStatus.Running -> PreviewLoadResult.Ready
+                is PreviewStatus.Stopped -> PreviewLoadResult.Failed(next.reason)
+                else -> PreviewLoadResult.Failed(FailureReason.Unexpected("The app did not start"))
+            }
             RenderOutcome.Shown -> {
                 if (selectMode) withContext(ioDispatcher) { svc.call { setSelectMode(true) } }
                 _status.value = PreviewStatus.Running(servicePid)
@@ -339,7 +382,7 @@ class CompiledPreview(
         stopHeartbeat()
         pending?.second?.complete(RenderOutcome.Failed(reason))
         _status.value = PreviewStatus.Stopped(reason)
-        failures.tryEmit(reason)
+        if (!replacing) failures.tryEmit(reason)
         val crashedBinder = linked
         scope.launch {
             // The process kills itself after reporting; make sure a stuck one goes too.

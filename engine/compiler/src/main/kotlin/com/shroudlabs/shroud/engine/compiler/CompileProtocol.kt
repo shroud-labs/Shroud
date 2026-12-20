@@ -16,6 +16,7 @@ internal object CompileProtocol {
     private const val LIBRARIES = "libraries"
     private const val STATUS = "status"
     private const val DETAIL = "detail"
+    private const val RESTART = "restart"
     private const val DIAGNOSTICS = "diagnostics"
     private const val DEX = "dex"
     private const val MODULES = "modules"
@@ -58,10 +59,14 @@ internal object CompileProtocol {
         putLong(TOTAL_MS, totalMillis)
     }
 
-    fun failure(detail: String) = Bundle().apply {
+    /** [restart]: the `:compiler` process is no longer healthy (out of memory); the client kills it. */
+    fun failure(detail: String, restart: Boolean = false) = Bundle().apply {
         putInt(STATUS, STATUS_FAILED)
         putString(DETAIL, detail)
+        putBoolean(RESTART, restart)
     }
+
+    fun needsRestart(bundle: Bundle): Boolean = bundle.getBoolean(RESTART)
 
     fun outcome(bundle: Bundle): CompileOutcome {
         val timings = CompileTimings(

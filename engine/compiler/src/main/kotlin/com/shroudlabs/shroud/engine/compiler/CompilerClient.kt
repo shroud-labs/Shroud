@@ -91,7 +91,12 @@ class CompilerClient(
             )
             val finished = withTimeoutOrNull(timeout) { result.await() }
             when {
-                finished != null -> CompileProtocol.outcome(finished).let { outcome ->
+                finished != null -> CompileProtocol.outcome(finished).also {
+                    if (CompileProtocol.needsRestart(finished)) {
+                        log.w { "compiler ran out of memory, restarting pid $pid" }
+                        Process.killProcess(pid)
+                    }
+                }.let { outcome ->
                     if (outcome is CompileOutcome.Compiled) outcome.copy(providers = ready.providers) else outcome
                 }
                 result.isCompleted -> died()

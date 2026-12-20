@@ -27,6 +27,13 @@ Protocol (`CompileProtocol`): Bundles; dex comes back as **file paths** (binder 
 
 - Since P6: `CompilerThread` (one 64 MB-stack thread) is shared by `CompilerService` and engine:apk's `ApkBuildService`; `ToolchainInstaller` also sets kotlinc's system properties and extracts `android-res.jar` + `aar/`; `KotlinCompilation`, `DexBuilder` (+ `merge`), `ToolchainInstaller` are public; `ModuleOutput.classesDir`. APK build: `topics/apk.md`.
 
+## Out of memory (R1)
+
+- kotlinc catches its own `OutOfMemoryError` and reports it as an EXCEPTION message; `KotlinCompilation` rethrows it so it never reaches the agent as a code error.
+- Near the limit kotlinc thrashes in GC for minutes instead of throwing. `MemoryWatchdog` (in `CompilerService.compile`) replies "out of memory" when the heap stays ≥ 90 % of `maxMemory` for 10 s, then kills the process after 2 s if the client hasn't.
+- OOM failures carry `restart = true`; `CompilerClient` kills the `:compiler` pid after reading the reply, and Android restarts the bound service (~1 s back-off). Compiler OOM in Studio → "Something went wrong" (Fix + Go back) after ~11 s on the emulator.
+- Not yet in `ApkBuildService` (it catches OOM but neither watches the heap nor restarts).
+
 ## Process rules
 
 - `ShroudApplication` starts Koin only in the main process (`getProcessName()` on 28+, `ActivityManager` before). `:compiler` must never use Koin, secrets or network.
