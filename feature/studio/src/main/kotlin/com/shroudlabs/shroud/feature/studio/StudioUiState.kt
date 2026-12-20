@@ -62,6 +62,8 @@ sealed interface StudioUiState {
         val notice: StudioNotice?,
         /** The change history, shown in place of the app; null when closed. */
         val history: List<ChangeItem>?,
+        /** No internet: the app runs, saved changes and going back work; anything the agent does is hidden. */
+        val offline: Boolean = false,
     ) : StudioUiState
 }
 

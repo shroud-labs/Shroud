@@ -24,6 +24,9 @@
     <string name="publish_step_merging">Adding your changes to the app</string>
     <string name="publish_step_progress">Step %1$d of %2$d</string>
     <string name="publish_see_checks">See the checks on GitHub</string>
+    <string name="publish_github_offline">You\'re offline. If you publish now, Shroud waits and publishes by itself when the phone is back online.</string>
+    <string name="publish_queued">Waiting for the internet. Shroud publishes your changes by itself when the phone is back online, even if you close Shroud.</string>
+    <string name="publish_queued_cancel">Don\'t publish</string>
     <string name="publish_published">Published. Your changes are now part of the app on GitHub.</string>
     <string name="publish_open_github">Open on GitHub</string>
     <string name="publish_done">Done</string>

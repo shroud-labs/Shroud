@@ -33,8 +33,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -49,9 +49,10 @@ data class PublishTimings(
 /**
  * Publishes the session branch: adds build checks if the repo has none, pushes, opens or reuses
  * the pull request, waits for CI and squash-merges once it is green (ARCHITECTURE §3, §5).
- * Runs in [scope], which outlives the Publish screen, so leaving it doesn't stop a publish;
- * a process death does (the offline queue is R2). Pressing Publish again resumes: the push is a
- * no-op and the open pull request is found again.
+ * Runs in [scope], which outlives the Publish screen, so leaving it doesn't stop a publish.
+ * Offline or with GitHub busy, the publish goes into [queue] and runs again once the phone is
+ * online, even after a process death (R2). Running again resumes: the push is a no-op and the
+ * open pull request is found again.
  */
 class Publisher(
     private val projects: ProjectRepository,
@@ -61,6 +62,7 @@ class Publisher(
     private val repos: GitHubRepos,
     private val pulls: GitHubPullRequests,
     private val actions: GitHubActions,
+    private val queue: PublishQueue,
     /** The user's GitHub login when signed in (P4), credited in the pull request. */
     private val signedInLogin: suspend () -> String?,
     private val clock: Clock,
@@ -71,12 +73,46 @@ class Publisher(
     private val runs = MutableStateFlow<Map<ProjectId, PublishRun>>(emptyMap())
     private val jobs = mutableMapOf<ProjectId, Job>()
 
-    fun run(id: ProjectId): Flow<PublishRun> = runs.map { it[id] ?: PublishRun.Idle }.distinctUntilChanged()
+    enum class QueuedOutcome { Done, TryLater }
+
+    fun run(id: ProjectId): Flow<PublishRun> = combine(runs, queue.queued) { all, queued ->
+        val run = all[id] ?: PublishRun.Idle
+        // A running publish shows its steps; its final outcome shows once the queue lets go of it.
+        val waiting = run == PublishRun.Idle || (run is PublishRun.Failed && run.problem in RETRY_FROM_QUEUE)
+        if (id in queued && waiting) PublishRun.Queued else run
+    }.distinctUntilChanged()
 
     fun publish(id: ProjectId) {
-        if (jobs[id]?.isActive == true) return
+        start(id)
+    }
+
+    /** Called by the queue's worker: runs the publish (or joins the one running) and says whether to retry. */
+    suspend fun publishQueued(id: ProjectId): QueuedOutcome {
+        start(id).join()
+        val result = runs.value[id]
+        return if (result is PublishRun.Failed && result.problem in RETRY_FROM_QUEUE) QueuedOutcome.TryLater else QueuedOutcome.Done
+    }
+
+    /** Drops a waiting publish; one already running finishes. */
+    fun cancelQueued(id: ProjectId) {
+        queue.cancel(id)
+        clear(id)
+    }
+
+    /** Forgets a finished run, e.g. after the user saw "Published". */
+    fun clear(id: ProjectId) {
+        if (synchronized(jobs) { jobs[id]?.isActive } == true) return
+        runs.update { it - id }
+    }
+
+    // The UI calls this on the main thread, the queue's worker on its own.
+    private fun start(id: ProjectId): Job = synchronized(jobs) {
+        jobs[id]?.takeIf { it.isActive } ?: launchPublish(id).also { jobs[id] = it }
+    }
+
+    private fun launchPublish(id: ProjectId): Job {
         set(id, PublishRun.Working(PublishStep.CheckingAccess))
-        jobs[id] = scope.launch {
+        return scope.launch {
             val result = try {
                 val project = projects.get(id)
                 if (project == null) PublishRun.Failed(PublishProblem.Unexpected) else publish(project)
@@ -86,14 +122,11 @@ class Publisher(
                 log.e(e) { "Publishing failed" }
                 PublishRun.Failed(PublishProblem.Unexpected)
             }
+            log.i { "Publish of ${id.value} ended: $result" }
+            // Ignored while the queue's worker runs this publish: it retries by itself.
+            if (result is PublishRun.Failed && result.problem in QUEUE_ON) queue.enqueue(id)
             set(id, result)
         }
-    }
-
-    /** Forgets a finished run, e.g. after the user saw "Published". */
-    fun clear(id: ProjectId) {
-        if (jobs[id]?.isActive == true) return
-        runs.update { it - id }
     }
 
     private suspend fun publish(project: Project): PublishRun {
@@ -268,6 +301,12 @@ class Publisher(
         const val ADD_CHECKS_MESSAGE = "Add build checks for Shroud"
         private const val HISTORY_LIMIT = 50
         private val RETRYABLE = setOf(PublishProblem.Offline, PublishProblem.GitHubBusy)
+
+        /** Failures that put a publish into the queue instead of ending it. */
+        private val QUEUE_ON = RETRYABLE
+
+        /** A queued publish also waits while a change is under review in Studio, rather than failing unseen. */
+        private val RETRY_FROM_QUEUE = RETRYABLE + PublishProblem.ChangeInProgress
     }
 }
 

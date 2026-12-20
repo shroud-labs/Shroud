@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.shroudlabs.shroud.core.data.ConnectivityMonitor
 import com.shroudlabs.shroud.core.data.ProjectRepository
 import com.shroudlabs.shroud.core.domain.Project
 import com.shroudlabs.shroud.core.domain.ProjectId
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -27,6 +29,7 @@ class PublishViewModel(
     private val apkBuilder: CiApkBuilder,
     private val phoneApkBuilder: PhoneApkBuilder,
     private val access: RepoAccess,
+    connectivity: ConnectivityMonitor,
 ) : ViewModel(), PublishContract {
     private val linkField = TextFieldState()
     private val connect = MutableStateFlow(ConnectInput(isChecking = false, problem = null))
@@ -40,11 +43,12 @@ class PublishViewModel(
         combine(publisher.run(projectId), apkBuilder.run(projectId), phoneApkBuilder.run(projectId), ::Runs),
         connect,
         available,
-    ) { project, runs, input, canPublish ->
+        connectivity.isOnline.onStart { emit(true) },
+    ) { project, runs, input, canPublish, online ->
         when {
             canPublish == null -> PublishUiState.Loading
             project == null -> PublishUiState.Missing
-            else -> loaded(project, runs, input, canPublish)
+            else -> loaded(project, runs, input, canPublish, online)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PublishUiState.Loading)
 
@@ -96,18 +100,23 @@ class PublishViewModel(
         viewModelScope.launch { _events.emit(PublishUiEvent.Close) }
     }
 
+    override fun onCancelQueued() {
+        publisher.cancelQueued(projectId)
+    }
+
     private fun loaded(
         project: Project,
         runs: Runs,
         input: ConnectInput,
         canPublish: Boolean,
+        online: Boolean,
     ) = PublishUiState.Loaded(
         projectName = project.name,
         repoFullName = project.repo?.fullName,
         github = when {
             !canPublish -> GitHubCard.Unavailable
             project.repo == null -> GitHubCard.Connect(linkField, input.isChecking, input.problem?.message)
-            else -> runs.publish.toCard()
+            else -> runs.publish.toCard(online)
         },
         phoneApk = runs.phoneApk.toCard(),
         apk = when {
@@ -129,8 +138,9 @@ class PublishViewModel(
     )
 }
 
-private fun PublishRun.toCard(): GitHubCard = when (this) {
-    PublishRun.Idle -> GitHubCard.Ready
+private fun PublishRun.toCard(online: Boolean): GitHubCard = when (this) {
+    PublishRun.Idle -> GitHubCard.Ready(offline = !online)
+    PublishRun.Queued -> GitHubCard.Queued
     is PublishRun.Working -> GitHubCard.Working(step.label, step.ordinal + 1, PublishStep.entries.size, checksUrl)
     is PublishRun.Published -> GitHubCard.Published(pullRequestUrl)
     is PublishRun.Failed -> GitHubCard.Failed(problem.message, checksUrl)

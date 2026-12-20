@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.shroudlabs.shroud.core.data.ConnectivityMonitor
 import com.shroudlabs.shroud.core.data.ProjectRepository
 import com.shroudlabs.shroud.core.domain.ChangeRequest
 import com.shroudlabs.shroud.core.domain.FailureReason
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -43,6 +45,8 @@ private class Pipeline(
     val resolution: MergeResolution?,
 )
 
+private class AppAndNetwork(val status: PreviewStatus, val online: Boolean)
+
 private class ReviewImages(val before: ImageBitmap?, val after: ImageBitmap?, val details: ReviewDevDetails?)
 
 class StudioViewModel(
@@ -51,6 +55,7 @@ class StudioViewModel(
     private val preview: CompiledPreview,
     private val voice: VoiceRecognizer,
     projects: ProjectRepository,
+    connectivity: ConnectivityMonitor,
 ) : ViewModel(), StudioContract {
     private data class Input(
         val draft: String = "",
@@ -83,12 +88,14 @@ class StudioViewModel(
 
     private val projectName = projects.projects.map { list -> list.firstOrNull { it.id == projectId }?.name.orEmpty() }
 
+    private val appStatus = combine(preview.status, connectivity.isOnline.onStart { emit(true) }, ::AppAndNetwork)
+
     val uiState: StateFlow<StudioUiState> =
-        combine(projectName, pipeline, preview.status, input, history) { name, pipeline, status, input, history ->
-            val panel = panelFor(pipeline)
+        combine(projectName, pipeline, appStatus, input, history) { name, pipeline, app, input, history ->
+            val panel = panelFor(pipeline).withoutAgent(offline = !app.online)
             StudioUiState.Loaded(
                 projectName = name,
-                app = status.toAppStatus(),
+                app = app.status.toAppStatus(),
                 panel = panel,
                 draft = input.draft,
                 selecting = input.selecting,
@@ -96,6 +103,7 @@ class StudioViewModel(
                 notice = input.notice,
                 // The history only makes sense while nothing else is going on.
                 history = history.takeIf { input.historyOpen && panel is StudioPanel.Ready },
+                offline = !app.online,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StudioUiState.Loading)
 
@@ -263,6 +271,14 @@ private fun panelFor(pipeline: Pipeline): StudioPanel {
         // Publishing and the offline queue arrive with P5 and phase 6.
         is PipelineState.Pushing, is PipelineState.OfflineQueued -> StudioPanel.Ready(saved = false)
     }
+}
+
+/** Offline, the agent can't fix or redo anything: those actions are hidden (sending is disabled in the panel). */
+private fun StudioPanel.withoutAgent(offline: Boolean): StudioPanel = when {
+    !offline -> this
+    this is StudioPanel.Problem -> copy(canFix = false)
+    this is StudioPanel.Review -> copy(canTryAgain = false)
+    else -> this
 }
 
 private fun reviewTitle(resolution: MergeResolution?): Int = when (resolution) {

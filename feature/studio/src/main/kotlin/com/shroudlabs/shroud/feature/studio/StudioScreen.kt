@@ -128,7 +128,7 @@ private fun ColumnScope.LoadedStudio(
         when {
             history != null -> HistoryList(history, contract, Modifier.background(ShroudTheme.colors.background))
             state.panel is StudioPanel.Problem -> ProblemCard(state.panel, contract)
-            state.panel is StudioPanel.Conflict -> ConflictCard(contract)
+            state.panel is StudioPanel.Conflict -> ConflictCard(state.offline, contract)
         }
     }
     if (history == null) BottomPanel(state, contract)
@@ -150,6 +150,7 @@ private fun BottomPanel(state: StudioUiState.Loaded, contract: StudioContract) {
                 .verticalScroll(rememberScrollState())
                 .padding(ShroudSpacing.md),
         ) {
+            if (state.offline) OfflineRow()
             state.notice?.let { NoticeRow(it, contract) }
             when (val panel = state.panel) {
                 is StudioPanel.Ready, is StudioPanel.Listening -> InputPanel(state, contract)
@@ -319,6 +320,19 @@ private fun StudioScreenNoticePreview() {
         StudioSampleData.loaded(StudioPanel.Ready(saved = false))
             .copy(notice = StudioNotice(R.string.studio_notice_mic_denied, isProblem = true)),
     )
+}
+
+@ThemePreviews
+@FontScalePreview
+@Composable
+private fun StudioScreenOfflinePreview() {
+    StudioPreview(StudioSampleData.loaded(StudioPanel.Ready(saved = true)).copy(draft = "make the title red", offline = true))
+}
+
+@ThemePreviews
+@Composable
+private fun StudioScreenOfflineCrashPreview() {
+    StudioPreview(StudioSampleData.loaded(StudioSampleData.crash.copy(canFix = false)).copy(app = AppStatus.Stopped, offline = true))
 }
 
 @ThemePreviews

@@ -243,7 +243,7 @@ Goal: the wrapped app, compiled on the phone, runs embedded in Shroud, and a bro
 | ID | Task | Deps | Accept |
 |---|---|---|---|
 | R1 | Crash-isolation fixtures as instrumented tests (throw, onClick, coroutine, hang, OOM, compiler OOM). **DONE** | C3, P2 | All fixtures pass; Fix/Undo offered |
-| R2 | Offline queue: WorkManager push queue, offline UI states | E2, P5 | Airplane-mode flow compiles, commits locally and pushes later |
+| R2 | Offline queue: WorkManager push queue, offline UI states. **DONE** | E2, P5 | Airplane-mode flow compiles, commits locally and pushes later |
 | R3 | AI conflict resolution with preview + confirm | P3, E5 | Conflicting remote change merged via agent, previewed, confirmed |
 | R4 | CI-red auto-fix loop (CI log → agent → new commit) | E3, E5, P5 | A deliberately broken PR turns green without user code edits |
 | R5 | Agent eval set: 30–50 recorded requests on fixed snapshots | E5, C1 | Script reports pass rate; baseline logged in decisions |

@@ -15,6 +15,8 @@ dependencies {
     implementation(projects.engine.github)
     implementation(projects.engine.workspace)
     implementation(libs.kermit)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.koin.androidx.workmanager)
 
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.client.mock)

@@ -17,6 +17,7 @@ import com.shroudlabs.shroud.feature.publish.publishModule
 import com.shroudlabs.shroud.feature.settings.settingsModule
 import com.shroudlabs.shroud.feature.studio.studioModule
 import org.koin.android.ext.koin.androidContext
+import org.koin.androidx.workmanager.koin.workManagerFactory
 import org.koin.core.context.startKoin
 
 class ShroudApplication : Application() {
@@ -26,6 +27,8 @@ class ShroudApplication : Application() {
         if (getProcessName() != packageName) return
         startKoin {
             androidContext(this@ShroudApplication)
+            // Workers get constructor injection; WorkManager's own initializer is removed in the manifest.
+            workManagerFactory()
             modules(
                 dataModule,
                 workspaceModule,

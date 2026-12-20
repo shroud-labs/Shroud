@@ -12,6 +12,7 @@ interface PublishContract {
     fun onOpenBuiltApp()
     fun onOpenLink(url: String)
     fun onDone()
+    fun onCancelQueued()
 }
 
 sealed interface PublishUiState {
@@ -40,7 +41,8 @@ sealed interface GitHubCard {
         @param:StringRes val error: Int?,
     ) : GitHubCard
 
-    data object Ready : GitHubCard
+    /** [offline]: pressing Publish queues it until the phone is online. */
+    data class Ready(val offline: Boolean) : GitHubCard
 
     data class Working(
         @param:StringRes val step: Int,
@@ -48,6 +50,9 @@ sealed interface GitHubCard {
         val stepCount: Int,
         val checksUrl: String?,
     ) : GitHubCard
+
+    /** Waiting in the offline queue (R2). */
+    data object Queued : GitHubCard
 
     data class Published(val pullRequestUrl: String) : GitHubCard
 

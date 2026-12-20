@@ -272,7 +272,7 @@ class AnthropicCodeAgent internal constructor(
         // The API's error text names the offending parameter; it never echoes the key.
         is AnthropicServiceException -> "Anthropic API error ${e.statusCode()}: ${e.message.orEmpty().take(500)}"
             .also { log.w { it } }
-        is AnthropicIoException -> "Network error talking to Anthropic"
+        is AnthropicIoException -> "Network error talking to Anthropic".also { log.w(e) { it } }
         else -> "Agent error: ${e.javaClass.simpleName}".also { log.e(e) { "Agent run failed" } }
     }
 

@@ -23,7 +23,9 @@ Navigation: `Studio(projectId)` key in `app`; Projects' open action pushes it.
 
 ## Pipeline mapping
 
-Idle/Synced → input panel (Synced shows "Saved"). Listening → transcript. Understanding/Editing/Validating/FixLoop/Previewing/Committing → working panel with a step string and the agent's progress text. AwaitingApproval → review card. Failed → problem card (title/message by `FailureReason`; Fix hidden for `GitFailed`). Conflict → conflict card (replaces the app). Pushing/OfflineQueued map to the input panel until P5/phase 6.
+Idle/Synced → input panel (Synced shows "Saved"). Listening → transcript. Understanding/Editing/Validating/FixLoop/Previewing/Committing → working panel with a step string and the agent's progress text. AwaitingApproval → review card. Failed → problem card (title/message by `FailureReason`; Fix hidden for `GitFailed`). Conflict → conflict card (replaces the app). Pushing/OfflineQueued stay unused (publishing has its own state).
+
+Offline (R2): `StudioUiState.Loaded.offline` from `ConnectivityMonitor`. Offline hides what needs the agent: Send disabled, mic hidden, `Problem.canFix` and `Review.canTryAgain` forced false, Combine hidden on the conflict card; `OfflineRow` explains above the panel. Keep it, Go back, Keep mine/theirs work offline.
 
 Runtime crashes are applied only while the app is what the user sees (Idle, Synced, Previewing, AwaitingApproval); while the agent works the old build may crash and is replaced anyway.
 

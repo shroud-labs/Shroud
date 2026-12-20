@@ -111,9 +111,18 @@ private fun GitHubSection(state: PublishUiState.Loaded, contract: PublishContrac
         when (val card = state.github) {
             GitHubCard.Unavailable -> Body(stringResource(R.string.publish_github_unavailable))
             is GitHubCard.Connect -> ConnectForm(card, contract)
-            GitHubCard.Ready -> {
+            is GitHubCard.Ready -> {
                 Body(stringResource(R.string.publish_github_body, state.repoFullName.orEmpty()))
+                if (card.offline) Body(stringResource(R.string.publish_github_offline), muted = true, live = true)
                 ShroudButton(text = stringResource(R.string.publish_github_action), onClick = contract::onPublish)
+            }
+            GitHubCard.Queued -> {
+                Body(stringResource(R.string.publish_queued), live = true)
+                ShroudButton(
+                    text = stringResource(R.string.publish_queued_cancel),
+                    onClick = contract::onCancelQueued,
+                    style = ShroudButtonStyle.Secondary,
+                )
             }
             is GitHubCard.Working -> {
                 Progress(stringResource(card.step), card.stepNumber.toFloat() / card.stepCount)
@@ -219,6 +228,7 @@ private val previewContract = object : PublishContract {
     override fun onOpenBuiltApp() = Unit
     override fun onOpenLink(url: String) = Unit
     override fun onDone() = Unit
+    override fun onCancelQueued() = Unit
 }
 
 private fun sample(
@@ -259,7 +269,21 @@ private fun PublishConnectErrorPreview() {
 @FontScalePreview
 @Composable
 private fun PublishReadyPreview() {
-    ShroudPreview { PublishScreen(uiState = sample(GitHubCard.Ready, ApkCard.Ready), contract = previewContract) }
+    ShroudPreview { PublishScreen(uiState = sample(GitHubCard.Ready(offline = false), ApkCard.Ready), contract = previewContract) }
+}
+
+@ThemePreviews
+@FontScalePreview
+@Composable
+private fun PublishOfflinePreview() {
+    ShroudPreview { PublishScreen(uiState = sample(GitHubCard.Ready(offline = true), ApkCard.Ready), contract = previewContract) }
+}
+
+@ThemePreviews
+@FontScalePreview
+@Composable
+private fun PublishQueuedPreview() {
+    ShroudPreview { PublishScreen(uiState = sample(GitHubCard.Queued, ApkCard.Ready), contract = previewContract) }
 }
 
 @ThemePreviews

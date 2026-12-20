@@ -17,6 +17,7 @@
     <string name="studio_select_hint">Tap the part of your app you mean.</string>
     <string name="studio_selected">Selected: %1$s</string>
     <string name="studio_clear_selection">Clear selection</string>
+    <string name="studio_offline">You\'re offline. Your app still runs, changes you keep are saved, and you can go back to earlier versions. Asking for changes needs the internet.</string>
     <string name="studio_saved_message">Saved. What should change next?</string>
 
     <string name="studio_step_understanding">Understanding your request</string>

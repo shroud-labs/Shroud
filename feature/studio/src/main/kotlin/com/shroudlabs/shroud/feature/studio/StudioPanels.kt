@@ -55,6 +55,19 @@ internal fun NoticeRow(notice: StudioNotice, contract: StudioContract) {
     }
 }
 
+@Composable
+internal fun OfflineRow() {
+    Text(
+        text = stringResource(R.string.studio_offline),
+        style = ShroudTheme.typography.bodyMedium,
+        color = ShroudTheme.colors.onSurfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .testTag("studio_offline"),
+    )
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun InputPanel(state: StudioUiState.Loaded, contract: StudioContract) {
@@ -72,7 +85,7 @@ internal fun InputPanel(state: StudioUiState.Loaded, contract: StudioContract) {
                 .testTag("studio_transcript"),
         )
     }
-    val canSend = listening == null && state.draft.isNotBlank()
+    val canSend = listening == null && state.draft.isNotBlank() && !state.offline
     OutlinedTextField(
         value = state.draft,
         onValueChange = contract::onDraftChange,
@@ -103,12 +116,15 @@ internal fun InputPanel(state: StudioUiState.Loaded, contract: StudioContract) {
             enabled = canSend,
             modifier = Modifier.testTag("studio_send"),
         )
-        MicButton(
-            contentDescription = stringResource(if (listening != null) R.string.studio_mic_stop else R.string.studio_mic),
-            onClick = contract::onMicClick,
-            isListening = listening != null,
-            modifier = Modifier.testTag("studio_mic"),
-        )
+        // Speech recognition and the agent both need the internet.
+        if (!state.offline || listening != null) {
+            MicButton(
+                contentDescription = stringResource(if (listening != null) R.string.studio_mic_stop else R.string.studio_mic),
+                onClick = contract::onMicClick,
+                isListening = listening != null,
+                modifier = Modifier.testTag("studio_mic"),
+            )
+        }
     }
 }
 

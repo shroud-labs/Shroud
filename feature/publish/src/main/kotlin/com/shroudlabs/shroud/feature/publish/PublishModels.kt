@@ -48,6 +48,9 @@ sealed interface PublishRun {
 
     data class Working(val step: PublishStep, val checksUrl: String? = null) : PublishRun
 
+    /** Waiting in the offline queue; it runs by itself once the phone is online. */
+    data object Queued : PublishRun
+
     data class Published(val pullRequestUrl: String) : PublishRun
 
     data class Failed(val problem: PublishProblem, val checksUrl: String? = null) : PublishRun

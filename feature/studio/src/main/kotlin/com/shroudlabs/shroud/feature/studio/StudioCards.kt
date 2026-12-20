@@ -80,14 +80,16 @@ internal fun ProblemCard(problem: StudioPanel.Problem, contract: StudioContract)
                     .fillMaxWidth()
                     .testTag("studio_open_settings"),
             )
-            ShroudButton(
-                text = stringResource(R.string.studio_try_again),
-                onClick = contract::onFix,
-                style = ShroudButtonStyle.Secondary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("studio_retry"),
-            )
+            if (problem.canFix) {
+                ShroudButton(
+                    text = stringResource(R.string.studio_try_again),
+                    onClick = contract::onFix,
+                    style = ShroudButtonStyle.Secondary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("studio_retry"),
+                )
+            }
         } else if (problem.canFix) {
             ShroudButton(
                 text = stringResource(R.string.studio_fix),
@@ -113,17 +115,20 @@ internal fun ProblemCard(problem: StudioPanel.Problem, contract: StudioContract)
 }
 
 @Composable
-internal fun ConflictCard(contract: StudioContract) {
+internal fun ConflictCard(offline: Boolean, contract: StudioContract) {
     StudioCard(tag = "studio_conflict") {
         CardTitle(stringResource(R.string.studio_conflict_title))
         Text(stringResource(R.string.studio_conflict_message), style = ShroudTheme.typography.bodyMedium)
-        ShroudButton(
-            text = stringResource(R.string.studio_conflict_combine),
-            onClick = { contract.onResolveConflict(MergeResolution.Combine) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("studio_conflict_combine"),
-        )
+        // Combining is the agent's job; keeping one side works offline.
+        if (!offline) {
+            ShroudButton(
+                text = stringResource(R.string.studio_conflict_combine),
+                onClick = { contract.onResolveConflict(MergeResolution.Combine) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("studio_conflict_combine"),
+            )
+        }
         ShroudButton(
             text = stringResource(R.string.studio_conflict_mine),
             onClick = { contract.onResolveConflict(MergeResolution.KeepMine) },

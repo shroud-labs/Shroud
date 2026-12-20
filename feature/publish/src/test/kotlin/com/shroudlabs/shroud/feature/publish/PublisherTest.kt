@@ -70,6 +70,7 @@ class PublisherTest {
     private val projects = ProjectRepository(MemoryDataStore(), storage)
     private val git = FakeGit()
     private val github = ScriptedGitHub()
+    private val queue = FakeQueue()
 
     @AfterTest
     fun tearDown() {
@@ -95,6 +96,7 @@ class PublisherTest {
             repos = repos,
             pulls = GitHubPullRequests(api),
             actions = GitHubActions(api),
+            queue = queue,
             signedInLogin = { "jane" },
             clock = Clock.System,
             scope = scope,
@@ -237,12 +239,98 @@ class PublisherTest {
         assertEquals(RepoConnector.Result.Failed(PublishProblem.InvalidLink), connector.connect(projects.get(projectId)!!, "nivali"))
     }
 
+    @Test
+    fun offlinePublishWaitsInTheQueue() = runBlocking<Unit> {
+        saveProject()
+        github.offline = true
+        val publisher = publisher()
+
+        publisher.publish(projectId)
+
+        assertEquals(PublishRun.Queued, withTimeout(10.seconds) { publisher.run(projectId).first { it == PublishRun.Queued } })
+        assertEquals(setOf(projectId), queue.queued.value)
+        assertTrue(git.pushes.isEmpty())
+    }
+
+    @Test
+    fun queuedPublishRetriesWhileOfflineAndPublishesOnceOnline() = runBlocking<Unit> {
+        saveProject()
+        github.offline = true
+        github.runs = ArrayDeque(listOf(run("completed", "success")))
+        val publisher = publisher()
+        publisher.publish(projectId)
+        withTimeout(10.seconds) { publisher.run(projectId).first { it == PublishRun.Queued } }
+
+        // The worker runs because the network looked connected, but GitHub is still unreachable.
+        assertEquals(Publisher.QueuedOutcome.TryLater, publisher.publishQueued(projectId))
+        assertEquals(PublishRun.Queued, publisher.run(projectId).first())
+
+        github.offline = false
+        assertEquals(Publisher.QueuedOutcome.Done, publisher.publishQueued(projectId))
+        queue.finish(projectId)
+        assertEquals(PublishRun.Published("https://github.com/koubicl/Nivali/pull/5"), publisher.run(projectId).first())
+        assertEquals(listOf("shroud/20261219-changes"), git.pushes)
+    }
+
+    @Test
+    fun queuedPublishWaitsForAChangeUnderReview() = runBlocking<Unit> {
+        saveProject()
+        git.uncommitted = "diff --git a/App.kt"
+        queue.enqueue(projectId)
+        val publisher = publisher()
+
+        assertEquals(Publisher.QueuedOutcome.TryLater, publisher.publishQueued(projectId))
+        assertEquals(PublishRun.Queued, publisher.run(projectId).first())
+    }
+
+    @Test
+    fun cancellingTheQueueForgetsTheWaitingPublish() = runBlocking<Unit> {
+        saveProject()
+        github.offline = true
+        val publisher = publisher()
+        publisher.publish(projectId)
+        withTimeout(10.seconds) { publisher.run(projectId).first { it == PublishRun.Queued } }
+
+        publisher.cancelQueued(projectId)
+
+        assertEquals(PublishRun.Idle, publisher.run(projectId).first())
+        assertTrue(queue.queued.value.isEmpty())
+    }
+
+    @Test
+    fun failuresThatNeedTheUserAreNotQueued() = runBlocking<Unit> {
+        saveProject()
+        github.runs = ArrayDeque(listOf(run("completed", "failure")))
+        val publisher = publisher()
+
+        publisher.publish(projectId)
+
+        assertEquals(PublishRun.Failed(PublishProblem.ChecksFailed, "https://github.com/run/1"), publisher.finished())
+        assertTrue(queue.queued.value.isEmpty())
+    }
+
     private fun run(status: String, conclusion: String?) =
         """{"id":1,"head_sha":"h1","status":"$status","conclusion":${conclusion?.let { "\"$it\"" } ?: "null"},"html_url":"https://github.com/run/1"}"""
 }
 
+/** Stands in for WorkManager: holds the queued ids until a test finishes the work. */
+private class FakeQueue : PublishQueue {
+    override val queued = MutableStateFlow<Set<ProjectId>>(emptySet())
+
+    override fun enqueue(id: ProjectId) {
+        queued.value += id
+    }
+
+    override fun cancel(id: ProjectId) {
+        queued.value -= id
+    }
+
+    fun finish(id: ProjectId) = cancel(id)
+}
+
 private class ScriptedGitHub {
     val requests = mutableListOf<Recorded>()
+    @Volatile var offline = false
     var runs = ArrayDeque<String>()
     var hasCommits = true
     var visible = true
@@ -254,6 +342,7 @@ private class ScriptedGitHub {
 
     fun api() = GitHubApi(
         engine = MockEngine { request ->
+            if (offline) throw java.net.UnknownHostException("api.test")
             requests += Recorded(request.method, request.url, request.text())
             val path = request.url.encodedPath
             val (status, body) = when {

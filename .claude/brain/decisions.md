@@ -417,3 +417,14 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 - **R1 fixtures run through the real Studio UI with a scripted agent** (offline, deterministic), not through the engines alone, so "Fix/Go back offered" is checked on screen.
 
 **Rejected.** Raising the client's 3-min compile timeout handling only (users would wait minutes on GC thrash). Killing `:compiler` from the service itself right after the oneway reply (races the reply; the client kills it after receiving). Compose UI test rule / UiAutomator (new dependencies; `UiAutomation` accessibility is enough).
+
+## 2026-12-20: R2 Offline queue
+
+**Decision.**
+- **WorkManager 2.12.0 + `koin-androidx-workmanager` 4.2.2** (user's choice): `PublishWorker` gets the `Publisher` by constructor injection (`workerOf`), `startKoin { workManagerFactory() }` in the main process only, WorkManager's default App Startup initializer removed in the manifest (`:compiler`/`:preview` never touch WorkManager).
+- **What is queued is the whole publish, not just the push.** A publish that ends `Offline` or `GitHubBusy` (at any step) is enqueued as unique work per project (`KEEP`, network `CONNECTED`, exponential backoff 30 s). The worker runs the same `Publisher` flow, which resumes (push no-op, open PR found, checks awaited, squash-merge). Local commits made after queueing are included.
+- **From the queue, `ChangeInProgress` is a retry too** (a change under review when the network returns shouldn't fail unseen). Started from the screen it is still a plain failure.
+- **`PublishRun.Queued` is derived, not stored:** `run(id)` combines the in-memory runs with WorkManager's unfinished work (by tag `publish-project:<id>`); a running publish shows its steps, the final outcome shows once the work is finished. "Don't publish" cancels the work.
+- **Studio offline:** `ConnectivityMonitor` in the ViewModel's `combine`; offline hides everything that needs the agent (Send disabled, mic hidden, Fix / Try again / Combine hidden) and shows one explanatory line. Keep it, Go back, Keep mine/theirs and running the app stay. `PipelineState.OfflineQueued` stays unused: publishing doesn't drive the Studio pipeline (P5 decision).
+
+**Rejected.** In-process retry on `ConnectivityMonitor` only (lost on process death). A hand-written `WorkerFactory` (user preferred Koin's). Queueing only the push (the PR, CI wait and merge would still need the user to come back). A foreground worker (publish incl. CI fits the 10-min window; if stopped, the rescheduled worker joins the still-running job).

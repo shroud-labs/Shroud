@@ -29,6 +29,7 @@ val studioModule = module {
             preview = get(),
             voice = get(),
             projects = get(),
+            connectivity = get(),
         )
     }
 }
