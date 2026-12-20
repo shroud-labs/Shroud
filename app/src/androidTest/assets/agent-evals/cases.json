@@ -1,6 +1,6 @@
 {
   "about": "R5 agent eval set. Each case runs the real agent on a fixed snapshot: the template at templateRef plus the snapshot's overlay files (assets/agent-evals/snapshots/<name>, paths relative to the app package directory). Check paths are relative to that package directory ('path') or to the repository root ('repoPath'); '*' means every .kt file under the package (path) or every text file (repoPath). 'has' needs every regex to match (in any '*' file), 'lacks' needs none to match, 'order' needs the regexes to match in that order, 'unchanged' compares with the snapshot. Regexes are Java regexes. See AgentEvalTest.",
-  "templateRef": "6f8b1074d0c851092a26a005b608f02aca02959f",
+  "templateRef": "63a75c20fc241fe2272d429564d243594f975d17",
   "cases": [
     {
       "id": "title-bigger-bold-blue",

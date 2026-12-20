@@ -18,3 +18,8 @@ Created by P1 (2026-12-19). Listing, creating and importing apps.
 - Tap by text: a uiautomator-dump helper (find node by text/content-desc, tap its center bounds) is quicker than coordinates.
 - `adb shell input text` drops characters in Compose text fields; type one character per `input text` call.
 - Test repos: `shroud-labs/shroud-template-hello` (can run), `JetBrains/compose-multiplatform-ios-android-template` (supported), `android/sunflower` (not KMP).
+
+## Imported apps without shroud.yaml (A1)
+
+- `JetBrains/compose-multiplatform-template` (Kotlin 1.9.21, Compose 1.5.11, Material 2, appcompat 1.6.1, versions in `gradle.properties`) imports with "Shroud can run this app": entry from `setContent`, Material 2 downloaded (16 files). It runs embedded and the agent changes it (2026-12-20, "Make the button green").
+- The first library check on the emulator failed with "couldn't download the parts" while the emulator's DNS-over-TLS validation was failing (logcat `resolv`); a retry worked. `LibraryStore` logs nothing on `DownloadFailed`; the detail is only in the result.

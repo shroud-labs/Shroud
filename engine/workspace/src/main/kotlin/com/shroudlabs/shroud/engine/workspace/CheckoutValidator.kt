@@ -5,13 +5,14 @@ import com.shroudlabs.shroud.core.domain.Severity
 import java.io.File
 
 /**
- * Checks that a checkout is something Shroud can work with: a Gradle build, a valid
- * `shroud.yaml`, and a preview entry that exists where the file says.
+ * Checks that a checkout is something Shroud can work with: a Gradle build, a valid `shroud.yaml`
+ * if there is one, and an entry composable Shroud can run.
  */
 internal object CheckoutValidator {
+    /** A missing `shroud.yaml` is fine: [ShroudConfig.Default]. */
     fun readConfig(root: File): ConfigResult {
         val file = File(root, ShroudConfig.FILE_NAME)
-        if (!file.isFile) return ConfigResult.Invalid(listOf(error("${ShroudConfig.FILE_NAME} is missing")))
+        if (!file.isFile) return ConfigResult.Valid(ShroudConfig.Default)
         return ShroudConfigParser.parse(file.readText())
     }
 
@@ -19,24 +20,15 @@ internal object CheckoutValidator {
         val problems = REQUIRED_FILES.filterNot { File(root, it).isFile }.map { error("$it is missing") }
         return when (val config = readConfig(root)) {
             is ConfigResult.Invalid -> problems + config.diagnostics
-            is ConfigResult.Valid -> problems + previewProblems(root, config.config.preview)
+            is ConfigResult.Valid -> problems + entryProblems(root, config.config)
         }
     }
 
-    private fun previewProblems(root: File, preview: PreviewEntry): List<Diagnostic> {
-        val path = preview.file
-        val canonicalRoot = root.canonicalFile
-        val file = File(canonicalRoot, path).canonicalFile
-        return when {
-            path.startsWith("/") || '\\' in path || !file.path.startsWith(canonicalRoot.path + File.separator) ->
-                listOf(error("preview.file must be a path inside the project"))
-            !path.endsWith("Content.kt") -> listOf(error("preview.file must be a *Content.kt file"))
-            !file.isFile -> listOf(error("preview.file $path does not exist"))
-            !Regex("""fun\s+${Regex.escape(preview.entry)}\s*\(\s*\)""").containsMatchIn(file.readText()) ->
-                listOf(error("preview.entry ${preview.entry} is not a parameterless function in $path"))
-            else -> emptyList()
+    private fun entryProblems(root: File, config: ShroudConfig): List<Diagnostic> =
+        when (val result = EntryFinder.find(root, config)) {
+            is EntryResult.Found -> emptyList()
+            is EntryResult.NotFound -> listOf(error("The app's entry composable can't be found: ${result.detail}"))
         }
-    }
 
     private fun error(message: String) = Diagnostic(Severity.Error, message, range = null)
 

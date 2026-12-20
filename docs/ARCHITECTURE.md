@@ -125,7 +125,7 @@ feature/settings/        account, Anthropic key, model, developer mode
 **Later (your backend):** move the loop server-side behind a `BackendCodeAgent` so users don't need their own key. Options: Claude Agent SDK on your server, or Claude Managed Agents (hosted loop + sandbox that can run real Gradle builds).
 
 **Generated-repo conventions** (the agent is only as good as these):
-- `shroud.yaml` at the repo root: entry composable, platform version, API spec paths.
+- `shroud.yaml` (optional, version 2) at the repo root: `entry:` (`file` + `function` of the composable Shroud runs) and API spec paths. Without it, or without `entry:`, Shroud detects the entry from `setContent { … }`. Version 1 is still read; its interpreter keys are ignored.
 - `AGENTS.md`/`CLAUDE.md` in the template, containing the Nivali architecture rules and the platform library list ("prefer platform libraries; anything else must be on Maven Central/Google, no KSP").
 - **API contracts** live in `api/*.yaml` (OpenAPI). The agent writes the spec first, then the Ktor client and repository from it. Preview can use fakes so it works with no backend.
 - **Firebase option:** GitLive `firebase-kotlin-sdk`. Setup needs the user's Firebase project and `google-services` files, which is a guided onboarding step, not something the voice agent can do.

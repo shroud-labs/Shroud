@@ -6,6 +6,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class EntryFinderTest {
     private val root = createTempDirectory("entry").toFile()
@@ -58,6 +59,42 @@ class EntryFinderTest {
         val found = assertIs<EntryResult.Found>(EntryFinder.find(root))
         assertEquals(EntryPoint("com.example.hello.Root_androidKt", "Root"), found.entry)
         assertEquals(EntryResult.Source.ShroudYaml, found.source)
+    }
+
+    @Test
+    fun shroudYamlFileAndFunction() {
+        write("shroud.yaml", "version: 2\nentry:\n  file: composeApp/src/commonMain/kotlin/Root.kt\n  function: Root\n")
+        write("composeApp/src/commonMain/kotlin/Root.kt", app.replace("fun App()", "fun Root()"))
+        write("androidApp/src/main/kotlin/MainActivity.kt", "package com.example.hello\nfun x() = setContent { App() }")
+        val found = assertIs<EntryResult.Found>(EntryFinder.find(root))
+        assertEquals(EntryPoint("com.example.hello.RootKt", "Root"), found.entry)
+        assertEquals(EntryResult.Source.ShroudYaml, found.source)
+    }
+
+    @Test
+    fun shroudYamlFileMustExistInsideSharedSources() {
+        write("composeApp/src/commonMain/kotlin/com/example/hello/App.kt", app)
+        write("androidApp/src/main/kotlin/App.kt", app)
+        listOf(
+            "composeApp/src/commonMain/kotlin/Missing.kt" to "does not exist",
+            "../outside/App.kt" to "inside the project",
+            "androidApp/src/main/kotlin/App.kt" to "commonMain or androidMain",
+            "composeApp/src/commonMain/kotlin/com/example/hello/App.kt\n  function: Other" to "no parameterless",
+        ).forEach { (file, detail) ->
+            val function = if ("function:" in file) "" else "\n  function: App"
+            write("shroud.yaml", "version: 2\nentry:\n  file: $file$function\n")
+            val result = assertIs<EntryResult.NotFound>(EntryFinder.find(root), file)
+            assertTrue(detail in result.detail, "$detail in ${result.detail}")
+        }
+    }
+
+    @Test
+    fun missingOrInvalidShroudYamlFallsBackToSetContent() {
+        write("composeApp/src/commonMain/kotlin/com/example/hello/App.kt", app)
+        write("androidApp/src/main/kotlin/MainActivity.kt", "package com.example.hello\nfun x() = setContent { App() }")
+        assertEquals(EntryResult.Source.MainActivity, assertIs<EntryResult.Found>(EntryFinder.find(root)).source)
+        write("shroud.yaml", "version: 9\n")
+        assertEquals(EntryResult.Source.MainActivity, assertIs<EntryResult.Found>(EntryFinder.find(root)).source)
     }
 
     @Test

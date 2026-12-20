@@ -14,12 +14,13 @@ sealed interface EntryResult {
 }
 
 /**
- * Finds the composable Shroud runs embedded: `entry:` in `shroud.yaml` (fully qualified, e.g.
- * `com.example.App`), else the call inside `setContent { … }` of the app's Activity. The function
- * must be a parameterless top-level composable in `commonMain` or `androidMain`.
+ * Finds the composable Shroud runs embedded: `entry:` in `shroud.yaml` (a `file` + `function`
+ * section, or a fully qualified name such as `com.example.App`), else the call inside
+ * `setContent { … }` of the app's Activity. The function must be a parameterless top-level
+ * composable in `commonMain` or `androidMain`. An invalid `shroud.yaml` counts as no `entry:`
+ * (the validator reports it).
  */
 object EntryFinder {
-    private val YAML_ENTRY = Regex("""(?m)^entry:\s*["']?([\w.]+)["']?\s*(#.*)?$""")
     // ART's ICU regex needs `}` escaped where the JVM doesn't.
     private val SET_CONTENT = Regex("""setContent\s*\{\s*([\w.]+)\s*\(\s*\)\s*\}""")
     private val PACKAGE = Regex("""(?m)^\s*package\s+([\w.]+)""")
@@ -27,13 +28,13 @@ object EntryFinder {
     private val SKIPPED_DIRS = setOf("build", ".git", ".gradle", ".idea", ".kotlin")
 
     fun find(checkout: File): EntryResult {
+        val config = (CheckoutValidator.readConfig(checkout) as? ConfigResult.Valid)?.config ?: ShroudConfig.Default
+        return find(checkout, config)
+    }
+
+    internal fun find(checkout: File, config: ShroudConfig): EntryResult {
+        config.entry?.let { return fromConfig(it, checkout) }
         val sources = kotlinFiles(checkout)
-        val yaml = File(checkout, "shroud.yaml").takeIf { it.isFile }?.readText()
-        yaml?.let { YAML_ENTRY.find(it) }?.let { match ->
-            val name = match.groupValues[1]
-            return locate(name, sources, checkout, EntryResult.Source.ShroudYaml)
-                ?: EntryResult.NotFound("shroud.yaml names $name, but no parameterless top-level fun ${name.substringAfterLast('.')}() was found")
-        }
         for (file in sources) {
             val text = file.readText()
             val call = SET_CONTENT.find(text)?.groupValues?.get(1) ?: continue
@@ -42,6 +43,29 @@ object EntryFinder {
                 ?: EntryResult.NotFound("setContent calls $call(), but no parameterless top-level fun $call() was found in commonMain or androidMain")
         }
         return EntryResult.NotFound("no `entry:` in shroud.yaml and no setContent { App() } call")
+    }
+
+    private fun fromConfig(entry: EntryRef, checkout: File): EntryResult {
+        val path = entry.file
+            ?: return locate(entry.function, kotlinFiles(checkout), checkout, EntryResult.Source.ShroudYaml)
+                ?: EntryResult.NotFound("shroud.yaml names ${entry.function}, but no parameterless top-level fun ${entry.function.substringAfterLast('.')}() was found in commonMain or androidMain")
+        val root = checkout.canonicalFile
+        val file = File(root, path).canonicalFile
+        return when {
+            path.startsWith("/") || '\\' in path || !file.path.startsWith(root.path + File.separator) ->
+                EntryResult.NotFound("shroud.yaml entry.file must be a path inside the project")
+            !file.isFile -> EntryResult.NotFound("shroud.yaml entry.file $path does not exist")
+            file.extension != "kt" || !file.isShared(root) ->
+                EntryResult.NotFound("shroud.yaml entry.file must be a .kt file in commonMain or androidMain")
+            else -> {
+                val text = file.readText()
+                if (declaration(entry.function).containsMatchIn(text)) {
+                    EntryResult.Found(entryPoint(file, text, entry.function), EntryResult.Source.ShroudYaml)
+                } else {
+                    EntryResult.NotFound("shroud.yaml names ${entry.function} in $path, but it has no parameterless top-level fun ${entry.function}()")
+                }
+            }
+        }
     }
 
     private fun qualify(call: String, text: String): String {
@@ -54,15 +78,21 @@ object EntryFinder {
     private fun locate(qualified: String, sources: List<File>, checkout: File, source: EntryResult.Source): EntryResult.Found? {
         val pkg = qualified.substringBeforeLast('.', missingDelimiterValue = "")
         val name = qualified.substringAfterLast('.')
-        // Annotations may share the line: `@Composable fun MainView() = App()`.
-        val declaration = Regex("""(?m)^(?:@[\w.]+(?:\([^)]*\))?\s+)*(?:public\s+)?fun\s+${Regex.escape(name)}\s*\(\s*\)""")
         val file = sources.filter { it.isShared(checkout) }.firstOrNull { f ->
             val text = f.readText()
-            PACKAGE.find(text)?.groupValues?.get(1).orEmpty() == pkg && declaration.containsMatchIn(text)
+            PACKAGE.find(text)?.groupValues?.get(1).orEmpty() == pkg && declaration(name).containsMatchIn(text)
         } ?: return null
-        val facade = JVM_NAME.find(file.readText())?.groupValues?.get(1) ?: facadeName(file.name)
-        val className = if (pkg.isEmpty()) facade else "$pkg.$facade"
-        return EntryResult.Found(EntryPoint(className, name), source)
+        return EntryResult.Found(entryPoint(file, file.readText(), name), source)
+    }
+
+    // Annotations may share the line: `@Composable fun MainView() = App()`.
+    private fun declaration(name: String) =
+        Regex("""(?m)^(?:@[\w.]+(?:\([^)]*\))?\s+)*(?:public\s+)?fun\s+${Regex.escape(name)}\s*\(\s*\)""")
+
+    private fun entryPoint(file: File, text: String, name: String): EntryPoint {
+        val pkg = PACKAGE.find(text)?.groupValues?.get(1).orEmpty()
+        val facade = JVM_NAME.find(text)?.groupValues?.get(1) ?: facadeName(file.name)
+        return EntryPoint(if (pkg.isEmpty()) facade else "$pkg.$facade", name)
     }
 
     /** Kotlin's file facade name: `App.kt` → `AppKt`, `App.android.kt` → `App_androidKt`. */

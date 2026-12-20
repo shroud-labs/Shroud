@@ -18,7 +18,7 @@ Created by T1 (2026-12-19). Facts about the Hello World template that every gene
 
 - `gradle/libs.versions.toml` `[versions]`/`[libraries]` mirror Shroud's `gradle/platform.versions.toml` (C2, template PR #6). Change both together (`topics/libraries.md`).
 
-- The interpreter is gone (C4). `shroud.yaml` still carries the interpreter-era `subset`/`preview` keys because `ShroudConfig` requires them; a v2 with a top-level `entry:` is a follow-up. The template's `CLAUDE.md` subset text is likewise stale.
+- `shroud.yaml` is v2 since template PR #11 (A1, commit `63a75c2`): `entry: {file: composeApp/src/commonMain/kotlin/com/shroudlabs/hello/App.kt, function: App}` + `api.specs`. `CLAUDE.md` has a "Live preview" section (on-device compile, any Compose API works) instead of the interpreter subset; the `*Content.kt` interpreter comments are gone. Template `main` also has `main/` (shell with tabs) and `stats/` screens since PR #9.
 - `Modifier.shroudId("screen/name")` sets a semantics property named `ShroudId`; the compiled preview hit-tests it (`topics/preview.md`).
 - `App()` starts Koin itself (`KoinApplication(configuration = …)`): Shroud runs `App()` embedded, detected from `MainActivity`'s `setContent { App() }`. No `Application` class; a `startKoin` in `commonMain`/`androidMain` is a C4 import blocker.
 - **Stacked-PR trap:** PR #7 was merged into its base `platform/c2` after #6 was squash-merged into `main`, so it never reached `main`; PR #8 re-landed it (2026-12-19). Retarget stacked PRs to `main` before merging.

@@ -1,15 +1,14 @@
 # Read by the Shroud app. Keep this file at the repository root.
-version: 1
+version: 2
 
-# Interpreter subset the previewed files must stay inside (see CLAUDE.md, "Preview subset").
-subset: 1
+# The composable Shroud compiles and runs on the phone: a parameterless top-level @Composable in
+# commonMain or androidMain. Keep the path in sync when moving the file. Without this section Shroud
+# runs the function MainActivity passes to setContent { }.
+entry:
+  file: composeApp/src/commonMain/kotlin/com/shroudlabs/hello/App.kt
+  function: App
 
-# What Shroud's live preview renders: a file and a parameterless @Composable in it.
-preview:
-  file: composeApp/src/commonMain/kotlin/com/shroudlabs/hello/home/HomeContent.kt
-  entry: HomePreview
-
-# OpenAPI specs for any backend this app talks to. Shroud generates preview fakes from them.
+# OpenAPI specs for any backend this app talks to.
 api:
   specs:
     - api/*.yaml

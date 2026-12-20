@@ -34,6 +34,7 @@ import com.shroudlabs.shroud.core.domain.TokenUsage
 import com.shroudlabs.shroud.core.domain.ValidatorUnavailableException
 import com.shroudlabs.shroud.core.domain.hasErrors
 import com.shroudlabs.shroud.engine.workspace.ConfigResult
+import com.shroudlabs.shroud.engine.workspace.ShroudConfig
 import com.shroudlabs.shroud.engine.workspace.Workspace
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -86,7 +87,7 @@ class AnthropicCodeAgent internal constructor(
         val tools = ToolExecutor(request, files, { workspace.index(request.projectId) }, config.apiSpecs, validator)
         val context = AgentPrompt.projectContext(
             claudeMd = File(root, "CLAUDE.md").takeIf { it.isFile }?.readText(),
-            shroudYaml = File(root, "shroud.yaml").readText(),
+            shroudYaml = File(root, ShroudConfig.FILE_NAME).takeIf { it.isFile }?.readText(),
             files = index.files.map { it.path },
             truncated = index.truncated,
         )

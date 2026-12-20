@@ -18,8 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.shroudlabs.hello.shroud.shroudId
 
-// Shroud previews this file with its interpreter: keep it inside the subset in CLAUDE.md.
-
 @Composable
 fun HomeContent(title: String, count: Int = 0, onAddOneClick: () -> Unit = {}) {
     Column(modifier = Modifier.fillMaxSize().padding(24.dp).shroudId("home/root")) {

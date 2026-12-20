@@ -41,7 +41,7 @@ class AgentLoopDeviceTest {
         write("settings.gradle.kts", "rootProject.name = \"Demo\"\n")
         write("gradlew", "#!/bin/sh\n")
         write("CLAUDE.md", "# Demo\nKeep screens stateless.\n")
-        write("shroud.yaml", "version: 1\nsubset: 1\npreview:\n  file: $contentPath\n  entry: HomePreview\n")
+        write("shroud.yaml", "version: 2\nentry:\n  file: $contentPath\n  function: HomePreview\n")
         write(
             contentPath,
             """

@@ -36,7 +36,7 @@ internal object AgentPrompt {
         appendLine(claudeMd?.trim() ?: "(missing)")
         appendLine("</project_rules>")
         appendLine("<shroud_yaml>")
-        appendLine(shroudYaml?.trim() ?: "(missing)")
+        appendLine(shroudYaml?.trim() ?: "(none: Shroud runs the composable passed to setContent in MainActivity)")
         appendLine("</shroud_yaml>")
         appendLine("<files>")
         files.forEach { appendLine(it) }

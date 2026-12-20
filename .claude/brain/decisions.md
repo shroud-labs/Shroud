@@ -501,3 +501,11 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 - Also in scope: `shroud.yaml` v2 (A1), backend CI + deploy on tag + rate limiting (H1), Studio refresh / APK watchdog / update retry (H2).
 
 **Rejected.** multiplatform-settings (third party; DataStore is Google's own and Flow-based). Room (needs KSP, which can't run on the phone). Shipping both storage libraries (two ways to do the same thing confuse the agent).
+
+## 2026-12-20: shroud.yaml v2 (A1)
+
+**Decision.** `shroud.yaml` version 2 has one optional top-level `entry:`: a section with `file` (repo-relative) + `function` (simple name), or a single fully qualified name (the form `EntryFinder` already read since C3). `subset` and `preview` are gone; v1 files are still read and those keys ignored. The file itself is optional: a repo without it gets `ShroudConfig.Default` and the entry comes from `setContent { … }`. `CheckoutValidator` (template bootstrap + the agent's `validate`) now checks the entry through `EntryFinder` instead of the old `*Content.kt` preview rules. The template moved to v2 (`entry` → `App.kt`/`App`) and its `CLAUDE.md` describes on-device compilation instead of the interpreter subset (template PR #11).
+
+**Why.** The interpreter is gone (C4); its subset text made the agent decline `Switch` and `CircularProgressIndicator` (both R5 eval failures), and requiring `shroud.yaml` made the agent refuse every imported repo without one (JetBrains' template got "check your internet"). `file` + `function` lets the validator point at the exact file and survives package renames by the template customizer; the qualified-name form keeps C3-era files working.
+
+**Rejected.** Making v2 mandatory (imported repos rarely have the file). Keeping `preview.entry` as an alias (it named an interpreter preview function, not the app's entry). Validating the entry only at import (the agent could rename `App()` and break the preview silently).

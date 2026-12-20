@@ -13,14 +13,11 @@ object TemplateFixture {
 
     val SHROUD_YAML = """
         # Read by the Shroud app. Keep this file at the repository root.
-        version: 1
+        version: 2
 
-        # Interpreter subset the previewed files must stay inside.
-        subset: 0
-
-        preview:
-          file: composeApp/src/commonMain/kotlin/com/shroudlabs/hello/home/HomeContent.kt
-          entry: HomePreview
+        entry:
+          file: composeApp/src/commonMain/kotlin/com/shroudlabs/hello/App.kt
+          function: App
 
         api:
           specs:
@@ -35,7 +32,7 @@ object TemplateFixture {
         "gradlew" to "#!/bin/sh\necho gradle\n",
         "composeApp/build.gradle.kts" to "kotlin { android { namespace = \"com.shroudlabs.hello.shared\" } }\n",
         "composeApp/src/commonMain/kotlin/com/shroudlabs/hello/App.kt" to
-            "package com.shroudlabs.hello\n\nimport com.shroudlabs.hello.designsystem.HelloTheme\n",
+            "package com.shroudlabs.hello\n\nimport com.shroudlabs.hello.designsystem.HelloTheme\n\n@Composable\nfun App() {\n}\n",
         "composeApp/src/commonMain/kotlin/com/shroudlabs/hello/home/HomeContent.kt" to
             "package com.shroudlabs.hello.home\n\n@Composable\nfun HomePreview() {\n    HomeContent(title = \"Hello, World!\")\n}\n",
         "composeApp/src/iosMain/kotlin/com/shroudlabs/hello/MainViewController.kt" to "package com.shroudlabs.hello\n",
