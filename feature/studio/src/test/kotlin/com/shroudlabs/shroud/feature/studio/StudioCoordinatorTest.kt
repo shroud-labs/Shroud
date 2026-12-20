@@ -20,6 +20,7 @@ import com.shroudlabs.shroud.core.domain.MergeResult
 import com.shroudlabs.shroud.core.domain.MergeState
 import com.shroudlabs.shroud.core.domain.FileChange
 import com.shroudlabs.shroud.core.domain.FileChangeKind
+import com.shroudlabs.shroud.core.domain.Divergence
 import com.shroudlabs.shroud.core.domain.GitRepository
 import com.shroudlabs.shroud.core.domain.InputMode
 import com.shroudlabs.shroud.core.domain.PipelineState
@@ -284,7 +285,8 @@ class StudioCoordinatorTest {
         advanceUntilIdle()
 
         assertEquals(PipelineState.Conflict(CommitId("l1"), CommitId("r1")), coordinator.state.value)
-        assertEquals(0, preview.loads)
+        // The user's version runs once, for the "before" picture of the review.
+        assertEquals(1, preview.loads)
     }
 
     @Test
@@ -309,7 +311,8 @@ class StudioCoordinatorTest {
         advanceUntilIdle()
         assertIs<PipelineState.AwaitingApproval>(coordinator.state.value)
         assertEquals(MergeResolution.KeepTheirs, coordinator.resolution.value)
-        assertEquals(1, preview.loads)
+        assertEquals(2, preview.loads)
+        assertEquals(listOf<Byte>(1), coordinator.review.value?.before?.toList())
         assertEquals(emptyList(), agent.requests)
 
         coordinator.accept()
@@ -320,17 +323,77 @@ class StudioCoordinatorTest {
     }
 
     @Test
-    fun combineAsksTheAgentToResolveTheMarkers() = runTest {
+    fun combineAsksTheAgentToResolveTheMarkersWithBothSides() = runTest {
         openWithConflict()
         git.mergeResult = MergeResult.Merged(listOf("Title.kt"))
+        git.divergenceValue = Divergence(mine = listOf("Make the title pink"), theirs = listOf("Make the title blue"))
 
         coordinator.resolveConflict(MergeResolution.Combine)
         advanceUntilIdle()
 
         val instruction = agent.requests.single().instruction
         assertTrue(instruction.startsWith(PublishedChanges.COMBINE_INSTRUCTION))
+        assertTrue("Changes made on this phone:\n- Make the title pink" in instruction, instruction)
+        assertTrue("Changes published by others:\n- Make the title blue" in instruction, instruction)
         assertTrue(instruction.endsWith("Title.kt."))
         assertIs<PipelineState.AwaitingApproval>(coordinator.state.value)
+        assertEquals(listOf<Byte>(1), coordinator.review.value?.before?.toList())
+    }
+
+    @Test
+    fun crashOfTheUsersVersionDoesNotHideTheConflict() = runTest {
+        saveProject()
+        git.branch = "shroud/x"
+        git.defaultStatus = RemoteStatus.Diverged(CommitId("l1"), CommitId("r1"))
+        preview.nextLoad = PreviewLoadResult.Failed(FailureReason.PreviewCrashed("boom"))
+        start().open()
+        advanceUntilIdle()
+
+        assertIs<PipelineState.Conflict>(coordinator.state.value)
+    }
+
+    @Test
+    fun checkPublishedShowsAConflictThatAppearedWhileStudioWasOpen() = runTest {
+        saveProject()
+        git.branch = "shroud/x"
+        start().open()
+        advanceUntilIdle()
+        git.defaultStatus = RemoteStatus.Diverged(CommitId("l1"), CommitId("r1"))
+
+        coordinator.checkPublished()
+        advanceUntilIdle()
+
+        assertEquals(PipelineState.Conflict(CommitId("l1"), CommitId("r1")), coordinator.state.value)
+        assertEquals(1, preview.loads)
+    }
+
+    @Test
+    fun checkPublishedReloadsAfterTakingInTheLatest() = runTest {
+        saveProject()
+        git.branch = "shroud/x"
+        start().open()
+        advanceUntilIdle()
+        git.defaultStatus = RemoteStatus.Behind(CommitId("r1"))
+        git.mergeResult = MergeResult.FastForwarded(CommitId("r1"))
+
+        coordinator.checkPublished()
+        advanceUntilIdle()
+
+        assertEquals(2, preview.loads)
+        assertEquals(PipelineState.Idle, coordinator.state.value)
+    }
+
+    @Test
+    fun checkPublishedWithNothingNewKeepsTheAppRunning() = runTest {
+        saveProject()
+        git.branch = "shroud/x"
+        start().open()
+        advanceUntilIdle()
+
+        coordinator.checkPublished()
+        advanceUntilIdle()
+
+        assertEquals(1, preview.loads)
     }
 
     @Test
@@ -482,7 +545,9 @@ private class FakeGit : GitRepository {
 
     override suspend fun diff(projectId: ProjectId, maxChars: Int): String = "diff --git a/App.kt b/App.kt"
 
-    override suspend fun head(projectId: ProjectId): CommitId = CommitId("c0")
+    var headValue = CommitId("c0")
+
+    override suspend fun head(projectId: ProjectId): CommitId = headValue
 
     override suspend fun commit(projectId: ProjectId, message: String): CommitResult {
         commitMessages += message
@@ -511,6 +576,7 @@ private class FakeGit : GitRepository {
 
     override suspend fun mergeDefaultBranch(projectId: ProjectId, resolution: MergeResolution): MergeResult {
         calls += "merge:$resolution"
+        (mergeResult as? MergeResult.FastForwarded)?.let { headValue = it.head }
         return mergeResult
     }
 
@@ -519,6 +585,10 @@ private class FakeGit : GitRepository {
     }
 
     override suspend fun history(projectId: ProjectId, limit: Int): List<HistoryEntry> = emptyList()
+
+    var divergenceValue = Divergence(emptyList(), emptyList())
+
+    override suspend fun divergence(projectId: ProjectId, limit: Int): Divergence = divergenceValue
 }
 
 private class MemoryDataStore : DataStore<Preferences> {

@@ -33,6 +33,9 @@ interface StudioContract {
 
     fun onOpenPublish()
 
+    /** The screen is shown again, e.g. after Publish was closed. */
+    fun onScreenResumed()
+
     fun onDismissNotice()
 
     fun onOpenHistory()

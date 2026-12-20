@@ -10,6 +10,7 @@ import com.shroudlabs.shroud.core.domain.CodeAgent
 import com.shroudlabs.shroud.core.domain.CommitId
 import com.shroudlabs.shroud.core.domain.CommitResult
 import com.shroudlabs.shroud.core.domain.Diagnostic
+import com.shroudlabs.shroud.core.domain.Divergence
 import com.shroudlabs.shroud.core.domain.FailureReason
 import com.shroudlabs.shroud.core.domain.GitRepository
 import com.shroudlabs.shroud.core.domain.HistoryEntry
@@ -110,6 +111,12 @@ class StudioCoordinator(
     /** The conflict being resolved, to return to when the user goes back. */
     private var conflict: PipelineState.Conflict? = null
 
+    /** The user's version before a conflict was resolved: the "before" picture of every resolution's review. */
+    private var conflictBefore: ByteArray? = null
+
+    /** True while the user's version starts for that picture; its crashes don't hide the conflict. */
+    private var preparingConflict = false
+
     private val isReady: Boolean
         get() = job?.isActive != true && (_state.value is PipelineState.Idle || _state.value is PipelineState.Synced)
 
@@ -120,9 +127,33 @@ class StudioCoordinator(
         scope.launch { preview.runtimeFailures.collect(::onRuntimeFailure) }
         job = scope.launch {
             if (!startSession()) return@launch
-            if (!takeInPublishedChanges()) return@launch
+            if (!takeInPublishedChanges(appRunning = false)) return@launch
             refreshHistory()
             loadApp()
+        }
+    }
+
+    /**
+     * Looks for newly published changes while Studio stays open, e.g. back from a publish that
+     * someone else's change got in the way of. Takes them in like [open] does; ignored while busy.
+     */
+    fun checkPublished() {
+        if (!opened || !isReady) {
+            log.i { "published changes not checked: opened=$opened state=${_state.value::class.simpleName} busy=${job?.isActive}" }
+            return
+        }
+        job = scope.launch {
+            log.i { "checking for published changes" }
+            val head = attempt("head") { git.head(projectId) }
+            if (!takeInPublishedChanges(appRunning = true)) {
+                log.i { "published changes: ${_state.value::class.simpleName}" }
+                return@launch
+            }
+            log.i { "published changes taken in: moved=${lastGood != head}" }
+            if (lastGood != head) {
+                refreshHistory()
+                loadApp()
+            }
         }
     }
 
@@ -266,8 +297,12 @@ class StudioCoordinator(
         lastGood = git.head(projectId)
     }
 
-    /** Returns false when the user has to choose (the state is then [PipelineState.Conflict]) or a git step failed. */
-    private suspend fun takeInPublishedChanges(): Boolean {
+    /**
+     * Returns false when the user has to choose (the state is then [PipelineState.Conflict]) or a
+     * git step failed. Before a conflict is shown the user's version runs, unless [appRunning]
+     * already, so its picture can stand as "before" in the review.
+     */
+    private suspend fun takeInPublishedChanges(appRunning: Boolean): Boolean {
         var outcome: PublishedChanges.Outcome = PublishedChanges.Outcome.UpToDate
         if (!guarded { outcome = sync.takeIn() }) return false
         return when (val result = outcome) {
@@ -279,9 +314,22 @@ class StudioCoordinator(
             }
             is PublishedChanges.Outcome.Conflict -> {
                 refreshHistory()
+                conflictBefore = pictureOfCurrentVersion(appRunning)
                 _state.value = result.state
                 false
             }
+        }
+    }
+
+    private suspend fun pictureOfCurrentVersion(appRunning: Boolean): ByteArray? {
+        if (appRunning) return preview.snapshot()
+        preparingConflict = true
+        return try {
+            if (preview.load(projectId) != PreviewLoadResult.Ready) return null
+            delay(AFTER_SNAPSHOT_DELAY)
+            preview.snapshot()
+        } finally {
+            preparingConflict = false
         }
     }
 
@@ -289,24 +337,30 @@ class StudioCoordinator(
         conflict = current
         _resolution.value = resolution
         _state.value = PipelineState.Previewing(sync.mergeChangeSet(resolution))
+        // Read before merging; the merge doesn't move HEAD, but a failed one must not lose the request.
+        val sides = if (resolution == MergeResolution.Combine) attempt("divergence") { sync.divergence() } else null
         val merged = attempt("merge") { git.mergeDefaultBranch(projectId, resolution) } ?: run {
             endResolution()
             _state.value = failed(FailureReason.GitFailed("Merging the published version failed"))
             return
         }
-        before = null
+        before = conflictBefore
         when (merged) {
             MergeResult.UpToDate, is MergeResult.FastForwarded -> {
                 endResolution()
+                conflictBefore = null
                 lastGood = git.head(projectId)
                 refreshHistory()
                 loadApp()
             }
-            is MergeResult.Merged -> if (merged.conflicts.isEmpty()) {
-                pending = sync.combineRequest(emptyList())
-                showChange(sync.mergeChangeSet(resolution))
-            } else {
-                runChange(sync.combineRequest(merged.conflicts), previousFailure = null)
+            is MergeResult.Merged -> {
+                val request = sync.combineRequest(merged.conflicts, sides ?: Divergence(emptyList(), emptyList()))
+                if (merged.conflicts.isEmpty()) {
+                    pending = request
+                    showChange(sync.mergeChangeSet(resolution))
+                } else {
+                    runChange(request, previousFailure = null)
+                }
             }
         }
     }
@@ -416,6 +470,7 @@ class StudioCoordinator(
         pending = null
         before = null
         endResolution()
+        conflictBefore = null
         _review.value = null
         _progress.value = null
         refreshHistory()
@@ -436,6 +491,7 @@ class StudioCoordinator(
     private fun onRuntimeFailure(reason: FailureReason) {
         // While the agent works the old build may still crash; the next load replaces it anyway.
         val state = _state.value
+        if (preparingConflict) return
         val showsApp = state is PipelineState.Idle || state is PipelineState.Synced ||
             state is PipelineState.Previewing || state is PipelineState.AwaitingApproval
         if (showsApp) {

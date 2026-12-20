@@ -31,6 +31,8 @@ Koin: `previewModule` binds `PreviewEngine`. Debug-only host: `app/src/debug/...
 - **Load replaces the running build (R1):** while `load()` compiles, the outgoing build's heartbeat is paused and its crash reports are dropped (restored if the load ends before the new build starts). Under memory pressure from a big compile the old process missed heartbeats and failed the change as "stopped responding".
 - **Only one render waits at a time (R1):** a render replaced by a newer one (Studio open: surface callback and load both render) completes as `Superseded` and returns the newer render's outcome. Before, the orphaned 30 s render timeout later killed the *current* process as hung.
 
+- A new `SurfaceView` passed to `attach` while a build is loaded sets `renderOnSurface`, so the next first `surfaceChanged` renders that build again in a fresh process (its in-memory state is lost). The same view attached twice is a no-op (R3).
+
 ## Template contract (template PR #7, stacked on #6)
 
 - `App()` starts Koin itself: `KoinApplication(configuration = koinConfiguration { modules(appModule) })`. No `Application` class. Imported apps that start Koin in `Application.onCreate` will crash embedded with "KoinApplication has not been started" (C4 report: detect `startKoin` outside composables).

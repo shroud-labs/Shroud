@@ -77,7 +77,7 @@
     <string name="publish_problem_not_connected">Connect this app to a GitHub project first.</string>
     <string name="publish_problem_nothing">There are no new changes to publish.</string>
     <string name="publish_problem_change_in_progress">You\'re in the middle of a change. Keep it or go back in your app first, then publish.</string>
-    <string name="publish_problem_someone_else">Someone else published changes in the meantime. Close this app and open it again to combine them, then publish.</string>
+    <string name="publish_problem_someone_else">Someone else published changes in the meantime. Go back to your app: Shroud will show you how to combine them. Then publish again.</string>
     <string name="publish_problem_offline">You\'re offline. Connect to the internet and try again.</string>
     <string name="publish_problem_busy">GitHub isn\'t answering right now. Try again in a few minutes.</string>
     <string name="publish_problem_checks_failed">GitHub found that the app doesn\'t build, so your changes weren\'t added. The checks show what went wrong.</string>

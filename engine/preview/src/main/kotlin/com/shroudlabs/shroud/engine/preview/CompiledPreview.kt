@@ -203,9 +203,13 @@ class CompiledPreview(
      * a SurfaceView re-added by Compose after a crash never got a surface on API 37.
      */
     fun attach(view: SurfaceView) {
+        if (surface === view) return
         surface?.holder?.removeCallback(surfaceCallback)
         surface = view
         surfaceReady = false
+        // A new view for a screen shown again (e.g. back from Publish): the loaded build was drawn
+        // on the old surface, so it starts again on this one once the surface is ready.
+        if (session != null) renderOnSurface = true
         // Embedded windows only get touches when they are above the host window (S4).
         view.setZOrderOnTop(true)
         view.holder.addCallback(surfaceCallback)

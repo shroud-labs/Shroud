@@ -105,4 +105,25 @@ class ToolExecutorTest {
         assertEquals(ToolExecutor.Outcome.Finish("There is a new button under the title.", "Add a button under the title"), finish)
         assertIs<ToolExecutor.Outcome.Output>(executor().execute(AgentTools.FINISH, input("summary" to " ", "commit_message" to "x")))
     }
+
+    @Test
+    fun finishIsRefusedWhileConflictMarkersRemain() = runTest {
+        val merged = "fun HomeContent() {\n<<<<<<< HEAD\n    val color = Pink\n=======\n    val color = Blue\n>>>>>>> origin/main\n}"
+        File(root, content).writeText(merged)
+        val finishInput = input("summary" to "Both changes are in.", "commit_message" to "Combine")
+
+        val refused = executor().output(AgentTools.FINISH, *arrayOf("summary" to "Both changes are in.", "commit_message" to "Combine"))
+        assertTrue(refused.isError)
+        assertTrue(content in refused.text, refused.text)
+
+        File(root, content).writeText("fun HomeContent() {\n    val color = Pink\n}")
+        assertIs<ToolExecutor.Outcome.Finish>(executor().execute(AgentTools.FINISH, finishInput))
+    }
+
+    @Test
+    fun onlyACompleteMarkerSequenceCountsAsAConflict() {
+        assertTrue(ToolExecutor.hasConflictMarkers("<<<<<<< ours\na\n=======\nb\n>>>>>>> theirs"))
+        assertEquals(false, ToolExecutor.hasConflictMarkers("<<<<<<< not a conflict\n>>>>>>> without a separator"))
+        assertEquals(false, ToolExecutor.hasConflictMarkers("=======\n<<<<<<< x\n>>>>>>> y"))
+    }
 }

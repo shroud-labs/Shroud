@@ -30,7 +30,7 @@ internal class ToolExecutor(
             AgentTools.SELECTED_NODE -> selectedNode()
             AgentTools.VALIDATE -> Outcome.Validated(validator.validate(request.projectId))
             AgentTools.API_SPEC -> apiSpec(input.string("path"))
-            AgentTools.FINISH -> finish(input)
+            AgentTools.FINISH -> unresolvedConflicts() ?: finish(input)
             else -> Outcome.Output("Unknown tool $name", isError = true)
         }
     } catch (e: ToolInputException) {
@@ -91,6 +91,19 @@ internal class ToolExecutor(
         return Outcome.Finish(summary, subject.take(MAX_SUBJECT))
     }
 
+    /** Refuses to finish while a merge's conflict markers are still in a text file (R3). */
+    private suspend fun unresolvedConflicts(): Outcome? {
+        val left = index().files
+            .filter { it.sizeBytes <= MAX_SCANNED_BYTES && it.path.substringAfterLast('.') in TEXT_EXTENSIONS }
+            .filter { file -> files.readText(file.path)?.let(::hasConflictMarkers) == true }
+            .map { it.path }
+        if (left.isEmpty()) return null
+        return Outcome.Output(
+            "Conflict markers are still in: ${left.joinToString()}. Resolve every one, validate, then call finish again.",
+            isError = true,
+        )
+    }
+
     private fun excerpt(text: String, start: Int, end: Int): String {
         val lines = text.split('\n')
         val from = (start - CONTEXT_LINES).coerceAtLeast(1)
@@ -101,7 +114,25 @@ internal class ToolExecutor(
     private fun glob(pattern: String): Regex =
         Regex(pattern.split('*').joinToString("[^/]*") { Regex.escape(it) })
 
-    private companion object {
+    internal companion object {
+        /** `<<<<<<< `, then `=======`, then `>>>>>>> ` at line starts, in that order: one marker alone could be ordinary text. */
+        fun hasConflictMarkers(text: String): Boolean {
+            var expected = 0
+            for (line in text.lineSequence()) {
+                expected = when {
+                    expected == 0 && line.startsWith("<<<<<<< ") -> 1
+                    expected == 1 && line.trimEnd() == "=======" -> 2
+                    expected == 2 && line.startsWith(">>>>>>> ") -> return true
+                    else -> expected
+                }
+            }
+            return false
+        }
+
+        val TEXT_EXTENSIONS = setOf(
+            "kt", "kts", "java", "swift", "xml", "json", "yaml", "yml", "toml", "properties", "md", "txt", "pro", "gradle", "html", "css",
+        )
+        const val MAX_SCANNED_BYTES = 1_000_000L
         const val MAX_LISTED = 500
         const val MAX_SUBJECT = 72
         const val CONTEXT_LINES = 6

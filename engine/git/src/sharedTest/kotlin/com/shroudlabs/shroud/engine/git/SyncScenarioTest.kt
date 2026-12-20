@@ -2,6 +2,7 @@ package com.shroudlabs.shroud.engine.git
 
 import com.shroudlabs.shroud.core.domain.CommitId
 import com.shroudlabs.shroud.core.domain.CommitResult
+import com.shroudlabs.shroud.core.domain.Divergence
 import com.shroudlabs.shroud.core.domain.GitHubTokenSource
 import com.shroudlabs.shroud.core.domain.MergeResolution
 import com.shroudlabs.shroud.core.domain.MergeResult
@@ -148,6 +149,21 @@ class SyncScenarioTest {
         val commit = assertIs<CommitResult.Committed>(git.commit(project.id, "Combine")).commit
         Git.open(checkout).use { assertEquals(2, it.repository.parseCommit(it.repository.resolve(commit.value)).parentCount) }
         assertEquals(RemoteStatus.Ahead(2), git.defaultBranchStatus(project.id))
+    }
+
+    @Test
+    fun divergenceListsEachSidesChangesAndAMarkerIsStillThereDuringTheMerge() = runBlocking<Unit> {
+        setUp()
+        commitMine()
+        publishTheirChange()
+        fetchAndExpectDiverged()
+
+        val expected = Divergence(mine = listOf("My change"), theirs = listOf("Their change"))
+        assertEquals(expected, git.divergence(project.id, limit = 20))
+        git.mergeDefaultBranch(project.id, MergeResolution.Combine)
+        // The uncommitted merge doesn't move HEAD, so a retry sees the same sides.
+        assertEquals(expected, git.divergence(project.id, limit = 20))
+        assertTrue(checkout.read("Title.kt").lines().first() == "<<<<<<< HEAD", checkout.read("Title.kt"))
     }
 
     @Test

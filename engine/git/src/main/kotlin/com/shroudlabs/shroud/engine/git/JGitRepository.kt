@@ -4,6 +4,7 @@ import co.touchlab.kermit.Logger
 import com.shroudlabs.shroud.core.domain.CloneResult
 import com.shroudlabs.shroud.core.domain.CommitId
 import com.shroudlabs.shroud.core.domain.CommitResult
+import com.shroudlabs.shroud.core.domain.Divergence
 import com.shroudlabs.shroud.core.domain.FetchResult
 import com.shroudlabs.shroud.core.domain.GitHubTokenSource
 import com.shroudlabs.shroud.core.domain.GitRepository
@@ -188,6 +189,10 @@ class JGitRepository internal constructor(
 
     override suspend fun resetTo(projectId: ProjectId, commit: CommitId) = withGit(projectId) { git ->
         SyncOps.resetTo(git, commit)
+    }
+
+    override suspend fun divergence(projectId: ProjectId, limit: Int): Divergence = withGit(projectId) { git ->
+        SyncOps.divergence(git.repository, limit)
     }
 
     override suspend fun history(projectId: ProjectId, limit: Int): List<HistoryEntry> = withGit(projectId) { git ->

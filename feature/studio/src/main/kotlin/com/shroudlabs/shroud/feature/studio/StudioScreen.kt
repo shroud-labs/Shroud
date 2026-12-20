@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shroudlabs.shroud.core.designsystem.component.LoadingState
 import com.shroudlabs.shroud.core.designsystem.component.ShroudIcons
@@ -71,6 +72,10 @@ fun StudioRoute(
             StudioUiEvent.OpenSettings -> onOpenSettings()
             StudioUiEvent.OpenPublish -> onOpenPublish()
         }
+    }
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onScreenResumed()
+        onPauseOrDispose {}
     }
     StudioScreen(uiState = uiState, contract = viewModel, modifier = modifier)
 }
@@ -232,6 +237,7 @@ private object PreviewStudioContract : StudioContract {
     override fun onFix() {}
     override fun onOpenSettings() {}
     override fun onOpenPublish() {}
+    override fun onScreenResumed() {}
     override fun onDismissNotice() {}
     override fun onOpenHistory() {}
     override fun onCloseHistory() {}

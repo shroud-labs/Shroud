@@ -423,6 +423,8 @@ private class FakeGit : GitRepository {
     override suspend fun mergeDefaultBranch(projectId: ProjectId, resolution: MergeResolution): MergeResult = error("not used")
     override suspend fun resetTo(projectId: ProjectId, commit: CommitId) = Unit
 
+    override suspend fun divergence(projectId: ProjectId, limit: Int) = error("not used")
+
     override suspend fun history(projectId: ProjectId, limit: Int) = listOf(
         HistoryEntry(CommitId("h1"), "Make the title blue", Instant.fromEpochMilliseconds(0), false, null, false, false),
     )

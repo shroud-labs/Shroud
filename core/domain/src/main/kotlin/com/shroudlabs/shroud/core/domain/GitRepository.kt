@@ -66,6 +66,12 @@ interface GitRepository {
     /** Moves the current branch back to [commit], dropping later local commits. Only for commits never pushed. */
     suspend fun resetTo(projectId: ProjectId, commit: CommitId)
 
+    /**
+     * Subjects of the non-merge commits on each side since the current branch and the remote
+     * default branch split, newest first, at most [limit] per side. Uses the last fetch.
+     */
+    suspend fun divergence(projectId: ProjectId, limit: Int): Divergence
+
     /** Commits reachable from HEAD, newest first. */
     suspend fun history(projectId: ProjectId, limit: Int): List<HistoryEntry>
 
@@ -96,6 +102,12 @@ sealed interface MergeResult {
     /** Merged into the working tree, not committed. [conflicts] have conflict markers (only for [MergeResolution.Combine]). */
     data class Merged(val conflicts: List<String>) : MergeResult
 }
+
+/** What each side changed since they split: [mine] on this phone, [theirs] published by others. */
+data class Divergence(
+    val mine: List<String>,
+    val theirs: List<String>,
+)
 
 data class HistoryEntry(
     val commit: CommitId,

@@ -1,6 +1,7 @@
 package com.shroudlabs.shroud.engine.git
 
 import com.shroudlabs.shroud.core.domain.CommitId
+import com.shroudlabs.shroud.core.domain.Divergence
 import com.shroudlabs.shroud.core.domain.HistoryEntry
 import com.shroudlabs.shroud.core.domain.MergeResolution
 import com.shroudlabs.shroud.core.domain.MergeResult
@@ -48,6 +49,23 @@ internal object SyncOps {
             }
         }
     }
+
+    fun divergence(repo: Repository, limit: Int): Divergence {
+        val head = repo.resolve(Constants.HEAD) ?: return Divergence(emptyList(), emptyList())
+        val published = repo.publishedHead() ?: return Divergence(subjectsOnlyIn(repo, head, null, limit), emptyList())
+        return Divergence(
+            mine = subjectsOnlyIn(repo, head, published, limit),
+            theirs = subjectsOnlyIn(repo, published, head, limit),
+        )
+    }
+
+    /** Non-merge commits reachable from [tip] but not from [other], newest first. */
+    private fun subjectsOnlyIn(repo: Repository, tip: ObjectId, other: ObjectId?, limit: Int): List<String> =
+        RevWalk(repo).use { walk ->
+            walk.markStart(walk.parseCommit(tip))
+            other?.let { walk.markUninteresting(walk.parseCommit(it)) }
+            walk.filter { it.parentCount < 2 }.take(limit).map { it.shortMessage }
+        }
 
     fun mergeDefaultBranch(git: Git, resolution: MergeResolution): MergeResult {
         check(git.status().call().isClean) { "Working tree has uncommitted changes" }

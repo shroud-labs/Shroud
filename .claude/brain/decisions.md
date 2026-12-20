@@ -428,3 +428,14 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 - **Studio offline:** `ConnectivityMonitor` in the ViewModel's `combine`; offline hides everything that needs the agent (Send disabled, mic hidden, Fix / Try again / Combine hidden) and shows one explanatory line. Keep it, Go back, Keep mine/theirs and running the app stay. `PipelineState.OfflineQueued` stays unused: publishing doesn't drive the Studio pipeline (P5 decision).
 
 **Rejected.** In-process retry on `ConnectivityMonitor` only (lost on process death). A hand-written `WorkerFactory` (user preferred Koin's). Queueing only the push (the PR, CI wait and merge would still need the user to come back). A foreground worker (publish incl. CI fits the 10-min window; if stopped, the rescheduled worker joins the still-running job).
+
+## 2026-12-20: R3 AI conflict resolution
+
+**Decision.**
+- **The agent gets both sides' intent, not just markers:** the Combine request lists "Changes made on this phone" and "Changes published by others" (non-merge commit subjects since the split, max 10 each, read before merging) plus the conflicted files. Rule: keep both; when a detail truly can't be both, keep this phone's and say so in the summary.
+- **`finish` is refused while any text file still has a complete conflict-marker sequence** (`<<<<<<< ` … `=======` … `>>>>>>> `), so the user never reviews half-resolved code. Lone `=======` lines (Markdown) don't count.
+- **The review of a combined version has a real "before" picture:** the user's version is run (or is already running) before the conflict card shows, and its snapshot is the "before" for every resolution's review.
+- **Studio checks for published changes when it comes back from Publish** (`checkPublished`), so "someone else published" leads straight to the conflict card instead of needing Studio to be reopened. Publish's copy says to go back to the app.
+- **A re-shown Studio re-renders the app on its new SurfaceView** (fresh preview process). Found during R3 verification: after Publish → back the app area stayed blank.
+
+**Rejected.** Letting the agent see the full diff of each side (token cost; subjects plus the conflicted files were enough in both real runs). Auto-resolving trivial conflicts without review (rule: the user sees every result before it's saved). Polling for published changes while Studio is open (network and battery; coming back from Publish is the moment it matters). Reparenting the running preview's SurfaceControlViewHost onto the new surface instead of restarting it (more protocol, same visible result).

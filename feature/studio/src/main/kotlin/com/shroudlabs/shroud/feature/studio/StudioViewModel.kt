@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import co.touchlab.kermit.Logger
 import com.shroudlabs.shroud.core.data.ConnectivityMonitor
 import com.shroudlabs.shroud.core.data.ProjectRepository
 import com.shroudlabs.shroud.core.domain.ChangeRequest
@@ -107,6 +108,8 @@ class StudioViewModel(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StudioUiState.Loading)
 
+    private var checkOnReturn = false
+
     init {
         coordinator.open()
         viewModelScope.launch {
@@ -183,7 +186,16 @@ class StudioViewModel(
     }
 
     override fun onOpenPublish() {
+        checkOnReturn = true
         viewModelScope.launch { _events.emit(StudioUiEvent.OpenPublish) }
+    }
+
+    override fun onScreenResumed() {
+        // Back from Publish: it may have published, or found that someone else did (R3).
+        Logger.withTag("StudioViewModel").i { "screen resumed, back from Publish: $checkOnReturn" }
+        if (!checkOnReturn) return
+        checkOnReturn = false
+        coordinator.checkPublished()
     }
 
     override fun onDismissNotice() {
