@@ -33,6 +33,8 @@ import com.shroudlabs.shroud.engine.github.GitHubActions
 import com.shroudlabs.shroud.engine.github.GitHubApi
 import com.shroudlabs.shroud.engine.github.GitHubPullRequests
 import com.shroudlabs.shroud.engine.github.GitHubRepos
+import com.shroudlabs.shroud.engine.github.RepoAuthorizer
+import com.shroudlabs.shroud.engine.github.RepoTokenResult
 import com.shroudlabs.shroud.engine.workspace.TemplateSpec
 import com.shroudlabs.shroud.engine.workspace.Workspace
 import io.ktor.client.engine.mock.MockEngine
@@ -93,6 +95,8 @@ class PublisherTest {
         run(projectId).first { it is PublishRun.Published || it is PublishRun.Failed }
     }
 
+    private val granted = RepoAuthorizer { RepoTokenResult.Granted("bot-token", Instant.DISTANT_FUTURE) }
+
     // Ktor's mock engine answers on real threads, so these tests run in real time with short intervals.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -103,7 +107,7 @@ class PublisherTest {
             projects = projects,
             git = git,
             workspace = Workspace(storage, TemplateSpec.HelloWorld, Dispatchers.IO),
-            access = RepoAccess(repos) { "bot-token" },
+            access = RepoAccess(repos, granted),
             repos = repos,
             pulls = GitHubPullRequests(api),
             actions = GitHubActions(api),
@@ -303,16 +307,13 @@ class PublisherTest {
     }
 
     @Test
-    fun connectAcceptsTheInvitationAndRefusesRepoWithFiles() = runBlocking<Unit> {
+    fun connectRefusesRepoWithFiles() = runBlocking<Unit> {
         saveProject(connected = null)
-        github.visible = false
-        val api = github.api()
-        val repos = GitHubRepos(api)
-        val connector = RepoConnector(projects, git, repos, RepoAccess(repos) { "bot-token" })
+        val repos = GitHubRepos(github.api())
+        val connector = RepoConnector(projects, git, repos, RepoAccess(repos, granted))
 
         val withFiles = connector.connect(projects.get(projectId)!!, "https://github.com/koubicl/Nivali")
         assertEquals(RepoConnector.Result.Failed(PublishProblem.RepoNotEmpty), withFiles)
-        assertTrue(github.requests.any { it.method == HttpMethod.Patch && it.url.encodedPath == "/user/repository_invitations/9" })
 
         github.hasCommits = false
         val connected = assertIs<RepoConnector.Result.Connected>(connector.connect(projects.get(projectId)!!, "koubicl/Nivali"))
@@ -322,17 +323,22 @@ class PublisherTest {
     }
 
     @Test
-    fun connectExplainsAMissingInvitation() = runBlocking<Unit> {
+    fun connectExplainsWhyTheBackendRefused() = runBlocking<Unit> {
         saveProject(connected = null)
-        github.visible = false
-        github.invitations = "[]"
         val repos = GitHubRepos(github.api())
-        val connector = RepoConnector(projects, git, repos, RepoAccess(repos) { "bot-token" })
-
-        assertEquals(
-            RepoConnector.Result.Failed(PublishProblem.RepoNotFound),
-            connector.connect(projects.get(projectId)!!, "github.com/koubicl/Nivali"),
+        val refusals = mapOf(
+            RepoTokenResult.NotInstalled to PublishProblem.AppNotInstalled,
+            RepoTokenResult.NoWriteAccess to PublishProblem.NoWriteAccess,
+            RepoTokenResult.SignedOut to PublishProblem.NotSignedIn,
+            RepoTokenResult.Offline to PublishProblem.Offline,
+            RepoTokenResult.Unavailable to PublishProblem.GitHubBusy,
         )
+        refusals.forEach { (refusal, problem) ->
+            val connector = RepoConnector(projects, git, repos, RepoAccess(repos) { refusal })
+            assertEquals(RepoConnector.Result.Failed(problem), connector.connect(projects.get(projectId)!!, "github.com/koubicl/Nivali"))
+        }
+        assertTrue(github.requests.isEmpty())
+        val connector = RepoConnector(projects, git, repos, RepoAccess(repos, granted))
         assertEquals(RepoConnector.Result.Failed(PublishProblem.InvalidLink), connector.connect(projects.get(projectId)!!, "nivali"))
     }
 
@@ -434,7 +440,6 @@ private class ScriptedGitHub {
     var unregisteredPolls = 0
     var mergedElsewhere = false
     var onRunsPolled: (() -> Unit)? = null
-    var invitations = """[{"id":9,"repository":{"full_name":"koubicl/Nivali"}}]"""
 
     data class Recorded(val method: HttpMethod, val url: io.ktor.http.Url, val text: String)
 
@@ -449,11 +454,6 @@ private class ScriptedGitHub {
             }
             val (status, body) = when {
                 path == "/repos/koubicl/Nivali" -> if (visible) HttpStatusCode.OK to REPO else HttpStatusCode.NotFound to "{}"
-                path == "/user/repository_invitations" -> HttpStatusCode.OK to invitations
-                path.startsWith("/user/repository_invitations/") -> {
-                    visible = true
-                    HttpStatusCode.NoContent to ""
-                }
                 path.endsWith("/branches") -> HttpStatusCode.OK to if (hasCommits) """[{"name":"develop"}]""" else "[]"
                 path.endsWith("/pulls") && request.method == HttpMethod.Get -> HttpStatusCode.OK to "[]"
                 path.endsWith("/pulls") -> HttpStatusCode.Created to PULL

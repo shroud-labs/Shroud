@@ -1,0 +1,9 @@
+# Shroud bot-credential backend (B2). Mints short-lived, single-repo GitHub App installation tokens.
+# Secrets (never in this file): GITHUB_APP_PRIVATE_KEY (PKCS#8 PEM). See backend/README.md.
+name = "shroud-backend"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+GITHUB_APP_ID = "6315626"

@@ -61,7 +61,7 @@ class CiApkBuilder(
 
     private suspend fun build(project: Project): ApkRun {
         val repo = project.repo ?: return ApkRun.Failed(PublishProblem.NotConnected)
-        if (!access.isAvailable(repo)) return ApkRun.Failed(PublishProblem.NotAvailable)
+        (access.check(repo) as? RepoAccess.Result.Denied)?.let { return ApkRun.Failed(it.problem) }
         // GitHub's clock and the phone's differ a little; a run started just before is still ours.
         val since = clock.now() - CLOCK_SKEW
         when (val dispatched = actions.dispatch(repo, project.defaultBranch)) {

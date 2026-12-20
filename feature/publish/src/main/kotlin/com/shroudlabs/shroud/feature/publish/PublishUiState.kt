@@ -34,7 +34,7 @@ sealed interface GitHubCard {
     /** Release builds until B2: no bot credential on the device. */
     data object Unavailable : GitHubCard
 
-    /** A phone-only app: the three steps (make a repo, invite shroud-bot, paste the link). */
+    /** A phone-only app: the three steps (make a repo, install the Shroud app on it, paste the link). */
     data class Connect(
         val link: TextFieldState,
         val isChecking: Boolean,

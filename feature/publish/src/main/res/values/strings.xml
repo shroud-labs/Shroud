@@ -7,11 +7,12 @@
 
     <string name="publish_github_heading">Publish to GitHub</string>
     <string name="publish_github_body">Sends your saved changes to github.com/%1$s. Shroud waits until GitHub has checked that the app builds, then adds the changes to the app.</string>
-    <string name="publish_github_unavailable">Publishing to GitHub isn\'t available in this version of Shroud yet.</string>
+    <string name="publish_github_unavailable">To publish to GitHub, first sign in with GitHub in Shroud\'s Settings.</string>
     <string name="publish_github_action">Publish</string>
     <string name="publish_connect_intro">Your app is only on this phone. To publish it, put it in a GitHub project of your own:</string>
     <string name="publish_connect_step_1">1. On github.com, create a new, empty project (a repository). Don\'t add a README.</string>
-    <string name="publish_connect_step_2">2. In the project\'s Settings, open Collaborators and add shroud-bot.</string>
+    <string name="publish_connect_step_2">2. Install the Shroud app on GitHub and give it access to that project.</string>
+    <string name="publish_install_app">Install the Shroud app on GitHub</string>
     <string name="publish_connect_step_3">3. Copy the project\'s link and paste it here.</string>
     <string name="publish_connect_label">Link to your GitHub project</string>
     <string name="publish_connect_placeholder">github.com/yourname/myapp</string>
@@ -68,11 +69,11 @@
     <string name="publish_apk_download">Download app file</string>
     <string name="publish_apk_build_failed">The app file couldn\'t be built. The build on GitHub shows what went wrong.</string>
 
-    <string name="publish_problem_not_available">Publishing to GitHub isn\'t available in this version of Shroud yet.</string>
+    <string name="publish_problem_not_signed_in">Your GitHub sign-in has ended. Sign in with GitHub again in Shroud\'s Settings.</string>
     <string name="publish_problem_invalid_link">That doesn\'t look like a GitHub project link. It should look like github.com/yourname/myapp.</string>
-    <string name="publish_problem_not_found">No project was found at that link. Check the link, and that shroud-bot is invited as a collaborator.</string>
-    <string name="publish_problem_not_invited">shroud-bot isn\'t a collaborator on that project yet. Add it in the project\'s Settings, under Collaborators.</string>
-    <string name="publish_problem_cannot_push">shroud-bot can see the project but can\'t change it. Give it Write access in the project\'s Settings, under Collaborators.</string>
+    <string name="publish_problem_not_found">No project was found at that link. Check the link, and that the Shroud app on GitHub has access to the project.</string>
+    <string name="publish_problem_not_installed">The Shroud app on GitHub doesn\'t have access to that project yet. Install it, or add this project to it, then try again.</string>
+    <string name="publish_problem_no_write_access">Your GitHub account can see that project but can\'t change it. Ask its owner for Write access.</string>
     <string name="publish_problem_not_empty">That project already has files. Create a new, empty project for this app.</string>
     <string name="publish_problem_already_used">Another app on this phone already uses that project.</string>
     <string name="publish_problem_not_connected">Connect this app to a GitHub project first.</string>

@@ -11,7 +11,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.first
 
 /**
- * Connects a phone-only app to an empty repo the user made and invited `shroud-bot` to. Nothing is
+ * Connects a phone-only app to an empty repo the user made and installed the Shroud GitHub App on. Nothing is
  * pushed here; [Publisher] uploads on the first publish.
  */
 class RepoConnector(

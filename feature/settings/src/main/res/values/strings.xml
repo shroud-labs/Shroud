@@ -39,7 +39,7 @@
     <string name="settings_usage_tokens">Tokens: %1$s in · %2$s out · %3$s cache read · %4$s cache write</string>
 
     <string name="settings_github_heading">GitHub</string>
-    <string name="settings_github_intro">Sign in so Shroud can say who asked for a change when you publish an app. Shroud only learns your GitHub name; it can\'t change anything in your account.</string>
+    <string name="settings_github_intro">Sign in to publish your apps to GitHub. Shroud learns your GitHub name and which projects you can change, so it publishes only to those, and says who asked for each change. It can\'t change anything else in your account.</string>
     <string name="settings_github_sign_in">Sign in with GitHub</string>
     <string name="settings_github_checking">Checking your GitHub sign-in…</string>
     <string name="settings_github_code_intro">Open GitHub and enter this code. Shroud copies it for you.</string>
@@ -68,9 +68,9 @@
     <string name="settings_dev_heading">Developer</string>
     <string name="settings_dev_mode">Developer mode</string>
     <string name="settings_dev_mode_detail">Shows code diffs and token counts in Studio and here. Debug builds only.</string>
-    <string name="settings_dev_bot_saved">Bot token saved (used to create and publish repos until the backend exists).</string>
-    <string name="settings_dev_bot_missing">No bot token. Creating apps on GitHub and publishing need one.</string>
-    <string name="settings_dev_bot_label">shroud-bot token</string>
+    <string name="settings_dev_bot_saved">Dev GitHub token saved. Publishing uses it instead of the Shroud backend.</string>
+    <string name="settings_dev_bot_missing">No dev GitHub token. Publishing gets a token from the Shroud backend for your GitHub sign-in.</string>
+    <string name="settings_dev_bot_label">Dev GitHub token (overrides the backend)</string>
     <string name="settings_dev_bot_save">Save token</string>
     <string name="settings_dev_bot_remove">Remove token</string>
 </resources>

@@ -26,13 +26,6 @@ data class RepoInfo(
     val canPush: Boolean = false,
 )
 
-enum class InvitationResult {
-    Accepted,
-
-    /** No pending invitation for that repo: never sent, already accepted, or withdrawn. */
-    NoneFound,
-}
-
 /** Looks repos up, creates a new project's public repo and protects it like the template's. */
 class GitHubRepos(private val api: GitHubApi) {
     /** [GitHubError.NotFound] also covers private repos the bot token can't see. */
@@ -91,24 +84,6 @@ class GitHubRepos(private val api: GitHubApi) {
         setBody(CollaboratorRequest(permission = "push"))
     }.map { }
 
-    /**
-     * Accepts the token account's pending invitation to [repo], so a user who invited `shroud-bot`
-     * only has to paste the link. Needs a token that can read the account's invitations.
-     */
-    suspend fun acceptInvitation(repo: RepoRef): GitHubResult<InvitationResult> {
-        val token = api.repoToken(repo)
-        val url = api.api("user", "repository_invitations", query = mapOf("per_page" to "100"))
-        val invitations = when (val listed = api.callFor<List<InvitationDto>>(url, token)) {
-            is GitHubResult.Failed -> return listed
-            is GitHubResult.Ok -> listed.value
-        }
-        val invitation = invitations.firstOrNull { it.repository.fullName.equals(repo.fullName, ignoreCase = true) }
-            ?: return GitHubResult.Ok(InvitationResult.NoneFound)
-        return api.call(api.api("user", "repository_invitations", "${invitation.id}"), token) {
-            method = HttpMethod.Patch
-        }.map { InvitationResult.Accepted }
-    }
-
     /** False for a repo created without any commit, which a phone-only app can be published into. */
     suspend fun hasCommits(repo: RepoRef): GitHubResult<Boolean> {
         val url = api.api("repos", repo.owner, repo.name, "branches", query = mapOf("per_page" to "1"))
@@ -140,15 +115,6 @@ private data class RepoDto(
 ) {
     fun toInfo() = RepoInfo(RepoRef(owner.login, name), defaultBranch, private, permissions?.push == true)
 }
-
-@Serializable
-private data class InvitedRepoDto(@SerialName("full_name") val fullName: String)
-
-@Serializable
-private data class InvitationDto(
-    val id: Long,
-    val repository: InvitedRepoDto,
-)
 
 @Serializable
 private data class BranchNameDto(val name: String)

@@ -1,6 +1,10 @@
 package com.shroudlabs.shroud.engine.github
 
+import com.shroudlabs.shroud.core.data.Secret
+import com.shroudlabs.shroud.core.data.SecretStore
+import com.shroudlabs.shroud.core.domain.GitHubTokenSource
 import io.ktor.client.engine.okhttp.OkHttp
+import org.koin.dsl.binds
 import org.koin.dsl.module
 
 /**
@@ -9,8 +13,13 @@ import org.koin.dsl.module
  */
 internal const val OAUTH_CLIENT_ID = "Ov23liqMYbLr7wxUJz79"
 
-// GitHubTokenSource (bot token for repo writes) is bound in gitModule; both engines share it.
 val githubModule = module {
+    single {
+        val secrets = get<SecretStore>()
+        AppTokenBroker(engine = OkHttp.create(), userToken = { secrets.get(Secret.GitHubUserToken) })
+    }
+    // Repo writes: REST here, pushes in engine:git.
+    single { RepoCredentials(secrets = get(), broker = get()) } binds arrayOf(GitHubTokenSource::class, RepoAuthorizer::class)
     single { GitHubApi(engine = OkHttp.create(), tokens = get()) }
     single { GitHubAuth(api = get(), clientId = OAUTH_CLIENT_ID, secrets = get()) }
     single { GitHubRepos(get()) }

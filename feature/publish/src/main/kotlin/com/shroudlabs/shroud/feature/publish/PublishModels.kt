@@ -7,16 +7,16 @@ enum class ApkStep { Starting, Building, Collecting }
 
 /** Why publishing or building stopped. Each maps to one plain sentence on the Publish screen. */
 enum class PublishProblem {
-    /** No bot credential on this build: release builds until B2. */
-    NotAvailable,
+    /** No GitHub sign-in on this phone (and no dev token). */
+    NotSignedIn,
     InvalidLink,
     RepoNotFound,
 
-    /** The repo exists but `shroud-bot` was never invited, or the invitation was withdrawn. */
-    BotNotInvited,
+    /** The Shroud GitHub App isn't installed on the repo, or the repo doesn't exist (B2). */
+    AppNotInstalled,
 
-    /** The bot joined with read access only. */
-    BotCannotPush,
+    /** The signed-in user can't change the repo, or GitHub refused the push. */
+    NoWriteAccess,
 
     /** A phone-only app goes into an empty repo, so nothing of the user's is overwritten. */
     RepoNotEmpty,

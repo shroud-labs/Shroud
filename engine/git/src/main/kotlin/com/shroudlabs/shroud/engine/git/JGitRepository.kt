@@ -284,7 +284,10 @@ class JGitRepository internal constructor(
 /** Who Shroud commits as. Public account data, not a secret. */
 data class CommitIdentity(val name: String, val email: String) {
     companion object {
-        // Until the GitHub App (B2) commits as shroud[bot].
-        val ShroudBot = CommitIdentity("shroud-bot", "371047319+shroud-bot@users.noreply.github.com")
+        /** The `shroud-app` GitHub App's bot user (B2); its commits link to the App on GitHub. */
+        val ShroudApp = CommitIdentity("shroud-app[bot]", "371554363+shroud-app[bot]@users.noreply.github.com")
+
+        /** The classic-PAT bot account, used only by dev tokens and device tests now. */
+        val ShroudBot =CommitIdentity("shroud-bot", "371047319+shroud-bot@users.noreply.github.com")
     }
 }

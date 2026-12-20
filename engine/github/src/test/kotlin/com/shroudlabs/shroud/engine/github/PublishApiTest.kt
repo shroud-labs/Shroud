@@ -27,28 +27,6 @@ class PublishApiTest {
     }
 
     @Test
-    fun `accepts the matching invitation only`() = runTest {
-        val fake = FakeGitHub { request ->
-            if (request.method == HttpMethod.Get) {
-                json("""[{"id":7,"repository":{"full_name":"someone/else"}},{"id":9,"repository":{"full_name":"KOUBICL/nivali"}}]""")
-            } else {
-                json("", HttpStatusCode.NoContent)
-            }
-        }
-        assertEquals(GitHubResult.Ok(InvitationResult.Accepted), GitHubRepos(fake.api).acceptInvitation(repo))
-        val accept = fake.requests.last()
-        assertEquals(HttpMethod.Patch, accept.method)
-        assertEquals("/user/repository_invitations/9", accept.url.encodedPath)
-    }
-
-    @Test
-    fun `no invitation is NoneFound`() = runTest {
-        val fake = FakeGitHub { json("[]") }
-        assertEquals(GitHubResult.Ok(InvitationResult.NoneFound), GitHubRepos(fake.api).acceptInvitation(repo))
-        assertEquals(1, fake.requests.size)
-    }
-
-    @Test
     fun `empty repo has no commits`() = runTest {
         val empty = FakeGitHub { json("[]") }
         assertEquals(GitHubResult.Ok(false), GitHubRepos(empty.api).hasCommits(repo))

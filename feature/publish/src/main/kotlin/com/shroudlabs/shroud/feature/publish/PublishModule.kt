@@ -16,7 +16,7 @@ import org.koin.dsl.module
 val publishModule = module {
     // Publishing and CI builds outlive the Publish screen, so they run in a process-wide scope.
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    single { RepoAccess(repos = get(), tokens = get()) }
+    single { RepoAccess(repos = get(), authorizer = get()) }
     single<PublishQueue> {
         val context = androidContext()
         WorkManagerPublishQueue { WorkManager.getInstance(context) }

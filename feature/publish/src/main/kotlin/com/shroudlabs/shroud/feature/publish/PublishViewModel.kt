@@ -210,11 +210,11 @@ private val ApkStep.label: Int
 
 internal val PublishProblem.message: Int
     @StringRes get() = when (this) {
-        PublishProblem.NotAvailable -> R.string.publish_problem_not_available
+        PublishProblem.NotSignedIn -> R.string.publish_problem_not_signed_in
         PublishProblem.InvalidLink -> R.string.publish_problem_invalid_link
         PublishProblem.RepoNotFound -> R.string.publish_problem_not_found
-        PublishProblem.BotNotInvited -> R.string.publish_problem_not_invited
-        PublishProblem.BotCannotPush -> R.string.publish_problem_cannot_push
+        PublishProblem.AppNotInstalled -> R.string.publish_problem_not_installed
+        PublishProblem.NoWriteAccess -> R.string.publish_problem_no_write_access
         PublishProblem.RepoNotEmpty -> R.string.publish_problem_not_empty
         PublishProblem.RepoAlreadyUsed -> R.string.publish_problem_already_used
         PublishProblem.NotConnected -> R.string.publish_problem_not_connected

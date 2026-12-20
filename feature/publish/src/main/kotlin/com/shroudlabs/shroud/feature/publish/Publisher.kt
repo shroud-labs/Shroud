@@ -344,6 +344,6 @@ class Publisher(
 
 internal fun RemoteFailure.toProblem(): PublishProblem = when (this) {
     RemoteFailure.Offline -> PublishProblem.Offline
-    RemoteFailure.Unauthorized -> PublishProblem.BotCannotPush
+    RemoteFailure.Unauthorized -> PublishProblem.NoWriteAccess
     RemoteFailure.NotFound -> PublishProblem.RepoNotFound
 }

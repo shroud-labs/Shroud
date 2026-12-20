@@ -34,13 +34,13 @@
     <string name="failure_unexpected">Something went wrong. Try again.</string>
 
     <string name="import_title">Import from GitHub</string>
-    <string name="import_intro">Paste the link to a GitHub project. For a private project, first add shroud-bot as a collaborator. Shroud downloads it and checks what it can do with it.</string>
+    <string name="import_intro">Paste the link to a GitHub project. For a private project, first install the Shroud app on GitHub and give it access to the project. Shroud downloads it and checks what it can do with it.</string>
     <string name="import_link_label">GitHub link</string>
     <string name="import_link_placeholder">github.com/owner/project</string>
     <string name="import_submit">Check app</string>
     <string name="import_offline_note">You\'re offline. Importing an app needs the internet.</string>
     <string name="import_error_link">That doesn\'t look like a GitHub project link.</string>
-    <string name="import_error_not_found">No project was found at that link. If it\'s private, add shroud-bot as a collaborator first.</string>
+    <string name="import_error_not_found">No project was found at that link. If it\'s private, sign in with GitHub in Settings and install the Shroud app on GitHub for that project first.</string>
     <string name="import_error_already_added">This app is already in your apps.</string>
     <string name="import_step_finding">Looking for the project</string>
     <string name="import_step_downloading">Downloading the app</string>

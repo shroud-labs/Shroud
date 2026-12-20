@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.shroudlabs.shroud.engine.github.AppTokenBroker
 import com.shroudlabs.shroud.core.designsystem.component.ErrorState
 import com.shroudlabs.shroud.core.designsystem.component.LoadingState
 import com.shroudlabs.shroud.core.designsystem.component.ShroudButton
@@ -136,6 +137,9 @@ private fun GitHubSection(state: PublishUiState.Loaded, contract: PublishContrac
             }
             is GitHubCard.Failed -> {
                 Body(stringResource(card.message), error = true, live = true)
+                if (card.message == R.string.publish_problem_not_installed) {
+                    LinkButton(stringResource(R.string.publish_install_app), AppTokenBroker.INSTALL_URL, contract)
+                }
                 ShroudButton(text = stringResource(R.string.publish_try_again), onClick = contract::onPublish)
                 card.checksUrl?.let { LinkButton(stringResource(R.string.publish_see_checks), it, contract) }
             }
@@ -148,6 +152,7 @@ private fun ConnectForm(card: GitHubCard.Connect, contract: PublishContract) {
     Body(stringResource(R.string.publish_connect_intro))
     Body(stringResource(R.string.publish_connect_step_1))
     Body(stringResource(R.string.publish_connect_step_2))
+    LinkButton(stringResource(R.string.publish_install_app), AppTokenBroker.INSTALL_URL, contract)
     Body(stringResource(R.string.publish_connect_step_3))
     OutlinedTextField(
         state = card.link,
@@ -256,7 +261,7 @@ private fun PublishConnectErrorPreview() {
     ShroudPreview {
         PublishScreen(
             uiState = sample(
-                GitHubCard.Connect(TextFieldState("github.com/jane/recipes"), isChecking = false, error = R.string.publish_problem_not_invited),
+                GitHubCard.Connect(TextFieldState("github.com/jane/recipes"), isChecking = false, error = R.string.publish_problem_not_installed),
                 ApkCard.NeedsGitHub,
                 repo = null,
             ),

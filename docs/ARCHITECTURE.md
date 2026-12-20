@@ -13,7 +13,7 @@ Long-lived design doc. Decisions log: `.claude/brain/decisions.md`. Task list: `
 | Apps | Complex apps: create from the template or import an existing KMP + Compose Multiplatform repo, and run it end to end. |
 | Libraries | A pinned **platform** set is bundled in Shroud. Other libraries are downloaded from Maven on the phone, dexed once and cached. |
 | Publish | User's choice after "Publish": **Create APK** (built on the phone or by CI) or **Publish to GitHub** (push, PR, CI green, Shroud merges). |
-| GitHub | Repos belong to the **user**. The user adds `shroud-bot` as a collaborator and pastes the repo link into Shroud. Wrapped-app repos are **public**. PRs are opened by the bot. |
+| GitHub | Repos belong to the **user**. The user installs the **Shroud GitHub App** (`shroud-app`) on the repo, signs in with GitHub on the phone and pastes the repo link into Shroud. Wrapped-app repos are usually **public**. PRs are opened by `shroud-app[bot]` with 1-hour tokens from Shroud's backend (B2). |
 | iOS | Built by CI only (GitHub Actions macOS runner, then TestFlight). |
 | LLM | Anthropic Java SDK on the device. **Each user enters their own API key** (Keystore). A backend proxy comes later. |
 | Stability | Only compiled code reaches preview and publish, and **a broken or hostile sub-app must never crash Shroud**. |
@@ -84,7 +84,7 @@ engine/libraries/        platform manifest, Maven resolver, download + dex cache
 engine/preview/          :preview process host, SurfaceControlViewHost, crash/hang reporting, shroudId hit test
 engine/apk/              on-phone APK build (aapt2, manifest, D8, signing) + PackageInstaller   (Create APK)
 engine/git/              JGit: clone, branch, commit, push, fetch, merge, revert
-engine/github/           OAuth device flow, repos API, collaborator check, Actions runs, PRs, merge
+engine/github/           OAuth device flow, backend App tokens (AppTokenBroker, RepoCredentials), repos API, Actions runs, PRs, merge
 engine/voice/            SpeechRecognizer wrapper, transcript stream
 
 feature/projects/        list, create from template, import repo, compatibility report
@@ -107,7 +107,7 @@ feature/settings/        account, Anthropic key, model, developer mode
 - **Deictic "here":** every node the generator writes gets a stable ID (`Modifier.shroudId("home/title")`). `shroudId` sets a semantics property named `ShroudId` (template code), which Shroud matches by name. The `:preview` process hit-tests the semantics tree on a tap and returns the ID, and the source map (`shroudId` → file + range, built from the sources) gives the location. Without an ID, the nearest ancestor with one is used, then the screen's file. The agent prompt includes the selected node, its source and the transcript.
 - **The diff replacement is a before/after preview + a plain-language summary**: "Added a blue 'Sign up' button under the title. It opens the Sign up screen." Raw diff only in developer mode.
 - **Every change is a card** with Accept / Try again / Undo. Undo is a `git revert` on the local session branch, explained as "go back".
-- **Publish** asks: **"Create app file (APK)"** or **"Publish to GitHub"**. The first time the user publishes to GitHub, Shroud explains three steps: create a repo, add `shroud-bot` as a collaborator, and paste the link. Shroud checks the bot's access before pushing. Then it pushes, opens the PR, waits for CI and merges. Commits stay invisible: the user sees "Saved" and "Published".
+- **Publish** asks: **"Create app file (APK)"** or **"Publish to GitHub"**. The first time the user publishes to GitHub, Shroud explains three steps: create a repo, install the Shroud GitHub App on it, and paste the link. Shroud checks the bot's access before pushing. Then it pushes, opens the PR, waits for CI and merges. Commits stay invisible: the user sees "Saved" and "Published".
 - **Conflicts:** "Someone else changed this app. [Let Shroud combine them] [Keep mine] [Keep theirs]". AI merge runs the agent with both sides, then shows a preview and asks for confirmation. Never auto-push a merge without the preview.
 - **Voice:** show the live transcript, allow a tap to edit, and confirm destructive intents ("delete the screen") explicitly.
 
@@ -138,10 +138,12 @@ feature/settings/        account, Anthropic key, model, developer mode
 - **Create:** the template is bootstrapped **locally** (first commit on the device). No GitHub repo is created until the user publishes to GitHub. P1 created repos in `shroud-labs`; that flow is replaced by task P5.
 - **Offline:** editing needs the network (agent). Compiling, running, local commits, undo and Create APK (on the phone) work offline once libraries are cached. Pushes are queued in WorkManager with a network constraint. A connectivity monitor in `core:data` feeds every ViewModel's `combine`.
 - **Git:** JGit. One local session branch per working session (`shroud/<date>-<slug>`), never a force-push, and fetch before every push.
-- **Publish to GitHub (bot as collaborator):**
-  - The repo is in the user's account. The user invites `shroud-bot` (write access) and pastes the repo link. Shroud checks the bot's access via the API (and accepts the invitation as the bot) before the first push.
-  - Shroud pushes the session branch as `shroud-bot`, opens the PR, polls CI and squash-merges once it's green. The PR body credits the user ("Requested by @user via voice: …"). The user signs in with the OAuth device flow (identity only), so Shroud knows who asked.
-  - **The bot's credential must never ship in the APK.** An APK is extractable, and the token would give push access to every repo that added the bot. Until the backend exists (task B2), only dev builds with an injected bot token (`dev_secrets`) can publish to GitHub. Before Shroud goes to other users, B2 moves the bot credential to a backend that pushes and opens PRs on Shroud's behalf (or mints GitHub App tokens).
+- **Publish to GitHub (Shroud GitHub App, B2):**
+  - The repo is in the user's account. The user installs the `shroud-app` GitHub App on it (all repos or selected ones), signs in once with the OAuth device flow (identity only), and pastes the repo link.
+  - **Backend** (`backend/`, Cloudflare Worker): `POST /v1/token {owner, repo}` with the user's sign-in token. It looks up the user (`GET /user`), the App's installation on the repo, and the user's permission there (with a read-only installation token, revoked right after). Only for write/maintain/admin it mints an installation token **for that one repo, 1 hour**, with contents, pull requests, actions, workflows (write) and checks, statuses, metadata (read). The App's private key exists only as a Worker secret.
+  - The phone (`AppTokenBroker`) caches the token until 10 minutes before expiry and uses it for JGit pushes (`x-access-token`) and REST calls. Refusals (`not_installed`, `no_write_access`, `signed_out`) become plain Publish messages with an "Install the Shroud app" link.
+  - Shroud pushes the session branch, opens the PR, polls CI and squash-merges once it's green, all as `shroud-app[bot]`. The PR body credits the user ("Requested by @user with Shroud.").
+  - **No long-lived bot credential ships in the APK or lives on the phone.** Sign-in is required because the backend URL is public: without it, anyone could mint tokens for every repo that installed the App. Debug builds can still override with a dev token in developer settings.
 - **Create APK:** two builders behind one choice. **On the phone** (`engine:apk`: aapt2 for `res/` and the manifest, kotlinc + D8 for all code including downloaded libraries, apksigner with a per-project debug key, installed with `PackageInstaller`, which needs `REQUEST_INSTALL_PACKAGES`; fine outside Play). **CI** (only for projects connected to GitHub): the template's workflow builds it and Shroud shows the artifact link. Nothing builds automatically.
 - **About your `~/.ssh` keys:** fine **only on your own dev machine** for local git work. Never bundle an SSH private key (yours or a bot's) in the APK.
 - **Public repos = secrets hygiene:** the template's `.gitignore` covers `local.properties`, `google-services.json`, `GoogleService-Info.plist`, `*.keystore`, and `.env`. The agent's system prompt forbids writing secrets. A pre-commit secret scan in `engine:git` blocks the commit. Enable GitHub secret scanning + push protection where possible. Firebase config and API keys come from CI secrets, never from the repo.
@@ -165,13 +167,13 @@ feature/settings/        account, Anthropic key, model, developer mode
 2. On-device compiler for the whole template app, platform library set, embedded preview with crash isolation, interpreter removed.
 3. Downloaded libraries + Compose resources, so real imported apps run.
 4. Studio: voice/text → agent → compile → preview → accept, change cards, undo.
-5. Publish: Create APK (phone, CI) and Publish to GitHub (bot collaborator, PR, CI, merge).
+5. Publish: Create APK (phone, CI) and Publish to GitHub (PR, CI, merge).
 6. Robustness: crash fixtures, offline, conflicts, CI auto-fix, eval set.
-7. Backend for the bot credential (required before other users), optional LLM proxy, GitHub Releases distribution.
+7. Backend for the bot credential (GitHub App tokens, required before other users), optional LLM proxy, GitHub Releases distribution.
 
 ## Verification
 - Compiler: the template and a set of imported sample apps compile on the device. A type error returns a correct `file:line` diagnostic. Killing `:compiler` mid-compile leaves Shroud alive.
 - Agent: the eval set run against fixed snapshots. Pass means the edit compiles, the preview contains the expected `shroudId`, and the diff touches only expected files.
-- Git/GitHub: an instrumented test pushes to a throwaway repo with the bot as collaborator and opens a PR. Check it with `gh pr view` (author = bot) and that the required CI check ran.
+- Git/GitHub: publish from the device with the App installed on a test repo and no dev token. Check with `gh pr view` (author = `app/shroud-app`) and that the required CI check ran.
 - Crash isolation: fixture sub-apps that throw in composition, in `onClick`, in a coroutine, loop forever, and allocate until OOM. Shroud must stay alive, show the error card and offer Fix/Undo (an instrumented test per fixture).
 - End to end on device: create from Hello World, say "add a Sign up button under the title", accept, see the embedded app updated, then Publish → Create APK installs and runs it, and Publish to GitHub merges a green PR.
