@@ -2,12 +2,12 @@
 
 **Goal:** No bot credential on the device, release distribution on GitHub Releases, optional LLM proxy.
 
-**Status:** IN PROGRESS
+**Status:** DONE
 
 ## Tasks
 - [x] B2 Bot credential backend
 - [x] B3 Release distribution (GitHub Releases)
-- [ ] B1 LLM proxy + BackendCodeAgent (optional)
+- [-] B1 LLM proxy + BackendCodeAgent (optional): dropped 2026-12-20 by the user
 
 ## Journal
 
@@ -44,6 +44,6 @@ Append one entry per finished task:
 
 _Written when the phase ends. The next phase reads only this block._
 
-- Outcome:
-- What the next phase inherits:
-- Open risks:
+- Outcome: No long-lived bot credential on the device (B2: GitHub App `shroud-app` + Cloudflare Worker minting 1-hour single-repo tokens after GitHub device-flow sign-in; publish verified from a signed release build, p1-demo#7). Releases are tag-driven and signed (B3: `vX.Y.Z` → `release.yml` → GitHub Release; in-app update check + install verified on the emulator). `v0.1.1` is current. B1 (LLM proxy) dropped by the user: users keep bringing their own Anthropic key; Q5 parked.
+- What the next phase inherits: Worker in `backend/` (deployed manually with `wrangler`, no CI job), release key in `~/.config/shroud/` + Actions secrets (`topics/release.md`), `AppTokenBroker`/`RepoCredentials`, `ShroudReleases`/`ShroudUpdater`, eval gate `scripts/agent-eval.sh` (baseline 38/40, template `6f8b107`). The execution plan has no phase 8 yet.
+- Open risks: template docs still describe the interpreter and `shroud.yaml` v1 (both R5 eval failures; templates without `shroud.yaml` are refused with a misleading card); dates and on-phone storage need libraries the catalog lacks (product question open); backend has no CI, deploy-on-tag or rate limiting; Studio isn't refreshed when Publisher commits a CI fix; `ApkBuildService` has no OOM watchdog; the release key exists only locally, in the user's backup and in Actions secrets; host disk is tight (≈3 GB free).

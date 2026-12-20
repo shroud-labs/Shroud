@@ -486,3 +486,9 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 - **Lives in `engine:apk` (`ShroudUpdater`) + `engine:github` (`ShroudReleases`)**: process-wide state shared by Projects and Settings, and a download survives leaving Settings.
 
 **Rejected.** Checking at most once a day with a persisted timestamp (it would need the found release persisted too, or the banner would disappear on the next launch. One anonymous call per cold start is far below the 60 requests/hour limit). Proxying through the Worker (extra backend deploy for no gain while the repo is public). Opening the browser to download (non-developers would have to find the file and allow installs by hand). Third-party release actions (supply chain risk in a job that holds the signing key; `gh` is preinstalled). Version from a committed file (a tag alone can't drift from the build).
+
+## 2026-12-20: B1 LLM proxy dropped
+
+**Decision** (user's choice 2026-12-20). B1 (LLM proxy backend + `BackendCodeAgent`) is not built. Users keep entering their own Anthropic key in Settings; `AnthropicCodeAgent` calling the API directly stays the only path. Q5 (per-user budget/pricing) is parked with it. Phase 7 closes with B2 and B3.
+
+**Rejected.** Building the proxy now (needs hosting, per-user auth and a paid budget decision that the user doesn't want yet). Deferring it as an open TODO in phase 7 (would keep the phase open with nothing actionable).

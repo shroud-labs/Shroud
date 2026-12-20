@@ -2,10 +2,14 @@
 
 Overwrite this file at the end of every task. It must be enough to resume from a cold context.
 
-- **Updated:** 2026-12-20 (B3 done)
-- **Current phase:** 7 Backend + release (IN PROGRESS). Journal: `phases/phase-7-backend-release.md`. Phases 0–6 are DONE (read only their "Phase summary" blocks).
-- **Last finished task:** B3 Release distribution. Tag `vX.Y.Z` on main → `.github/workflows/release.yml` publishes a signed APK; Shroud checks GitHub Releases and updates itself in place (`ShroudReleases`, `ShroudUpdater`). `v0.1.0` is published. B2's release-build publish check passed (p1-demo#7). Details: B3 journal entry, `topics/release.md`, decisions "B3".
-- **Next task: B1 LLM proxy + BackendCodeAgent (optional)**. Deps E5, R5 DONE. Ask the user first whether to do it at all (it's optional) and, if yes, the provider/hosting/budget questions. Gate: eval ≥ 95 % via `scripts/agent-eval.sh`. If the user skips B1, write the phase 7 summary and close the phase.
+- **Updated:** 2026-12-20 (phase 7 closed)
+- **Current phase:** none. **All plan phases 0–7 are DONE**; `docs/EXECUTION_PLAN.md` has no phase 8 yet. Read only the "Phase summary" blocks of the phase journals.
+- **Last finished task:** phase 7 close-out. B1 (LLM proxy) was **dropped by the user** (keep bring-your-own-key; Q5 parked; decisions "B1 LLM proxy dropped").
+- **Next task: ask the user what comes next, then add it to the plan as phase 8** before coding. Candidates from the phase summaries (most urgent first):
+  1. `shroud.yaml` v2 + `ShroudConfig` + template `CLAUDE.md` without interpreter text (`topics/workspace.md`); fixes both R5 eval failures and the refusal of templates without `shroud.yaml`. Bump `templateRef` in `cases.json` and re-baseline.
+  2. Product question: libraries for dates and on-phone storage (kotlinx-datetime, DataStore/settings) in the platform catalog.
+  3. Backend CI + deploy-on-tag, rate limiting (`topics/bot-backend.md`).
+  4. Studio refresh after Publisher commits a CI fix; `ApkBuildService` OOM watchdog; keep the verified update APK for an install retry.
 - **Releases:** `v0.1.1` is the current one (fixes the Import crash in `v0.1.0`). Cutting the next: `topics/release.md`.
 - **Blockers:**
   - **Host disk is tight** (≈3 GB free on 2026-12-20). A release build needs ~1.5 GB extra: after it, delete `app/build/outputs/mapping/release`, `app/build/intermediates/{mapping,unmerged_obfuscation_mapping_file,unmerged_obfuscation_mapping_partition_file}/release`. If `adb devices` shows `offline`, `adb kill-server` and cold-boot (`emulator -avd Pixel_10_Pro -no-snapshot-load`).
