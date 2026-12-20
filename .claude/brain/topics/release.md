@@ -19,8 +19,16 @@ SHROUD_VERSION_NAME=0.0.9 SHROUD_VERSION_CODE=9 ./gradlew :app:assembleRelease
 ```
 Then free disk (see HANDOFF). Verify: `apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk` → `e5930d24…fb49`.
 
+## Releases so far
+- `v0.1.0` (2026-12-20, commit `b6579bc`): first release. **Import crashes in it** (SecretRules resource path, fixed after the tag). Cut `v0.1.1` once the fix is on `main`.
+
 ## Gotchas
 - Debug and release keys differ: going from one to the other needs an uninstall, which wipes all app data.
-- PackageInstaller self-update: the first time, Android asks to allow installs from Shroud (same permission as Create APK). Android doesn't reopen the app afterwards, so the copy says to open it again.
+- PackageInstaller self-update: the first time, Android asks to allow installs from Shroud (same permission as Create APK). Going through that Settings toggle aborts the session (`STATUS_FAILURE_ABORTED` → "didn't install … Try again"), and Try again downloads the 89 MB again (follow-up: keep the verified APK for a retry).
+- Play Protect shows "App scan recommended" for an APK it hasn't seen. "Install without scanning" sits inside the text block (tap its centre, ~640,1762 on the Pixel 10 Pro emulator). Users will see this for every new release until Google knows the APK.
+- After a successful self-update, Android 17 on the emulator restarted Shroud by itself (new process, Projects screen). The copy says "restarts … if it doesn't, open it again".
+- R8 repackages classes, so `Class.getResourceAsStream("relative.json")` breaks in release. Always use an absolute `/com/...` path (B3 found this in `SecretRules`: import crashed only in release).
+- The CI runner's 4 GB daemon heap OOMs in R8; `release.yml` passes `-Dorg.gradle.jvmargs="-Xmx8g ..."`.
+- A failed release run publishes nothing, so the tag can be deleted and pushed again.
 - apksigner prints `V2 Signer: certificate SHA-256 digest: <lowercase hex>`; the workflow greps it case-insensitively.
 - Env-var signing values end up in Gradle's configuration cache (encrypted on disk). Acceptable on CI and the dev machine.

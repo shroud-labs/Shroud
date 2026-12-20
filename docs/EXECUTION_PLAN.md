@@ -252,8 +252,8 @@ Goal: the wrapped app, compiled on the phone, runs embedded in Shroud, and a bro
 
 | ID | Task | Deps | Accept |
 |---|---|---|---|
-| B2 | Bot credential backend (DONE 2026-12-20; release-build install check moves to B3): Cloudflare Worker that mints 1-hour, single-repo GitHub App installation tokens for users signed in with the GitHub device flow, after checking the App is installed and the user can write. Device pushes, opens PRs, merges and dispatches workflows with that token. Onboarding becomes "install the Shroud app on your repo" (decisions 2026-12-20 B2). **Required before Shroud goes to other users.** | E3, P5 | Release build publishes to GitHub; no long-lived bot credential on the device |
-| B3 | Release distribution (IN PROGRESS): signed release APK on GitHub Releases per tag (key in CI secrets), in-app update check | C4 | A tagged release produces an installable signed APK |
+| B2 | Bot credential backend (DONE 2026-12-20; release-build publish verified in B3): Cloudflare Worker that mints 1-hour, single-repo GitHub App installation tokens for users signed in with the GitHub device flow, after checking the App is installed and the user can write. Device pushes, opens PRs, merges and dispatches workflows with that token. Onboarding becomes "install the Shroud app on your repo" (decisions 2026-12-20 B2). **Required before Shroud goes to other users.** | E3, P5 | Release build publishes to GitHub; no long-lived bot credential on the device |
+| B3 | Release distribution (DONE 2026-12-20; v0.1.0 published): signed release APK on GitHub Releases per tag (key in CI secrets), in-app update check | C4 | A tagged release produces an installable signed APK |
 | B1 | LLM proxy backend + `BackendCodeAgent` (optional; users keep their own key until then) | E5, R5 | Eval pass rate ≥ the direct-SDK baseline; no key needed on the device |
 
 Dropped 2026-12-19: old B3 "dev-flavor compiled preview" (now C1/C3), B4 "Play release checklist" (no Google Play).

@@ -35,7 +35,8 @@ internal class SecretRules(
 
     companion object {
         const val SUPPORTED_VERSION = 1
-        private const val RESOURCE = "secret-patterns.json"
+        // Absolute: R8 repackages this class, which would break a path relative to its package.
+        private const val RESOURCE = "/com/shroudlabs/shroud/engine/git/secret-patterns.json"
 
         fun bundled(): SecretRules {
             val text = SecretRules::class.java.getResourceAsStream(RESOURCE)
