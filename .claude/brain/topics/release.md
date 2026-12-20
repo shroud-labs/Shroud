@@ -20,7 +20,8 @@ SHROUD_VERSION_NAME=0.0.9 SHROUD_VERSION_CODE=9 ./gradlew :app:assembleRelease
 Then free disk (see HANDOFF). Verify: `apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk` → `e5930d24…fb49`.
 
 ## Releases so far
-- `v0.1.0` (2026-12-20, commit `b6579bc`): first release. **Import crashes in it** (SecretRules resource path, fixed after the tag). Cut `v0.1.1` once the fix is on `main`.
+- `v0.1.0` (2026-12-20, commit `b6579bc`): first release. **Import crashes in it** (SecretRules resource path, fixed after the tag). 
+- `v0.1.1` (2026-12-20): "Fixes a crash when importing an app from GitHub." Release run green.
 
 ## Gotchas
 - Debug and release keys differ: going from one to the other needs an uninstall, which wipes all app data.

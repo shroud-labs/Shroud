@@ -38,7 +38,7 @@ Append one entry per finished task:
 - Verified: unit tests `ShroudReleasesTest` (5), `ShroudUpdaterTest` (4), `:engine:git`, `:feature:projects`; full `lintDebug` clean. Release run for `v0.1.0` green → GitHub Release with `shroud-0.1.0.apk` (89 MB, digest, cert `e5930d24…`). Emulator: local signed 0.0.9 showed the banner, Settings card, download progress, permission prompt (session aborted → Try again), Play Protect, then updated in place to 0.1.0 (code 1000, installer = Shroud, same signature), Android restarted it, Settings "latest version". **B2's open check done:** on a signed release build (0.1.1 local, with the SecretRules fix) signed in with GitHub, imported `shroud-p1-demo`, agent change, Publish → PR p1-demo#7 opened, CI green, merged by `app/shroud-app`.
 - Not verified: the v0.1.0 artifact itself on Import (it has the crash; v0.1.1 must be released). iOS n/a.
 - Gotchas: see `topics/release.md` (R8 + relative resources, Play Protect, aborted session after the permission detour, 4 GB heap OOM).
-- Follow-ups: tag `v0.1.1` with the Import fix (needs user OK); keep the verified APK for an install retry instead of downloading again; backend CI + deploy-on-tag (from B2); emulator now runs release 0.1.1 (signed in, key saved, p1-demo imported); switching back to debug wipes data.
+- Released `v0.1.1` with the Import fix (user OK). Follow-ups: keep the verified APK for an install retry instead of downloading again; backend CI + deploy-on-tag (from B2); emulator now runs release 0.1.1 (signed in, key saved, p1-demo imported); switching back to debug wipes data.
 
 ## Phase summary
 
