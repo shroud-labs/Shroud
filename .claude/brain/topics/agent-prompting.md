@@ -5,9 +5,18 @@ Created by E5 (2026-12-19). How `AnthropicCodeAgent` talks to the model and what
 ## Request shape
 
 - Beta Messages endpoint (`client.beta().messages().createStreaming`), `anthropic-java` 3.17.0. Model `claude-opus-5-5`, `max_tokens` 64k, adaptive thinking with `display: updates` (beta `thinking-display-updates-2026-08-18`; notes go to the log only), effort `high`, `fallbacksDefault()` (beta `server-side-fallback-2026-07-01`).
-- Order (cache prefix): tools (text editor `text_editor_20250728` with `max_characters` 256k, then `list_files`, `get_selected_node`, `validate`, `read_api_spec`, `finish`; fixed order, `strict` + `eager_input_streaming`) -> system block 1 `AgentPrompt.ROLE` (never changes) -> system block 2 project context (`CLAUDE.md`, `shroud.yaml`, file list) with a cache breakpoint -> top-level automatic breakpoint on the transcript -> user message (instruction, selection id, previous failure).
+- Order (cache prefix): tools (text editor `text_editor_20250728` with `max_characters` 256k, then `list_files`, `get_selected_node`, `validate`, `read_api_spec`, `finish`; fixed order, `strict` + `eager_input_streaming`) -> system block 1 `AgentPrompt.ROLE` (never changes) -> system block 2 project context (`ProjectGuide`: rules, skills or default patterns, design system; then `shroud.yaml`, file list) with a cache breakpoint -> top-level automatic breakpoint on the transcript -> user message (instruction, selection id, previous failure).
 - Every assistant message is appended whole (`addMessage(BetaMessage)`), tool results go back in one user message per turn: append-only, as preserved thinking requires.
 - Eager input streaming means the server doesn't validate tool input: `ToolInput` checks every field and a bad input becomes an `is_error` tool result.
+
+## Project context (A2)
+
+- `ProjectGuideReader` (engine:agent) builds the block from the file index. Rules: `CLAUDE.md`/`AGENTS.md` at depth < 4, root first, CLAUDE before AGENTS in a folder, identical texts skipped. Skills: `.claude/skills/<name>/SKILL.md` only (not nested modules). Budget 48k chars for rules + skills, 16k per file: a rule file over it is cut (`note="cut short"`), a skill over the remaining budget goes in as its frontmatter `description` only (`note="description only"`).
+- No rules and no skills -> `<default_app_patterns>`: the resource `engine/agent/src/main/resources/.../default-app-patterns.md` with the frontmatter stripped. **It is a copy of the template's `.claude/skills/app-architecture/SKILL.md`: change both together.**
+- `DesignSystemScanner`: `.kt` files under `src/<non-test source set>/` that contain a theme marker (`MaterialTheme(`, `light/darkColorScheme(`, `dynamic*ColorScheme(`, `Typography(`, `Shapes(`, a top-level `val X = Color(`) or sit in a design folder (any segment containing `designsystem`, or `design`, `theme(s)`, `ds`, `uikit`, `component(s)`, `style(s)`; `ui/` alone is not one, too many screens live there). Theme files first, then by path. Imports stripped; whole file up to 4k chars, otherwise an outline of non-private declarations. Budget 20k chars; the rest are listed by path (max 50).
+- Secrets: `SecretRedactor` (engine:git, the bundled secret rules) skips forbidden paths and replaces matching lines with `(line hidden: it looks like a secret)`.
+- Sizes: the template's block is ~4.6k chars. Shroud's own repo (8 vendored skills, big design system) is ~67k chars (~17k tokens), close to the ceiling. Everything is sorted, so the cached prefix stays stable between runs.
+- ROLE states the precedence (project rules > existing code's patterns > default patterns > generic Compose) and the expert-code rules (theme tokens and shared components instead of literals, hoisting, `modifier` first optional param, immutable params, accessibility, commonMain).
 
 ## Loop rules
 

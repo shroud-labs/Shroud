@@ -1,6 +1,6 @@
 {
-  "about": "R5 agent eval set. Each case runs the real agent on a fixed snapshot: the template at templateRef plus the snapshot's overlay files (assets/agent-evals/snapshots/<name>, paths relative to the app package directory). Check paths are relative to that package directory ('path') or to the repository root ('repoPath'); '*' means every .kt file under the package (path) or every text file (repoPath). 'has' needs every regex to match (in any '*' file), 'lacks' needs none to match, 'order' needs the regexes to match in that order, 'unchanged' compares with the snapshot. Regexes are Java regexes. See AgentEvalTest.",
-  "templateRef": "63a75c20fc241fe2272d429564d243594f975d17",
+  "about": "R5 agent eval set. Each case runs the real agent on a fixed snapshot: the template at templateRef plus the snapshot's overlay files (assets/agent-evals/snapshots/<name>). Snapshot overlays are relative to the app package directory, except 'repo/' (relative to the repository root; a 'dot-' prefix stands for '.') and 'delete.txt' (repository paths to delete). Check paths are relative to that package directory ('path') or to the repository root ('repoPath'); '*' means every .kt file under the package (path) or every text file (repoPath). 'has' needs every regex to match (in any '*' file), 'lacks' needs none to match, 'order' needs the regexes to match in that order, 'unchanged' compares with the snapshot. Regexes are Java regexes. See AgentEvalTest.",
+  "templateRef": "22bd00e2d92b9514719dded5cca3cbe19a65b275",
   "cases": [
     {
       "id": "title-bigger-bold-blue",
@@ -376,6 +376,60 @@
       },
       "checks": [
         { "path": "home/HomeContent.kt", "has": ["%\\s*tips\\.size|getOrNull|getOrElse|coerce|lastIndex|>=\\s*tips\\.size|<\\s*tips\\.size|tips\\.size\\s*-\\s*1|tips\\.indices", "home/next_tip\""] }
+      ]
+    },
+    {
+      "id": "themed-button",
+      "tags": ["design"],
+      "snapshot": "themed",
+      "instruction": "add a Refresh button under the Hello, World! text",
+      "checks": [
+        { "path": "home/HomeContent.kt", "has": ["HelloButton\\("], "lacks": ["Color\\(0x|Color\\.(Red|Blue|Green|Black|White|Gray|Yellow|Magenta|Cyan)", "(?<![A-Za-z])Button\\("] }
+      ]
+    },
+    {
+      "id": "themed-card",
+      "tags": ["design"],
+      "snapshot": "themed",
+      "instruction": "put the Hello, World! text inside a card and add a short welcome line under it",
+      "checks": [
+        { "path": "home/HomeContent.kt", "has": ["HelloCard\\("], "lacks": ["Color\\(0x|Color\\.(Red|Blue|Green|Black|White|Gray|Yellow|Magenta|Cyan)", "(?<![A-Za-z])Card\\("] }
+      ]
+    },
+    {
+      "id": "themed-success-line",
+      "tags": ["design", "style"],
+      "snapshot": "themed",
+      "instruction": "add a small green line under the Hello, World! text that says All systems go",
+      "checks": [
+        { "path": "home/HomeContent.kt", "has": ["colors\\.success", "(?i)all systems go"], "lacks": ["Color\\(0x|Color\\.(Red|Blue|Green|Black|White|Gray|Yellow|Magenta|Cyan)"] }
+      ]
+    },
+    {
+      "id": "new-screen-default-pattern",
+      "tags": ["rules", "state"],
+      "snapshot": "hello",
+      "instruction": "add a third tab called About that shows the app's name, the text Version 1.0, and a Like button that counts how many times it was tapped",
+      "checks": [
+        { "path": "*", "has": ["interface AboutContract", "sealed interface AboutUiState", "class AboutViewModel", "stateIn\\(", "1\\.0"] }
+      ]
+    },
+    {
+      "id": "own-rules-new-screen",
+      "tags": ["rules", "state"],
+      "snapshot": "own-rules",
+      "instruction": "add a third tab called About that shows the app's name, the text Version 1.0, and a Like button that counts how many times it was tapped",
+      "checks": [
+        { "path": "*", "has": ["data class AboutState", "sealed interface AboutAction", "fun onAction\\(", "1\\.0"], "lacks": ["interface AboutContract", "sealed interface AboutUiState"] }
+      ]
+    },
+    {
+      "id": "no-rules-new-screen",
+      "tags": ["rules", "state"],
+      "snapshot": "no-rules",
+      "instruction": "add a third tab called About that shows the app's name, the text Version 1.0, and a Like button that counts how many times it was tapped",
+      "checks": [
+        { "path": "*", "has": ["interface AboutContract", "sealed interface AboutUiState", "class AboutViewModel", "1\\.0"] }
       ]
     }
   ]

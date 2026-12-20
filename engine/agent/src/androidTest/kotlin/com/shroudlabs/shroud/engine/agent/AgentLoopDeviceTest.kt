@@ -15,6 +15,7 @@ import com.shroudlabs.shroud.engine.agent.AgentTestEnvironment.secrets
 import com.shroudlabs.shroud.engine.agent.AgentTestEnvironment.storage
 import com.shroudlabs.shroud.engine.agent.AgentTestEnvironment.validator
 import com.shroudlabs.shroud.engine.agent.AgentTestEnvironment.workspace
+import com.shroudlabs.shroud.engine.git.SecretRedactor
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -69,6 +70,7 @@ class AgentLoopDeviceTest {
 
     private fun agent(vararg turns: String) = AnthropicCodeAgent(
         workspace, validator, secrets, AgentTestEnvironment.settings, AgentTestEnvironment.usage,
+        redactor = SecretRedactor.bundled(),
         gateway = ScriptedGateway(turns.toList()),
         ioDispatcher = Dispatchers.IO,
     )

@@ -1,6 +1,7 @@
 package com.shroudlabs.shroud.engine.agent
 
 import com.shroudlabs.shroud.core.domain.CodeAgent
+import com.shroudlabs.shroud.engine.git.SecretRedactor
 import kotlinx.coroutines.Dispatchers
 import org.koin.dsl.bind
 import org.koin.dsl.module
@@ -13,6 +14,7 @@ val agentModule = module {
             secrets = get(),
             settings = get(),
             usage = get(),
+            redactor = SecretRedactor.bundled(),
             ioDispatcher = Dispatchers.IO,
         )
     } bind CodeAgent::class

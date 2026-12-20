@@ -33,6 +33,7 @@ import com.shroudlabs.shroud.core.domain.PipelineState
 import com.shroudlabs.shroud.core.domain.TokenUsage
 import com.shroudlabs.shroud.core.domain.ValidatorUnavailableException
 import com.shroudlabs.shroud.core.domain.hasErrors
+import com.shroudlabs.shroud.engine.git.SecretRedactor
 import com.shroudlabs.shroud.engine.workspace.ConfigResult
 import com.shroudlabs.shroud.engine.workspace.ShroudConfig
 import com.shroudlabs.shroud.engine.workspace.Workspace
@@ -55,6 +56,7 @@ class AnthropicCodeAgent internal constructor(
     private val secrets: SecretStore,
     private val settings: AppSettings,
     private val usage: UsageRepository,
+    private val redactor: SecretRedactor,
     private val gateway: ClaudeGateway,
     private val ioDispatcher: CoroutineDispatcher,
 ) : CodeAgent {
@@ -64,8 +66,9 @@ class AnthropicCodeAgent internal constructor(
         secrets: SecretStore,
         settings: AppSettings,
         usage: UsageRepository,
+        redactor: SecretRedactor,
         ioDispatcher: CoroutineDispatcher,
-    ) : this(workspace, validator, secrets, settings, usage, StreamingClaudeGateway(ioDispatcher), ioDispatcher)
+    ) : this(workspace, validator, secrets, settings, usage, redactor, StreamingClaudeGateway(ioDispatcher), ioDispatcher)
 
     private val log = Logger.withTag("AnthropicCodeAgent")
 
@@ -85,10 +88,11 @@ class AnthropicCodeAgent internal constructor(
         val index = workspace.index(request.projectId)
         val files = ProjectFiles(root)
         val tools = ToolExecutor(request, files, { workspace.index(request.projectId) }, config.apiSpecs, validator)
+        val paths = index.files.map { it.path }
         val context = AgentPrompt.projectContext(
-            claudeMd = File(root, "CLAUDE.md").takeIf { it.isFile }?.readText(),
+            guide = ProjectGuideReader(redactor).read(root, paths),
             shroudYaml = File(root, ShroudConfig.FILE_NAME).takeIf { it.isFile }?.readText(),
-            files = index.files.map { it.path },
+            files = paths,
             truncated = index.truncated,
         )
         val model = settings.currentModel()

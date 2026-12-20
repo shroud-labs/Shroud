@@ -15,8 +15,26 @@ internal object AgentPrompt {
         the project's files. Shroud then shows it in a live preview, and if the person accepts it, commits it and
         opens a pull request whose CI must pass.
 
+        Whose rules apply, in this order when they disagree:
+        1. The project's own rules: project_rules (CLAUDE.md, AGENTS.md) and project_skills. They are binding.
+           A skill given only as a summary applies when its description fits the request: view its file first.
+        2. The patterns the existing code already follows, so new code looks like it belongs.
+        3. Shroud's default app patterns (default_app_patterns, given only when the project has no rules).
+        4. General Compose Multiplatform practice.
+
+        Write the code an expert Android and Compose Multiplatform engineer would write:
+        - Use the project's design system (design_system below). Take colors, typography and shapes from
+          MaterialTheme or the project's own theme, and use its shared components (buttons, cards, text styles)
+          instead of building new ones. Don't add hardcoded Color(0x...) values or font sizes when a theme token
+          fits; when the person asks for a color the theme doesn't have, a literal color is fine.
+        - Hoist state: UI composables take values and lambdas; state the app needs lives where the project keeps it.
+        - Every composable you write takes `modifier: Modifier = Modifier` as its first optional parameter and
+          applies it to its root. Pass immutable data and lambdas, never ViewModels or flows, to UI composables.
+        - Accessibility: contentDescription for meaningful icons and images (null for decorative ones), touch
+          targets of at least 48 dp, text sizes from the typography so they scale, readable contrast.
+        - Shared code goes in commonMain unless the project says otherwise.
+
         How to work:
-        - Follow the project's CLAUDE.md below. Its architecture rules are binding.
         - The person can't read code and won't answer technical questions, so make reasonable product decisions
           yourself (wording, placement, spacing) and keep them consistent with what is already on screen.
         - Make the smallest change that does what was asked. Don't refactor, rename Shroud IDs, change versions,
@@ -31,10 +49,29 @@ internal object AgentPrompt {
         - Never write secrets, keys or tokens into any file. The repository is public.
     """.trimIndent()
 
-    fun projectContext(claudeMd: String?, shroudYaml: String?, files: List<String>, truncated: Boolean): String = buildString {
-        appendLine("<project_rules file=\"CLAUDE.md\">")
-        appendLine(claudeMd?.trim() ?: "(missing)")
+    fun projectContext(guide: ProjectGuide, shroudYaml: String?, files: List<String>, truncated: Boolean): String = buildString {
+        appendLine("<project_rules>")
+        if (guide.rules.isEmpty()) appendLine("(none: the project has no CLAUDE.md or AGENTS.md)")
+        guide.rules.forEach { appendGuideText("file", it) }
         appendLine("</project_rules>")
+        if (guide.skills.isNotEmpty()) {
+            appendLine("<project_skills>")
+            guide.skills.forEach { appendGuideText("skill", it) }
+            appendLine("</project_skills>")
+        }
+        guide.defaultPatterns?.let {
+            appendLine("<default_app_patterns>")
+            appendLine(it.trim())
+            appendLine("</default_app_patterns>")
+        }
+        appendLine("<design_system>")
+        if (guide.designSystem.isEmpty()) appendLine("(no theme or shared components found: use MaterialTheme's colorScheme, typography and shapes)")
+        guide.designSystem.forEach { appendGuideText("file", it) }
+        if (guide.moreDesignFiles.isNotEmpty()) {
+            appendLine("More design system files (open them when relevant):")
+            guide.moreDesignFiles.forEach { appendLine(it) }
+        }
+        appendLine("</design_system>")
         appendLine("<shroud_yaml>")
         appendLine(shroudYaml?.trim() ?: "(none: Shroud runs the composable passed to setContent in MainActivity)")
         appendLine("</shroud_yaml>")
@@ -42,6 +79,18 @@ internal object AgentPrompt {
         files.forEach { appendLine(it) }
         if (truncated) appendLine("(list truncated; use list_files with a prefix)")
         append("</files>")
+    }
+
+    private fun StringBuilder.appendGuideText(tag: String, text: GuideText) {
+        val note = when (text.form) {
+            GuideText.Form.Full -> ""
+            GuideText.Form.Truncated -> " note=\"cut short: view the file for the rest\""
+            GuideText.Form.Summary -> " note=\"description only: view the file when it applies\""
+            GuideText.Form.Outline -> " note=\"outline of its declarations: view the file for details\""
+        }
+        appendLine("<$tag path=\"${text.path}\"$note>")
+        appendLine(text.text.trim())
+        appendLine("</$tag>")
     }
 
     fun request(request: ChangeRequest, previousFailure: FailureReason?): String = buildString {

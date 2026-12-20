@@ -120,13 +120,14 @@ feature/settings/        account, Anthropic key, model, developer mode
 - Use the **Anthropic-defined text editor tool** (`text_editor_20250728`, name `str_replace_based_edit_tool`) for view/str_replace/create, plus `list_files`, `get_selected_node`, `validate` (on-device compiler diagnostics), `read_api_spec`, and a `finish` tool.
 - Don't use forced `tool_choice` (`any`/`tool` returns 400 on Opus 5.5). Use `auto` + `strict: true` tools.
 - **Prompt caching:** a stable system prompt + template rules + file index first and volatile content (transcript, selection) last. A big cost lever on repeated edits.
+- **Project context (A2):** the cached project block holds the repo's own rules (root and module `CLAUDE.md`/`AGENTS.md`, `.claude/skills/*/SKILL.md`; skills over the budget go in as their description only), a scan of its design system (theme, color schemes and tokens, typography, shapes, shared components; small files whole, large ones as an outline), `shroud.yaml` and the file list. Repos with no rules get Shroud's default app patterns, the same text the template ships as `.claude/skills/app-architecture/SKILL.md`. Precedence: project rules > patterns of the existing code > Shroud's default patterns > generic Compose. Files the secret rules forbid are never read, and lines that look like secrets are hidden.
 - **API key: the user's own.** Entered once in Settings and stored Keystore-backed. It never goes into the repo, the APK or the `:preview` process. Dev builds can import it from `dev_secrets`.
 
 **Later (your backend):** move the loop server-side behind a `BackendCodeAgent` so users don't need their own key. Options: Claude Agent SDK on your server, or Claude Managed Agents (hosted loop + sandbox that can run real Gradle builds).
 
 **Generated-repo conventions** (the agent is only as good as these):
 - `shroud.yaml` (optional, version 2) at the repo root: `entry:` (`file` + `function` of the composable Shroud runs) and API spec paths. Without it, or without `entry:`, Shroud detects the entry from `setContent { … }`. Version 1 is still read; its interpreter keys are ignored.
-- `AGENTS.md`/`CLAUDE.md` in the template, containing the Nivali architecture rules and the platform library list ("prefer platform libraries; anything else must be on Maven Central/Google, no KSP").
+- `AGENTS.md`/`CLAUDE.md` in the template, containing the Nivali architecture rules and the platform library list ("prefer platform libraries; anything else must be on Maven Central/Google, no KSP"), plus `.claude/skills/app-architecture/SKILL.md` with the full screen/state/DI/navigation pattern.
 - **API contracts** live in `api/*.yaml` (OpenAPI). The agent writes the spec first, then the Ktor client and repository from it. Preview can use fakes so it works with no backend.
 - **Firebase option:** GitLive `firebase-kotlin-sdk`. Setup needs the user's Firebase project and `google-services` files, which is a guided onboarding step, not something the voice agent can do.
 

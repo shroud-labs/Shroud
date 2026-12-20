@@ -138,7 +138,7 @@ class AgentEvalTest {
         assertEquals(templateRef, created.templateCommit, "template archive is not the pinned commit")
         val checkout = storage.checkoutDir(id)
         val packageDir = File(checkout, "$SOURCES/${SPEC.packageName.replace('.', '/')}")
-        if (name != BASE_SNAPSHOT) copyOverlay("$ROOT/snapshots/$name", packageDir, template.packageName)
+        if (name != BASE_SNAPSHOT) applyOverlay("$ROOT/snapshots/$name", checkout, packageDir, template.packageName)
         val diagnostics = validator.validate(id)
         if (name == BROKEN_SNAPSHOT) {
             assertTrue(diagnostics.hasErrors, "snapshot $name should not compile")
@@ -149,16 +149,33 @@ class AgentEvalTest {
         return Snapshot(name, id, checkout, packageDir.relativeTo(checkout).path, diagnostics)
     }
 
+    /**
+     * Overlay files are relative to the package directory, except `repo/` (relative to the checkout root;
+     * a `dot-` prefix stands for `.`, which asset packaging drops) and `delete.txt` (repo paths to delete).
+     */
+    private fun applyOverlay(path: String, checkout: File, packageDir: File, templatePackage: String) {
+        testAssets.list(path).orEmpty().forEach { child ->
+            when (child) {
+                REPO_OVERLAY -> copyOverlay("$path/$child", checkout, templatePackage)
+                DELETE_LIST -> readAsset("$path/$child").lines().map { it.trim() }.filter { it.isNotEmpty() }.forEach { repoPath ->
+                    assertTrue(File(checkout, repoPath).delete(), "snapshot overlay deletes $repoPath, which doesn't exist")
+                }
+                else -> copyOverlay("$path/$child", File(packageDir, child), templatePackage)
+            }
+        }
+    }
+
     private fun copyOverlay(path: String, to: File, templatePackage: String) {
         val children = testAssets.list(path).orEmpty()
         if (children.isEmpty()) {
-            val text = testAssets.open(path).bufferedReader().use { it.readText() }
             to.parentFile?.mkdirs()
-            to.writeText(text.replace(templatePackage, SPEC.packageName))
+            to.writeText(readAsset(path).replace(templatePackage, SPEC.packageName))
         } else {
-            children.forEach { copyOverlay("$path/$it", File(to, it), templatePackage) }
+            children.forEach { copyOverlay("$path/$it", File(to, it.replaceFirst(Regex("^dot-"), ".")), templatePackage) }
         }
     }
+
+    private fun readAsset(path: String): String = testAssets.open(path).bufferedReader().use { it.readText() }
 
     private suspend fun runCase(case: JSONObject, snapshot: Snapshot): JSONObject {
         val caseId = case.getString("id")
@@ -330,6 +347,8 @@ class AgentEvalTest {
         const val ROOT = "agent-evals"
         const val BASE_SNAPSHOT = "hello"
         const val BROKEN_SNAPSHOT = "broken"
+        const val REPO_OVERLAY = "repo"
+        const val DELETE_LIST = "delete.txt"
         const val SOURCES = "composeApp/src/commonMain/kotlin"
         const val MAX_CONTENT_CHARS = 20_000
         val CASE_ID = ProjectId("eval-case")
