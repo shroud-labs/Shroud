@@ -149,6 +149,8 @@ class PreviewService : Service() {
     }
 
     /** Draws the app in software, scaled down; the result stays far below the 1 MB binder limit. */
+    // Drawing needs the main thread, and the scaled JPEG is small enough to compress there too.
+    @SuppressLint("ThreadConstraint")
     private fun snapshot(frame: SelectFrame, maxWidth: Int): ByteArray? {
         if (frame.width == 0 || frame.height == 0) return null
         val scale = minOf(1f, maxWidth.toFloat() / frame.width)
