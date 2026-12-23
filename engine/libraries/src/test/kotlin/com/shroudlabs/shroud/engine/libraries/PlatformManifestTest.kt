@@ -14,10 +14,19 @@ class PlatformManifestTest {
             "io.ktor:ktor-client-core-jvm:3.6.2",
             "org.jetbrains.compose.material3:material3:1.13.0",
             "org.jetbrains.kotlin:kotlin-stdlib:2.4.21"
+          ],
+          "catalog": [
+            { "alias": "ktor-client-core", "library": "io.ktor:ktor-client-core:3.6.2" }
           ]
         }
         """.trimIndent(),
     )
+
+    @Test
+    fun readsTheCatalogEntries() {
+        assertEquals(listOf(PlatformLibrary("ktor-client-core", Coordinate("io.ktor", "ktor-client-core"), "3.6.2")), manifest.catalog)
+        assertEquals(emptyList(), PlatformManifest.parse("""{"kotlin":"2.4.21","libraries":[]}""").catalog)
+    }
 
     @Test
     fun providesOlderAndEqualVersions() {

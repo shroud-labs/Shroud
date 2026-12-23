@@ -34,6 +34,7 @@ import com.shroudlabs.shroud.core.domain.TokenUsage
 import com.shroudlabs.shroud.core.domain.ValidatorUnavailableException
 import com.shroudlabs.shroud.core.domain.hasErrors
 import com.shroudlabs.shroud.engine.git.SecretRedactor
+import com.shroudlabs.shroud.engine.libraries.PlatformLibrary
 import com.shroudlabs.shroud.engine.workspace.ConfigResult
 import com.shroudlabs.shroud.engine.workspace.ShroudConfig
 import com.shroudlabs.shroud.engine.workspace.Workspace
@@ -57,6 +58,7 @@ class AnthropicCodeAgent internal constructor(
     private val settings: AppSettings,
     private val usage: UsageRepository,
     private val redactor: SecretRedactor,
+    private val platformLibraries: () -> List<PlatformLibrary>,
     private val gateway: ClaudeGateway,
     private val ioDispatcher: CoroutineDispatcher,
 ) : CodeAgent {
@@ -67,8 +69,9 @@ class AnthropicCodeAgent internal constructor(
         settings: AppSettings,
         usage: UsageRepository,
         redactor: SecretRedactor,
+        platformLibraries: () -> List<PlatformLibrary>,
         ioDispatcher: CoroutineDispatcher,
-    ) : this(workspace, validator, secrets, settings, usage, redactor, StreamingClaudeGateway(ioDispatcher), ioDispatcher)
+    ) : this(workspace, validator, secrets, settings, usage, redactor, platformLibraries, StreamingClaudeGateway(ioDispatcher), ioDispatcher)
 
     private val log = Logger.withTag("AnthropicCodeAgent")
 
@@ -91,6 +94,7 @@ class AnthropicCodeAgent internal constructor(
         val paths = index.files.map { it.path }
         val context = AgentPrompt.projectContext(
             guide = ProjectGuideReader(redactor).read(root, paths),
+            platform = platformLibraries(),
             shroudYaml = File(root, ShroudConfig.FILE_NAME).takeIf { it.isFile }?.readText(),
             files = paths,
             truncated = index.truncated,

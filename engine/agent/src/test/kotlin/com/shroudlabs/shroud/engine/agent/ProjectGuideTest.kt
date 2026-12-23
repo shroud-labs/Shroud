@@ -1,6 +1,8 @@
 package com.shroudlabs.shroud.engine.agent
 
 import com.shroudlabs.shroud.engine.git.SecretRedactor
+import com.shroudlabs.shroud.engine.libraries.Coordinate
+import com.shroudlabs.shroud.engine.libraries.PlatformLibrary
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -131,7 +133,12 @@ class ProjectGuideTest {
             moreDesignFiles = listOf("ds/Big.kt"),
         )
 
-        val block = AgentPrompt.projectContext(guide, shroudYaml = null, files = listOf("CLAUDE.md"), truncated = false)
+        val platform = listOf(
+            PlatformLibrary("kotlinx.datetime", Coordinate("org.jetbrains.kotlinx", "kotlinx-datetime"), "0.8.0"),
+            PlatformLibrary("koin.core", Coordinate("io.insert-koin", "koin-core"), "4.2.2"),
+        )
+
+        val block = AgentPrompt.projectContext(guide, platform, shroudYaml = null, files = listOf("CLAUDE.md"), truncated = false)
 
         assertTrue("<file path=\"CLAUDE.md\">\nRoot rule\n</file>" in block)
         assertTrue("<skill path=\".claude/skills/a/SKILL.md\" note=\"description only" in block)
@@ -139,5 +146,9 @@ class ProjectGuideTest {
         assertTrue("ds/Big.kt" in block)
         assertFalse("default_app_patterns" in block)
         assertTrue(block.indexOf("<project_rules>") < block.indexOf("<design_system>"))
+        assertTrue("- libs.koin.core: io.insert-koin:koin-core:4.2.2\n- libs.kotlinx.datetime: org.jetbrains.kotlinx:kotlinx-datetime:0.8.0" in block)
+        assertTrue("todayIn" in block, "the note of a listed library")
+        assertFalse("DataStore" in block, "no note for a library the platform lacks")
+        assertTrue(block.indexOf("<design_system>") < block.indexOf("<platform_libraries>"))
     }
 }

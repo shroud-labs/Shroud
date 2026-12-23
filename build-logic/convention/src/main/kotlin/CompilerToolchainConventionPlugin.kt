@@ -32,6 +32,9 @@ class CompilerToolchainConventionPlugin : Plugin<Project> {
         val platform = shroudPlatform
         val platformLibraries = platform.libraryAliases.map { platform.findLibrary(it).get() }
         val platformModules = platformLibraries.map { library -> library.get().module.let { "${it.group}:${it.name}" } }
+        val catalogEntries = platform.libraryAliases.zip(platformLibraries) { alias, library ->
+            library.get().let { "$alias=${it.module.group}:${it.module.name}:${it.versionConstraint.requiredVersion}" }
+        }
         configurations.named("implementation") {
             platformLibraries.forEach { dependencies.addLater(it) }
         }
@@ -57,6 +60,7 @@ class CompilerToolchainConventionPlugin : Plugin<Project> {
             val task = tasks.register<CopyCompilerToolchain>("copy${variant.name.replaceFirstChar { it.uppercase() }}CompilerToolchain") {
                 resolvedGraph.set(runtime.incoming.resolutionResult.rootComponent)
                 platformRoots.set(platformModules)
+                platformCatalog.set(catalogEntries)
                 kotlinVersion.set(platform.version("kotlin"))
                 aars.from(aarArtifacts.artifactFiles)
                 aarIds.set(provider { aarArtifacts.artifacts.map { coordinate(it.id.componentIdentifier as ModuleComponentIdentifier) } })

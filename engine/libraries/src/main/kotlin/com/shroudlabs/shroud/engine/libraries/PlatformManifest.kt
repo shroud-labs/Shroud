@@ -18,12 +18,20 @@ sealed interface PlatformMatch {
     data object NotInPlatform : PlatformMatch
 }
 
+/** A library of `gradle/platform.versions.toml` as an app declares it, under the catalog's [alias]. */
+data class PlatformLibrary(val alias: String, val coordinate: Coordinate, val version: String)
+
 /**
  * The libraries Shroud bundles for wrapped apps: the resolved closure of `gradle/platform.versions.toml`
  * for Android, written by the build as `toolchain/platform.json`. KMP root coordinates
  * (`io.ktor:ktor-client-core`) and their Android variants (`ktor-client-core-jvm`) are both listed.
+ * [catalog] holds only the catalog's own entries, the ones an app adds to its build.
  */
-class PlatformManifest(val kotlinVersion: String, val libraries: Map<Coordinate, String>) {
+class PlatformManifest(
+    val kotlinVersion: String,
+    val libraries: Map<Coordinate, String>,
+    val catalog: List<PlatformLibrary> = emptyList(),
+) {
     fun match(group: String, module: String, version: String?): PlatformMatch {
         val platform = libraries[Coordinate(group, module)]
             ?: kotlinVersion.takeIf { group == KOTLIN_GROUP && module in MERGED_INTO_STDLIB }
@@ -46,14 +54,24 @@ class PlatformManifest(val kotlinVersion: String, val libraries: Map<Coordinate,
         fun parse(text: String): PlatformManifest {
             val file = json.decodeFromString<ManifestFile>(text)
             val libraries = file.libraries.associate { line ->
-                val parts = line.split(':')
-                require(parts.size == 3 && parts.none { it.isEmpty() }) { "Bad platform coordinate: $line" }
-                Coordinate(parts[0], parts[1]) to parts[2]
+                val (group, module, version) = coordinate(line)
+                Coordinate(group, module) to version
             }
-            return PlatformManifest(file.kotlin, libraries)
+            val catalog = file.catalog.map { entry ->
+                val (group, module, version) = coordinate(entry.library)
+                PlatformLibrary(entry.alias, Coordinate(group, module), version)
+            }
+            return PlatformManifest(file.kotlin, libraries, catalog)
+        }
+
+        private fun coordinate(line: String): List<String> = line.split(':').also { parts ->
+            require(parts.size == 3 && parts.none { it.isEmpty() }) { "Bad platform coordinate: $line" }
         }
     }
 }
 
 @Serializable
-private class ManifestFile(val kotlin: String, val libraries: List<String>)
+private class ManifestFile(val kotlin: String, val libraries: List<String>, val catalog: List<CatalogEntry> = emptyList())
+
+@Serializable
+private class CatalogEntry(val alias: String, val library: String)

@@ -20,8 +20,12 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import kotlin.time.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import kotlinx.serialization.Serializable
 import org.koin.compose.KoinApplication
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.dsl.koinConfiguration
 
@@ -33,7 +37,8 @@ data class Detail(val jokeId: Int) : NavKey
 
 @Composable
 fun App() {
-    KoinApplication(configuration = koinConfiguration { modules(appModule) }) {
+    val dataStorePath = rememberDataStorePath("sample.preferences_pb")
+    KoinApplication(configuration = koinConfiguration { modules(appModule(dataStorePath)) }) {
         MaterialTheme {
             val backStack = rememberNavBackStack(Home)
             NavDisplay(
@@ -56,8 +61,14 @@ fun App() {
 private fun HomeScreen(onOpen: (Int) -> Unit, modifier: Modifier = Modifier) {
     val viewModel = koinViewModel<JokeViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val counter = koinInject<StartCounter>()
+    val clock = koinInject<Clock>()
+    val starts by counter.starts.collectAsStateWithLifecycle(initialValue = 0)
     LaunchedEffect(Unit) { viewModel.refresh() }
+    LaunchedEffect(Unit) { counter.recordStart() }
     Column(modifier.padding(16.dp)) {
+        Text("Starts: $starts")
+        Text("Today: ${clock.todayIn(TimeZone.currentSystemDefault())}")
         when (val s = state) {
             JokeUiState.Loading -> Text("Loading")
             JokeUiState.Error -> Text("Something went wrong")

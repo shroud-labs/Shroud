@@ -71,6 +71,7 @@ class AgentLoopDeviceTest {
     private fun agent(vararg turns: String) = AnthropicCodeAgent(
         workspace, validator, secrets, AgentTestEnvironment.settings, AgentTestEnvironment.usage,
         redactor = SecretRedactor.bundled(),
+        platformLibraries = { emptyList() },
         gateway = ScriptedGateway(turns.toList()),
         ioDispatcher = Dispatchers.IO,
     )

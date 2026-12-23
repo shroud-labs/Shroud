@@ -1,6 +1,6 @@
 # Phase 8: Agent quality + hardening
 
-**Goal:** The agent writes expert-level code that follows the wrapped project's own rules and design system first, with Shroud's app patterns as the fallback. Fix the `shroud.yaml` v1 and interpreter leftovers, add on-phone storage, and harden the backend and the build/update flows.
+**Goal:** Plain Android apps (Compose or XML Views) become importable, kept Android-only or converted to Compose Multiplatform (added 2026-12-20). The agent writes expert-level code that follows the wrapped project's own rules and design system first, with Shroud's app patterns as the fallback. Fix the `shroud.yaml` v1 and interpreter leftovers, add on-phone storage, and harden the backend and the build/update flows.
 
 **Status:** IN PROGRESS
 
@@ -8,6 +8,10 @@
 - [x] A1 shroud.yaml v2 + ShroudConfig + template docs
 - [x] A2 Project conventions + design system in the agent context
 - [ ] A3 Platform catalog: DataStore + library awareness
+- [ ] I1 Import any Android app + output choice
+- [ ] I2 Run Android-only Compose apps in the preview + agent
+- [ ] I3 One-time conversion on GitHub Actions
+- [ ] I4 Conversion evals + cost calibration
 - [ ] H1 Backend CI + deploy on tag + rate limiting
 - [ ] H2 Robustness follow-ups (Studio refresh, APK watchdog, update retry)
 

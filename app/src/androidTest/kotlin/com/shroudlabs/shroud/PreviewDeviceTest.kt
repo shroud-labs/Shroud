@@ -22,6 +22,7 @@ import com.shroudlabs.shroud.engine.preview.PreviewSelection
 import com.shroudlabs.shroud.engine.preview.PreviewStatus
 import com.shroudlabs.shroud.lab.PreviewLabActivity
 import java.io.File
+import java.time.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -152,9 +153,14 @@ class PreviewDeviceTest {
         copyAssets(testAssets, PLATFORM_SAMPLE, storage.checkoutDir(id))
         launchLab()
         awaitText("Another one")
+        awaitText("Today: ${LocalDate.now()}")
+        awaitText("Starts: 1")
         delay(3.seconds)
-        assertIs<PreviewStatus.Running>(preview.status.value, "Koin, Nav3, Ktor and the ViewModel ran without crashing")
+        assertIs<PreviewStatus.Running>(preview.status.value, "Koin, Nav3, Ktor, DataStore and the ViewModel ran without crashing")
         screenshot("c3-platform-sample")
+        // A fresh :preview process reads what DataStore saved in the last one.
+        assertIs<PreviewLoadResult.Ready>(preview.load(id))
+        awaitText("Starts: 2")
     }
 
     private suspend fun launchLab(): PreviewStatus.Running {

@@ -28,7 +28,7 @@ import java.util.zip.ZipOutputStream
 
 /**
  * Writes the `toolchain/` assets: `cp/` (compile jars of the platform closure), `android.jar`,
- * `plugins/` (kotlinc plugins), `platform.json` (the platform manifest engine:libraries reads),
+ * `plugins/` (kotlinc plugins), `platform.json` (the platform manifest engine:libraries reads: the closure plus the catalog entries),
  * and for the on-phone APK build (P6) `android-res.jar` (the framework resource table aapt2 links
  * against) plus `aar/<library>.{flata,xml,txt}`: each platform AAR's resources compiled by the host
  * aapt2, its manifest and its `R.txt`.
@@ -47,6 +47,10 @@ abstract class CopyCompilerToolchain : DefaultTask() {
 
     @get:Input
     abstract val platformRoots: ListProperty<String>
+
+    /** `alias=group:module:version` as the catalog declares them: what an app adds to use the platform. */
+    @get:Input
+    abstract val platformCatalog: ListProperty<String>
 
     @get:Input
     abstract val kotlinVersion: Property<String>
@@ -176,6 +180,13 @@ abstract class CopyCompilerToolchain : DefaultTask() {
     private fun manifest(closure: Set<String>): String = buildString {
         append("{\n  \"kotlin\": \"").append(kotlinVersion.get()).append("\",\n  \"libraries\": [\n")
         append(closure.sorted().joinToString(",\n") { "    \"$it\"" })
+        append("\n  ],\n  \"catalog\": [\n")
+        append(
+            platformCatalog.get().sorted().joinToString(",\n") { entry ->
+                val (alias, coordinate) = entry.split('=', limit = 2)
+                "    { \"alias\": \"$alias\", \"library\": \"$coordinate\" }"
+            },
+        )
         append("\n  ]\n}\n")
     }
 

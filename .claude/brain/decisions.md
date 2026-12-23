@@ -517,3 +517,22 @@ Newest at the bottom. Format: date, decision, why, rejected alternatives.
 **Why.** The user's rule "project rules first, always" (Phase 8 scope). Put in the cached system block, the rules cost cache reads only after the first turn; a description-only fallback keeps repos with many vendored skills (Shroud itself: ~67k chars) within budget while still telling the agent the skill exists. "Existing code's patterns" sits above the defaults so an imported repo with its own style and no written rules isn't pushed towards Contract/UiState.
 
 **Rejected.** A `read_project_rules` tool (the agent would have to remember to call it; rules must be there from the first token). Sending whole design-system files regardless of size (one big `Color.kt` can eat the budget). Injecting the default patterns into every project (they'd fight a repo's own skill: `own-rules-new-screen` checks that the project's skill wins). A second copy of the secret rules in engine:agent (one bundled file, one parser).
+
+## 2026-12-20: Platform catalog: DataStore + library awareness (A3)
+
+**Decision.** DataStore Preferences 1.3.0 (`androidx.datastore:datastore-preferences` + `datastore-preferences-core`, KMP) joins `gradle/platform.versions.toml` and the template catalog; Shroud's own DataStore moved 1.1.7 → 1.3.0 so both resolve to one version. `platform.json` gains a `catalog` list (accessor alias + `group:module:version` as the catalog declares it), read by `PlatformManifest.catalog`. The agent's project block gets `<platform_libraries>`: every entry as `libs.<accessor>: coordinate`, plus short usage notes for dates (`clock.todayIn(TimeZone.currentSystemDefault())`) and DataStore (one instance per file, `createWithPath`, path via expect/actual with `filesDir` / NSDocumentDirectory). ROLE: the agent may add any platform library, never another one. Template rule 6 (PR #13) says the same.
+
+**Why.** The agent declined "today's date" and "remember the count" because the template said "never add a dependency" and nothing said which libraries the phone has. Generated from the build, the list can't drift from what actually ships; the notes cover the two APIs people ask for in plain words where the model's default (java.time, SharedPreferences, `Context` in commonMain) wouldn't build for iOS or wouldn't fit KMP.
+
+**Rejected.** Exposing the list through `read_api_spec` or a new tool (the agent has to know to ask; the block is cached anyway, ~2k chars). Listing the whole ~265-module closure (noise; apps declare the catalog entries). Keeping Shroud's own DataStore at 1.1.7 (conflict resolution would ship 1.3.0 anyway; the catalog should say what ships).
+
+## 2026-12-20: Android import (I1–I4)
+
+**Decision** (user's choices 2026-12-20). Every Android app becomes importable, not only KMP/CMP ones. At import the user chooses the output: **keep it Android-only** or **convert it to Compose Multiplatform** (Android + iPhone). Jetpack Compose apps are the default case; XML/View apps are supported too, but the import screen warns that they cost more (every screen is rewritten in Compose) and shows an estimate. A conversion happens **once, at import**, as one PR, and runs on **GitHub Actions** (real Gradle, KSP and the Android SDK available, iOS build on macOS) rather than on the phone. Android-only Compose apps run in the preview directly (I2). The work is inserted into phase 8 now, after A3 and before H1/H2.
+
+**Why.** The user wants Shroud to work on apps people already have. A real Gradle build is the only reliable check for a whole-project conversion; the on-device compiler can't run KSP/kapt or build iOS. One conversion PR keeps `main` compilable and gives a single place to review and undo.
+
+**Rejected.** Gradual migration screen by screen (no iPhone app until done, two styles in one codebase for a long time). Generating a new repo next to the original (the user loses history and the original stays the "real" app). Running the conversion on the phone (long, costly, no KSP, no iOS check).
+
+**Open:** Q10 (conversion runner), Q11 (Hilt/Room/KSP and Java sources), Q12 (Android `res/` scope in the preview) in `docs/OPEN_QUESTIONS.md`.
+

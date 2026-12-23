@@ -22,7 +22,7 @@ import org.koin.core.context.GlobalContext
 
 /**
  * C2 acceptance: the bundled platform manifest, and a sample app using Ktor, Koin, ViewModel,
- * Navigation 3, kotlinx-serialization, kotlinx-datetime and material icons compiled in `:compiler`
+ * Navigation 3, kotlinx-serialization, kotlinx-datetime, DataStore and material icons compiled in `:compiler`
  * against the platform jars. The sample lives in this test APK's `assets/platform-sample`.
  */
 @RunWith(AndroidJUnit4::class)
@@ -43,6 +43,8 @@ class PlatformDeviceTest {
         assertEquals(PlatformMatch.Provided("1.13.0"), manifest.match("org.jetbrains.compose.material3", "material3", "1.13.0"))
         assertIs<PlatformMatch.NewerThanPlatform>(manifest.match("io.insert-koin", "koin-core", "9.0.0"))
         assertEquals(PlatformMatch.NotInPlatform, manifest.match("io.coil-kt.coil3", "coil-compose", "3.0.0"))
+        assertEquals(PlatformMatch.Provided("1.3.0"), manifest.match("androidx.datastore", "datastore-preferences-core", "1.3.0"))
+        assertTrue(manifest.catalog.any { it.alias == "androidx.datastore.preferences" && it.version == "1.3.0" })
     }
 
     @Test

@@ -18,6 +18,7 @@ Created by T1 (2026-12-19). Facts about the Hello World template that every gene
 
 - `gradle/libs.versions.toml` `[versions]`/`[libraries]` mirror Shroud's `gradle/platform.versions.toml` (C2, template PR #6). Change both together (`topics/libraries.md`).
 
+- Template PR #13 (A3, `e5a0501`): DataStore Preferences 1.3.0 in the catalog; `CLAUDE.md` rule 6 lets a change add any Shroud platform library from the catalog (any other library only on the user's explicit request).
 - `shroud.yaml` is v2 since template PR #11 (A1, commit `63a75c2`): `entry: {file: composeApp/src/commonMain/kotlin/com/shroudlabs/hello/App.kt, function: App}` + `api.specs`. `CLAUDE.md` has a "Live preview" section (on-device compile, any Compose API works) instead of the interpreter subset; the `*Content.kt` interpreter comments are gone. Template `main` also has `main/` (shell with tabs) and `stats/` screens since PR #9.
 - `.claude/skills/app-architecture/SKILL.md` (template PR #12, commit `22bd00e`, A2): the full default app pattern (Contract + UiState + UiEvent + ViewModel, Koin, navigation, composable rules); `CLAUDE.md` rule 2 points to it. Shroud bundles the same text as `default-app-patterns.md` for repos without rules: keep the two identical.
 - `Modifier.shroudId("screen/name")` sets a semantics property named `ShroudId`; the compiled preview hit-tests it (`topics/preview.md`).

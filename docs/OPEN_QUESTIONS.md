@@ -13,3 +13,7 @@ Owner `user` = product decision for the project owner. When resolved, move the a
 | Q7 | Visual direction for Shroud's own design system | user | F2 | resolved 2026-12-19: Material 3 with a fixed brand palette from the Shroud Labs logo (see `decisions.md`) |
 | Q8 | Remote for the Shroud repo itself (private GitHub?) | user | F6 | resolved 2026-12-19: public `github.com/shroud-labs/Shroud`, CI runs there (see `decisions.md`) |
 | Q9 | Play policy answer for interpreted preview | Play support | — | dropped 2026-12-19: no Google Play, interpreter removed; revisit only if Play returns |
+| Q10 | Conversion runner on GitHub Actions: Anthropic's `claude-code-action` (Claude Code in the job, file + shell tools, needs a new third-party action in user repos) or Shroud's own agent loop as a small Kotlin/JVM CLI using `anthropic-java` (same prompts as the phone, more code to own)? Agent proposal: `claude-code-action`, pinned by commit SHA | user | I3 | open |
+| Q11 | Apps using Hilt/Dagger, Room or other KSP/kapt processors, and apps with Java sources: still refused, or does the conversion replace them (Hilt → Koin, Room → DataStore or a KMP database, Java → Kotlin)? Replacing changes the app's architecture and raises cost | user | I1, I3 | open |
+| Q12 | Android-only apps in the preview: Android `res/` (strings, drawables, themes) via aapt2 + `R` (I2 as planned), or require conversion to Compose resources even for "Keep Android-only"? | user + agent proposal | I2 | open (proposal: aapt2 + `R`, the pieces exist in `engine:apk`) |
+

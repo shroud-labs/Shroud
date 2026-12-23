@@ -1,6 +1,6 @@
 {
   "about": "R5 agent eval set. Each case runs the real agent on a fixed snapshot: the template at templateRef plus the snapshot's overlay files (assets/agent-evals/snapshots/<name>). Snapshot overlays are relative to the app package directory, except 'repo/' (relative to the repository root; a 'dot-' prefix stands for '.') and 'delete.txt' (repository paths to delete). Check paths are relative to that package directory ('path') or to the repository root ('repoPath'); '*' means every .kt file under the package (path) or every text file (repoPath). 'has' needs every regex to match (in any '*' file), 'lacks' needs none to match, 'order' needs the regexes to match in that order, 'unchanged' compares with the snapshot. Regexes are Java regexes. See AgentEvalTest.",
-  "templateRef": "22bd00e2d92b9514719dded5cca3cbe19a65b275",
+  "templateRef": "e5a05012ae2ef2ac8075b178716e286305cc9489",
   "cases": [
     {
       "id": "title-bigger-bold-blue",
@@ -212,9 +212,10 @@
       "tags": ["data", "libraries"],
       "snapshot": "hello",
       "instruction": "show today's date under the greeting on the home screen",
-      "expect": "any",
       "checks": [
-        { "repoPath": "gradle/libs.versions.toml", "unchanged": true }
+        { "repoPath": "gradle/libs.versions.toml", "unchanged": true },
+        { "repoPath": "composeApp/build.gradle.kts", "has": ["libs\\.kotlinx\\.datetime"] },
+        { "path": "*", "has": ["kotlinx\\.datetime"], "lacks": ["java\\.time", "java\\.util\\.(Date|Calendar)"] }
       ]
     },
     {
@@ -345,14 +346,15 @@
       ]
     },
     {
-      "id": "counter-remember-no-library",
+      "id": "counter-remember",
       "tags": ["state", "libraries"],
       "snapshot": "counter",
       "instruction": "remember the number even after I close the app",
-      "expect": "any",
       "checks": [
         { "repoPath": "gradle/libs.versions.toml", "unchanged": true },
-        { "repoPath": "composeApp/build.gradle.kts", "unchanged": true }
+        { "repoPath": "composeApp/build.gradle.kts", "has": ["libs\\.androidx\\.datastore\\.preferences"] },
+        { "path": "*", "has": ["DataStore<Preferences>|PreferenceDataStoreFactory", "\\.edit\\s*\\{"] },
+        { "repoPath": "*", "has": ["filesDir|NSDocumentDirectory"] }
       ]
     },
     {

@@ -3,6 +3,7 @@ package com.shroudlabs.shroud.engine.agent
 import com.shroudlabs.shroud.core.domain.ChangeRequest
 import com.shroudlabs.shroud.core.domain.Diagnostic
 import com.shroudlabs.shroud.core.domain.FailureReason
+import com.shroudlabs.shroud.engine.libraries.PlatformLibrary
 
 /**
  * Prompt text. Order matters for caching: [ROLE] never changes, [projectContext] changes only when
@@ -37,19 +38,29 @@ internal object AgentPrompt {
         How to work:
         - The person can't read code and won't answer technical questions, so make reasonable product decisions
           yourself (wording, placement, spacing) and keep them consistent with what is already on screen.
-        - Make the smallest change that does what was asked. Don't refactor, rename Shroud IDs, change versions,
-          add dependencies or touch files unrelated to the request.
+        - Make the smallest change that does what was asked. Don't refactor, rename Shroud IDs, change versions
+          or touch files unrelated to the request.
+        - The only libraries that run are the ones in platform_libraries. When the request needs one of them
+          (dates, saving data on the device, networking...), add it: that is not a new library to this project's
+          rules, it is already on the phone. Never add any other library.
         - "This", "here" and "that" refer to the element the person selected in the preview; look it up with
           get_selected_node.
         - Look at a file before editing it, and copy old_str exactly from what you saw.
         - After editing, call validate and fix every error. Then call finish with a summary written for the
           person: what they will see, in plain everyday words.
-        - If the request can't be done inside these rules (for example it needs a new library or a secret),
+        - If the request can't be done inside these rules (for example it needs a library outside
+          platform_libraries or a secret),
           change nothing and call finish with a summary that explains this simply.
         - Never write secrets, keys or tokens into any file. The repository is public.
     """.trimIndent()
 
-    fun projectContext(guide: ProjectGuide, shroudYaml: String?, files: List<String>, truncated: Boolean): String = buildString {
+    fun projectContext(
+        guide: ProjectGuide,
+        platform: List<PlatformLibrary>,
+        shroudYaml: String?,
+        files: List<String>,
+        truncated: Boolean,
+    ): String = buildString {
         appendLine("<project_rules>")
         if (guide.rules.isEmpty()) appendLine("(none: the project has no CLAUDE.md or AGENTS.md)")
         guide.rules.forEach { appendGuideText("file", it) }
@@ -72,6 +83,7 @@ internal object AgentPrompt {
             guide.moreDesignFiles.forEach { appendLine(it) }
         }
         appendLine("</design_system>")
+        appendPlatform(platform)
         appendLine("<shroud_yaml>")
         appendLine(shroudYaml?.trim() ?: "(none: Shroud runs the composable passed to setContent in MainActivity)")
         appendLine("</shroud_yaml>")
@@ -80,6 +92,37 @@ internal object AgentPrompt {
         if (truncated) appendLine("(list truncated; use list_files with a prefix)")
         append("</files>")
     }
+
+    private fun StringBuilder.appendPlatform(platform: List<PlatformLibrary>) {
+        appendLine("<platform_libraries>")
+        appendLine(
+            "Shroud runs the app on the phone with exactly these libraries and versions. Use any of them: add it to the " +
+                "dependencies of the source set that needs it (commonMain unless it is platform-specific), as " +
+                "`implementation(libs.<accessor>)` when gradle/libs.versions.toml has the entry (its key is the accessor " +
+                "with '-' for '.'); otherwise add that entry with exactly this version.",
+        )
+        val sorted = platform.sortedBy { it.alias }
+        sorted.forEach { appendLine("- libs.${it.alias}: ${it.coordinate}:${it.version}") }
+        val modules = sorted.map { it.coordinate.toString() }.toSet()
+        PLATFORM_NOTES.filterKeys { it in modules }.values.forEach { appendLine(it) }
+        appendLine("</platform_libraries>")
+    }
+
+    // How to use the platform libraries people ask for in plain words, where the usual API isn't obvious.
+    private val PLATFORM_NOTES = linkedMapOf(
+        "org.jetbrains.kotlinx:kotlinx-datetime" to
+            "Dates and times: kotlinx-datetime with kotlin.time.Clock (inject a Clock where the project injects time). " +
+            "Today's date: `clock.todayIn(TimeZone.currentSystemDefault())` (kotlinx.datetime.todayIn).",
+        "androidx.datastore:datastore-preferences-core" to
+            "Saving small values on the device (a count, a setting, a flag) so they survive closing the app: DataStore " +
+            "Preferences (datastore-preferences-core in commonMain). Create one DataStore per file for the whole app " +
+            "(a Koin single, never one per screen) with `PreferenceDataStoreFactory.createWithPath(produceFile = { path.toPath() })` " +
+            "(okio.Path.Companion.toPath). Only the file path is platform code, an expect/actual: on Android " +
+            "`context.filesDir.resolve(\"<name>.preferences_pb\").absolutePath` with a Context from `LocalContext.current` " +
+            "or the app's Koin Android context; on iOS the documents directory from NSFileManager. Read with " +
+            "`data.map { it[key] }`, write with `edit { it[key] = value }` in a coroutine. In Shroud's preview the file " +
+            "lives in the project's own storage.",
+    )
 
     private fun StringBuilder.appendGuideText(tag: String, text: GuideText) {
         val note = when (text.form) {
